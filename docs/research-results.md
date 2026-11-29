@@ -52925,3 +52925,55 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   restarted. 4 RTX 5080 at $0.283-0.35/h (Ontario, Japan, 2 x South Korea), 12 x 0.42-0.49 h.
   Cost $2.07 of credit ($30.85 -> $28.78), including the refused first wave. No box is up.
 * Next (needs the user): step 2, the generalisation test.
+
+## 2026-11-29 17:58 UTC: PLAN - the 100-map expert farm: one RL expert per new speedrun.eu map, 4e9-step cap
+
+* The user, 2026-11-29, after topping up $100: "I want you to train agents for all maps, like we
+  discussed. Have some upper bound on amount of steps. If some maps aren't finishing in the limit,
+  skip them, return to them later." Stage 1 of the expert farm (RESULT 233dcb96) on the rest of the
+  record list; the consolidation pass (RESULT ca535e0c) of the finished maps gets its own PLAN.
+* Maps (83): the 80 maps of docs/leaderboards/index.json with a record not used before (request
+  ~/ar_m2/maps100/MAPS_NEEDED.md), each the maps/<map>.bsp of speedrun.eu's download of
+  2026-11-29, delivered by the operator session (md5 list ~/ar_m2/maps100/README_incoming.txt, all
+  80 re-checked on the droplet, all BSP v30, byte-identical to the user's corpus), plus the three
+  spares of the 20-map intake (hamburglar_love, hollow_lite, volcanic_lite).
+* Intake on the droplet (CPU, no rental; ~/ar_m2/maps100/intake.sh, the maps20 checks): all 80
+  load in today's core (512-entity tables); finish kind from surfgym.zones: 16 touch triggers, 64
+  buttons (58 with a start button too). tools/verify_maps.py at cell 32, one map per process: 73 of
+  73 checked so far pass (finish reachable from the spawn); the 7 largest grids are still being
+  checked (one at a time, address space capped at 6.5 GB) and a map trains only once its verdict
+  is pass (the worker checks). 11 maps exceed 8,192 u on an axis; the three largest grids
+  (src_inferno_b1 536M, src_kairo_b2 594M, src_utopia 762M voxels at cell 32; cannonball 657M)
+  go last.
+* Button maps (CLAUDE.md 4b): the simulator cannot press a button, so the finish is the 64 u
+  padded box around the end button; their times do not compare with the records and are reported
+  apart. Record-clock ratios only on the 19 trigger maps (16 new + 3 spares).
+* Recipe, every map, no constant changed (same as stage 1): box.py launch --map maps/<map>.bsp =
+  config incumbent_recipe (recipe v14, 175 tokens) through run_arm.sh SCRATCH, + --auto-spine-mcts-args
+  "--mcts-mix-rule sib --mcts-mix-floor 0.05 --mcts-mix-horizon 256 --mcts-mix-warm 2" --maxvel 3500
+  (the record servers' sv_maxvelocity) --wr-file autoresearch/records_m20.json (logging only), from
+  scratch, seed 0, an eval every 75e6 steps. No demo: the searches start from the map's spawn
+  (provenance: map spawn + own search). Branch mm/experts 94fad2da (pushed), pack mm20_maps.tar.gz.
+* New per-map step: the map's artifacts are baked on its training box with the training launch's
+  own argument list (run_arm.sh DRY_RUN + the trainer's --warm-caches), pulled back (md5) into
+  ~/ar_m2/maps100/pack, and the official grader's config is built from the baked goalc_32 at the
+  spawn points (the mm/m20 rule; it reproduces prechasm's, gi_rino's and kei_luupy's configs to
+  0.0 u). Grading as stage 1: score.py on the finish hull, never the trainer's own counts.
+* Stop rule per map: DONE = >= 7 of 9 verified finishes in 3 evals in a row; CAP = 4e9 steps (the
+  user's upper bound; stage 1 used 8e9: 9 of its 13 maps were DONE by 2.87e9, gi_rino at 4.83e9,
+  three ran to the 8e9 cap, two of them finishing now and then): a capped map is skipped for now,
+  its checkpoint and spines kept for a later pass; a dead trainer is recorded and the map skipped.
+* Queue (one list, flock): the 3 spares, the 6 other trigger maps (most records first), the 7
+  src_* trigger maps, the 64 button maps (most records first), the 3 largest grids last.
+* Ops: 5 workers (the fleet cap), one RTX 5080 each (<= $0.35/h; RTX 4080/4080S <= $0.25 second
+  tier), deployed once, maps one after another; dashboards on localhost:8701-8705; the fleet
+  watchdog registered per run with its harvest; small files synced every 3 min; the $13 credit
+  floor stops the farm; 2 h deadline extensions. Scripts in the session scratchpad m100/
+  (farm2_w.sh frozen as farm2_run.sh md5 a245fe36, bakecmd.py, mkcfg.py, grade_map2.py,
+  records ~/ar_m2/maps100/records_m100.json).
+* Budget: credit $128.74 after the top-up, floor $13. Stage 1's rate (mean 2.34 box-h per map at
+  an 8e9 cap; ~1.6 h had the same 13 maps stopped at 4e9) and ~$0.33/h give ~$0.5-0.9 per map plus
+  the bake and the overhead: ~$55-80 for the 83 maps. If the spend runs ahead of that, the farm is
+  stopped (STOP file) and the user asked.
+* Reported per map: status (done / cap / died), first verified finish (steps), steps at DONE, best
+  time; on trigger maps the best record-clock time / record; box-hours and cost.
