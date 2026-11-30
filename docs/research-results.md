@@ -53011,3 +53011,22 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
 * Ops: scratchpad m100/exp_w.sh (the farm's per-map monitor without the queue), the fleet
   watchdog re-registered with the arm's harvest, the $13 floor; the box is released when the
   arm ends unless the next arm is ready. Budget ~$1 (2.5e9 steps at ~250-380k steps/s).
+
+## 2026-11-30 04:50 UTC: NOTE - 100-map farm: two bugs found (grader, core), nine maps deferred
+
+* Grader (mm/experts d5c6774a): score.curtains() sorted (n, lo, hi) tuples; two checkpoint
+  curtains with the same number (surf_src_yellow has two sgcp_2) made the sort compare numpy
+  boxes, which raises, so none of that map's evals could be graded (it would have run to the cap
+  regardless of what it learned). Now sorted by the number alone; regression test in
+  test_score_maps.py. Only src_yellow was affected (5 empty grades, re-graded fine after).
+* Core (mm/experts c701b701, NOT yet on any box): src/bsp.c's solid brush class list lacked
+  button_target, which HLSDK spawns SOLID_BSP (buttons.cpp, it never moves). surf_freeland's
+  spawn-room floor is one: all 9 episodes of every eval free-fell 1.6 s (1,037 u) into the map's
+  bottom trigger_teleport, 1.3% progress at 3.17B steps. Nine of the 83 farm maps have a
+  button_target (budna, chess, downfloors_final, dup, freeland, hopee_v2, sandhog, ut0pia, vrx; a
+  scan of every SOLID_BSP class against the core's list found no other missing class in any map we
+  use); no map trained before has one. Test: straight-down traces from three freeland spawns stop on
+  the floor (they reached the trace's end on the old core).
+* Farm: the seven queued ones were taken out of the queue and freeland and chess (2.5% at 0.76B)
+  stopped; the nine train later on a box built with c701b701. The running boxes keep the old core
+  for the rest of the queue (no remaining queued map has a button_target).
