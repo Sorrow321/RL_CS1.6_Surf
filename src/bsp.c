@@ -166,9 +166,13 @@ static float parse_yaw(const KV* kv, int n) {
 }
 
 static int parse_entities(BspMap* m, char* err, int errlen) {
+    /* button_target (HLSDK buttons.cpp CButtonTarget::Spawn: SOLID_BSP, MOVETYPE_PUSH; it never
+     * moves): surf_freeland's spawn-room floor is one, and without it every spawn free-fell into
+     * the map's bottom teleport (2026-11-30, tests/python/test_entity_tables.py) */
     static const char* solid_classes[] = {
         "func_wall", "func_breakable", "func_pushable", "func_button", "func_train",
-        "func_conveyor", "func_wall_toggle", "func_rotating", "func_door_rotating", NULL
+        "func_conveyor", "func_wall_toggle", "func_rotating", "func_door_rotating",
+        "button_target", NULL
     };
     PointEnt* points = (PointEnt*)calloc(MAX_POINTS, sizeof(PointEnt));
     int npoints = 0;

@@ -69,3 +69,18 @@ def test_a_map_that_overflows_the_solid_table_is_refused(tmp_path):
     _with_extra_walls(SKI, bad, 600)
     with pytest.raises(RuntimeError, match="solid brush entities"):
         _core(bad)
+
+
+def test_button_target_is_solid():
+    # surf_freeland's spawn-room floor is a button_target brush (HLSDK buttons.cpp: SOLID_BSP, it
+    # never moves). The core skipped the class, so every spawn free-fell 1.6 s into the map's
+    # bottom teleport and the map could not be learned (2026-11-30); nine speedrun.eu maps have one
+    import os
+    maps = Path(os.environ.get("SURF_TEST_MAPS") or (REPO / "maps"))
+    fl = maps / "surf_freeland.bsp"
+    if not fl.exists():
+        pytest.skip("no surf_freeland (SURF_TEST_MAPS)")
+    core = _core(fl)
+    for x, y in ((-3456.0, 3776.0), (-3352.0, 3768.0), (-3160.0, 3768.0)):   # three of its spawns
+        tr = core.trace([x, y, 3624.0], [x, y, 3000.0], 0)
+        assert float(tr.endpos[2]) > 3550.0, (x, y, float(tr.endpos[2]))   # stands on the floor
