@@ -53030,3 +53030,29 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
 * Farm: the seven queued ones were taken out of the queue and freeland and chess (2.5% at 0.76B)
   stopped; the nine train later on a box built with c701b701. The running boxes keep the old core
   for the rest of the queue (no remaining queued map has a button_target).
+
+## 2026-11-30 05:05 UTC: RESULT - backbone experiment: the ViT trunk is WORSE on surf_fallway (no finish by 2x the CNN's DONE steps, 2.7x slower)
+
+* PLAN f06c54b9. Arm mmy5_vitfall (mm/vit e7ea4f4b, --trunk vit) on surf_fallway: the farm's
+  line, from scratch, seed 0, on the SAME RTX 5080 box (instance 63204489) as the CNN control
+  mmy5_fallway; 01:17-05:01 UTC, 3.72 h, ~$1.15; box released after.
+* Official grader, 9 greedy episodes per eval from the map start (verified finishes / best progress):
+
+  step     0.23B   0.30B   0.38B   0.45B   0.53B   0.61B   0.68B   0.83B   1.06B   1.36B   1.74B
+  CNN      0/65.0  0/65.6  0/72.3  0/78.0  0/65.8  5/100   8/100   8/100   (DONE at 0.831B)
+  ViT      0/43.2  0/66.8  0/66.8  0/66.8  0/76.0  0/76.2  0/76.1  0/67.9  0/75.9  0/76.2  0/75.8
+
+  CNN: first verified finish 0.605B, DONE 0.831B, best 31.75 s on the record clock (record 28.3 s).
+  ViT: 0 finishes in 24 evals; best progress 76.2%, a plateau from 0.53B on (16 evals at
+  72.9-76.2%); stopped at 1.737B by the PLAN's WORSE rule (no DONE by 2x the control's DONE steps).
+* Speed: 137.2k steps/s against 370-385k for the CNN on the same box (2.7x slower per step, GPU at
+  100%): the encoder's ~3.3x multiply-adds per image are the bottleneck, so per wall-clock hour the
+  ViT also gets 2.7x fewer steps. Update size the same (approx KL ~0.10 for both over 100-220M).
+* The searches ran as on the CNN: search 4 adopted a deeper line at 1.13B (end d 5,433 vs the
+  greedy frontier 6,862, the 76% plateau), and the greedy policy did not get past the plateau in
+  the 0.6B steps after it.
+* Verdict: WORSE. One seed each, but the gap is large (the CNN finished at 0.6B steps, the ViT had
+  not at 1.74B) and the wall-clock cost is 2.7x on top. Not tried: a pre-trained ViT (ImageNet RGB
+  vs our 5-channel 64x32 depth / potential / colour image; ViT-Tiny would cost ~65x the plain
+  trunk's compute per image), a CNN stem + attention hybrid, a smaller / faster ViT, a lower
+  learning rate or warmup for the transformer (it ran at the recipe's 3e-4).
