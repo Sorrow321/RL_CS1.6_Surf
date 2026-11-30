@@ -317,7 +317,7 @@ def _surface_support(solid, torch, out=None):
 
 
 def _bfs_geodesic(occ, seed, cell: float, gravity_dir: bool = False,
-                  device="cuda", max_sweeps: int = 8000, verbose: bool = True,
+                  device="cuda", max_sweeps: int = 40000, verbose: bool = True,
                   no_corner_cut: bool = False):
     """Multi-source geodesic over the free voxels of ``occ`` (nz, ny, nx),
     seeded at ``seed`` (bool, same shape). Returns
