@@ -52977,3 +52977,37 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   stopped (STOP file) and the user asked.
 * Reported per map: status (done / cap / died), first verified finish (steps), steps at DONE, best
   time; on trigger maps the best record-clock time / record; box-hours and cost.
+
+## 2026-11-30 01:25 UTC: PLAN - backbone experiment: a small ViT in place of the CNN (--trunk vit), surf_fallway
+
+* The user, 2026-11-30, while the 100-map farm runs: "dedicate one box for small experiments.
+  So take some map that was finished already, that finished quickly, but maybe not super quickly
+  ... replace the CNN that we have with some transformer, for example, VIT ... maybe pre-trained,
+  maybe from scratch ... roughly the same amount of parameters ... and see if it helps."
+* Box: farm box mmy5 (instance 63204489, RTX 5080 + Core Ultra 5 250, $0.31/h) taken out of the
+  farm (its worker stopped; its map surf_freeland, 0.45B steps at 1% progress, requeued at the
+  head of the queue); the farm continues on four boxes. The CNN control is the farm's own
+  mmy5_fallway run ON THIS SAME BOX (PLAN bde1a809): first verified finish 0.605B steps, DONE
+  0.831B (0.65 h), best 31.75 s on the record clock (record 28.3 s), 384.6k steps/s.
+* Arm mmy5_vitfall, mm/vit e7ea4f4b (mm/experts + score.py d5c6774a + --trunk vit): exactly the
+  farm's line on surf_fallway (config incumbent_recipe through run_arm.sh SCRATCH, --auto-spine-
+  mcts-args "--mcts-mix-rule sib --mcts-mix-floor 0.05 --mcts-mix-horizon 256 --mcts-mix-warm 2"
+  --maxvel 3500 --wr-file autoresearch/records_m20.json), from scratch, seed 0, + --trunk vit.
+  The only change is the image encoder: the three convs (5x5 s2 16, 3x3 s2 32, 3x3 s2 64) become
+  a ViT on the 4x8 patch grid the plain trunk pools to (8x8 patches at 64x32, a 64-wide token per
+  patch + a learned position, 4 pre-LN blocks of 4 heads, GELU MLP 4x, a final LayerNorm); the
+  2048 -> 512 embedding Linear (+ --simba's LayerNorm, ReLU) and everything after it are the
+  plain trunk's. Trunk parameters 1.27M vs 1.07M; ~8.5M vs ~2.6M multiply-adds per image. From
+  scratch, not pre-trained: an ImageNet ViT expects 3-channel natural images (ours: depth,
+  potential and face colour, 5 channels at 64x32), and the smallest one (ViT-Tiny, 5.7M, 12
+  blocks of 192) would cost ~65x the plain trunk's compute per image at ~100k forward passes/s.
+* Stop rule as the farm: DONE = >= 7 of 9 verified finishes (official grader) in 3 evals in a
+  row; CAP 2.5e9 steps (3x the control's DONE).
+* Read, one seed each (CLAUDE.md: single-map marks are noisy, the gate ladder is binary; only a
+  large effect means anything): steps and wall-clock to the first verified finish and to DONE,
+  steps/s, best record-clock time, against the control above. BETTER = DONE in <= 0.5x the
+  control's steps; WORSE = no DONE by 2.5e9 or >= 2x its steps; else no clear difference (and the
+  wall-clock cost of the slower encoder is reported beside it).
+* Ops: scratchpad m100/exp_w.sh (the farm's per-map monitor without the queue), the fleet
+  watchdog re-registered with the arm's harvest, the $13 floor; the box is released when the
+  arm ends unless the next arm is ready. Budget ~$1 (2.5e9 steps at ~250-380k steps/s).
