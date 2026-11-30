@@ -185,17 +185,28 @@ BUTTON_PAD = 192.0
 BUTTON_PAD_MIN = 32.0
 
 
-def _pad_clear_of_spawns(box, spawns, pad, floor):
-    """Largest pad <= ``pad`` whose inflated box contains no spawn.
+#: the standing player hull's half extents: a finish box that reaches within these of a spawn
+#: overlaps the player standing there, which the core counts as a finish on tick 1
+STAND_HALF_EXTENTS = (16.0, 16.0, 36.0)
+
+
+def _pad_clear_of_spawns(box, spawns, pad, floor, half=STAND_HALF_EXTENTS):
+    """Largest pad <= ``pad`` whose inflated box touches no spawn's standing hull.
 
     Returns a value below ``floor`` only when even the floor swallows a
     spawn, which marks the map degenerate rather than silently shipping a
     finish the agent is already standing in.
+
+    The hull, not the spawn point (2026-11-30): keeping only the POINT outside
+    let surf_shortbox's box stop 1 u from a spawn, so the players standing on
+    two of its eleven spawns started inside the finish (0.01 s "finishes").
     """
     if not spawns:
         return pad
     def gap(s):
-        return max(max(box["mins"][i] - s[i], s[i] - box["maxs"][i], 0.0)
+        # the pad at which the box first reaches the hull standing at s: on SOME
+        # axis the box must stay further than the hull's half extent
+        return max(max(box["mins"][i] - s[i], s[i] - box["maxs"][i], 0.0) - half[i]
                    for i in range(3))
     worst = min(gap(s) for s in spawns)
     if worst > pad:
