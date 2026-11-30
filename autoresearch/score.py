@@ -129,7 +129,9 @@ def curtains():
                 _CPS.append((int(tn.split("_")[-1]),
                              np.asarray(bb[m][0]) - [16, 16, 36],
                              np.asarray(bb[m][1]) + [16, 16, 36]))
-        _CPS.sort()
+        # by the curtain number alone: two curtains with the same number (surf_src_yellow has two
+        # sgcp_2) made a plain sort compare their boxes, which raises for numpy arrays
+        _CPS.sort(key=lambda c: c[0])
     return _CPS
 
 

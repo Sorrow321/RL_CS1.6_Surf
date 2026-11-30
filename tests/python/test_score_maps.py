@@ -119,3 +119,20 @@ def test_a_maps_run_is_graded_per_map_exactly_as_its_single_map_files(tmp_path):
         for k in ("score", "best_progress_pct", "finishes", "best_finish_s", "episodes"):
             assert r["best"][k] == w["best"][k], (r["map"], k)
         assert Path(r["best"]["file"]).name.startswith(Path(w["best"]["file"]).name[:15])
+
+
+def test_curtains_with_a_repeated_number_sort_by_number(monkeypatch):
+    # surf_src_yellow has two sgcp_2 curtains: a plain sort of (n, lo, hi) compared their numpy
+    # boxes on the tie and raised, so no eval of that map could be graded
+    import surfgym.zones as zones
+    ents = [{"targetname": "sgcp_2", "model": "*1"}, {"targetname": "sgcp_1", "model": "*2"},
+            {"targetname": "sgcp_2", "model": "*3"}]
+    bb = [None, ([0, 0, 0], [1, 1, 1]), ([5, 5, 5], [6, 6, 6]), ([9, 9, 9], [10, 10, 10])]
+    monkeypatch.setattr(zones, "parse_bsp", lambda path: (ents, bb))
+    score.use_config({"map": "maps/x.bsp", "field": "maps/x.goalc_32.npz", "start_d": 1.0})
+    try:
+        got = score.curtains()
+    finally:
+        score.use_config(score.REPO / "autoresearch" / "config.json")
+    assert [c[0] for c in got] == [1, 2, 2]
+    assert [float(c[1][0]) for c in got] == [5 - 16, 0 - 16, 9 - 16]   # stable on the tie
