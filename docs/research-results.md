@@ -53228,3 +53228,33 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   (position, velocity)), or searches rooted earlier on the policy's line with height/energy cells.
   Next: the same failure read for every map still unsolved when its longer run ends, to see whether
   "arrives too low at the end" is common enough to justify one generic fix.
+
+## 2026-12-01 19:15 UTC: NOTE - end-of-map failures: the finish is visible, a gravity rule cuts the map, and a field seed leak (fixed, seed rule 2)
+
+* The user asked whether the finish "glows" in the agent's view at the end of the maps stuck at 99%.
+  Rebuilt on the CPU with the simulator's point traces (64x32, 120x90 deg, 11,500 u range, the finish
+  read as the goal as --obs-potential-curtain does): yes, and the finish is the frame's strongest
+  potential signal on every map - but only in the last seconds: forsaken 4 s before the end (38 px,
+  z-score -3.0, above the image centre), inferno_b1 3 s (6 px, -5.8), and arcs, which FINISHES, only
+  1 s (126 px). Seeing the finish early is not what separates them; the long open-air last stretch is.
+* src_inferno_b1 stopped at the user's order at ~9.1B (same class as forsaken: 9/9 runs die at a kill
+  volume ~1,500-2,000 u short and ~420 u below the curtain, flat at ~99% for 4.7B steps); src_kairo_b2
+  held (not a near miss: farm median 30.7%). 5090 released, cap back to 0.60, daemon restarted.
+* A gravity-honest climb rule (goalfield gravity_dir v2: climbs only beside up-facing surfaces, not
+  walls or ceilings) was built and tested on synthetic grids, then baked for volcanic_lite on the CPU:
+  it cut the reachable set from 199,229 to 31,954 voxels (the start became unreachable) - surf routes
+  gain height from momentum (ramp launches, steep ramps) a position-only rule cannot see. REVERTED, not
+  committed. The velocity-aware version stays open.
+* The same comparison exposed a seed LEAK: on volcanic_lite BOTH fields read the policy's dead end
+  outside the finish doorway as 15-163 u from the finish. Seed rule 1 (box + max(0.75 cell, 20 u),
+  outward voxel snap) seeds up to 56 u past the hull reach, through the finish wall. Fixed in
+  mm/experts f4330bd1 (local): seed rule 2 seeds exactly the origins the finish test accepts (box +
+  standing hull, voxel centres inside only) for every finish, in every field signature (_s2), so
+  every cache re-bakes once. Rebuilt for volcanic_lite: reachable set unchanged (199,229), the dead
+  end now reads 651-787 u. Tests: test_goal_seed_exact.py (3) + 48 related pass. Among the never-
+  finished maps only nightway (0 u, already fixed by ZONE_RULE 2) and volcanic_lite (14 u) show the
+  leak signature (best point < 50 u with no finish); the next closest are 146 u and up.
+* Rollout: volcanic_lite (mmz1_x_volcanic_lite, stopped at 6.70B) re-runs from its checkpoint on
+  ext3_run.sh (md5 23ec7ab1, experts_fix4.bundle = f4330bd1) workers mmz2/mmz4, queues
+  ext_queue3.txt (volcanic first) then ext_queue2.txt; mmz3 (fix3, 55e962ca: button seeds already
+  exact) serves ext_queue2.txt; mmz1 (fix2) serves the old-code-safe ext_queue.txt.
