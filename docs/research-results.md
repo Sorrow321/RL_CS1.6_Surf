@@ -53141,3 +53141,29 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   batch's 13 maps all had a record clock (not affected).
 * Shortcut button solves stay flagged (ut0pia, fl_wierd2: teachers 18/18 but not the map's route;
   desert_city): exclude or keep at distillation.
+
+## 2026-12-01 12:40 UTC: PLAN - longer-cap pass of the 100-map farm: 36 capped maps resumed from their 4e9 checkpoints to 10e9
+
+* The user, 2026-12-01: before any generalisation step, try to solve the maps that did not finish in
+  time; train them longer ("10 billion or 15 billion"), starting from the checkpoints we have; look
+  inside the maps that still do not finish; leave out maps already solved elsewhere (princessburglar,
+  sidistic: not in this farm). Fix the finish box of the map that finishes instantly and retrain it.
+* What runs: each capped map's farm checkpoint (ckpt_latest.pt, ~3.93e9 steps) + its own search
+  spines (auto_small.tgz; the policy's own lines, declared with --self-states) resumed with recipe v14
+  UNCHANGED (the consolidation pass's v14 token list without its anneal / no-search flags; search on;
+  --maxvel 3500; --tick-ms 7.63) to a total of 10e9 steps. Same DONE rule as the farm (>= 7 of 9
+  verified finishes in 3 evals in a row, official grader grade_map2.py), stop at DONE, 10e9 or death.
+  One seed, one run per map, no map-specific change.
+* Queue (nearest first): 7 near misses (forsaken, floatstation_nosc, texture, pyk_yougi, lastdrop,
+  nightway, volcanic_lite), 2 unreliable finishers (ph_nostalgija, src_yellow), 11 maps at 40-90% of
+  the route, 14 under 40% (krs_bigman, hamburglar_love, skids2, enterprise, ...); the two giant near
+  misses (src_inferno_b1, src_kairo_b2) on one RTX 5090 after src_utopia, under the user's 5090
+  approval of 2026-11-30 (the 3 largest maps, one after another).
+* Boxes: 4 x RTX 5080 (workers mmz1-4, ext_run.sh md5 e9e958f0, mm/experts 2e2e36a2 via bundle),
+  1 x RTX 5090 (mmz5); fleet watchdog registration + harvest per map; credit floor $13 stops the pass.
+  Credit $52.65 at launch; worst case for all 36 to 10e9 is ~$54, so the hardest maps (last in the
+  queue) may not fit; the operator reports before the money runs out.
+* Before their turn: nightway (100% progress, 0 finishes) and volcanic_lite (passes under its finish)
+  are audited for a finish-zone defect, and the hardest group is inspected for simulator gaps.
+* Read: per map, DONE or not and the step of the first finish; the maps still unsolved at 10e9 get
+  a failure analysis (where the greedy policy dies and why), not more steps.
