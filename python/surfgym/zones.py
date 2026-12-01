@@ -215,6 +215,155 @@ def _pad_clear_of_spawns(box, spawns, pad, floor, half=STAND_HALF_EXTENTS):
     return max(0.0, min(pad, worst - 1.0))
 
 
+# The CONNECTED button finish (the user, 2026-12-01: "one rule for all", after the finish-zone
+# audit of the 100-map farm). The 192 u pad reached through walls, floors and roofs: 8 solved
+# maps finished only from the far side (bgc_final, chess, kns, ph_18, skyscrapers_final, ut0pia,
+# fl_wierd2, vrx - not one of their finishes could see the button), surf_shortbox's box reached
+# into its spawn room. The armed box now keeps the part of the padded box a standing player
+# reaches through open space from a place the button can be pressed from, with the same
+# constants on every map; a zone file written before it (no "rule", or rule 1) is re-detected.
+ZONE_RULE = 2
+BUTTON_USE_REACH = 65.0    # the engine's +use sphere (PLAYER_SEARCH_RADIUS 64) to the button's
+                           # absmin/absmax, which SV_LinkEdict grows by 1 u
+BUTTON_LATTICE = 16.0      # spacing of the player-origin lattice the region is flooded on
+EYE_HEIGHT = 17.0          # CS's standing view offset above the origin
+BUTTON_FACE_EXT = 16.0     # each face one lattice step past the last kept layer
+
+
+def _trim_to_connected(fill, harm):
+    """Index bounds ``(a, b)`` of the box kept around ``fill`` (bool lattice): start from the
+    fill's bounding box and, while it still holds a ``harm`` cell (free but not connected),
+    peel the face layer that removes the most harm per kept cell lost - a slanted wall leaves
+    unreached free cells in the corners of a bounding box. None when nothing can be kept."""
+    import numpy as np
+    ii = np.argwhere(fill)
+    if not len(ii):
+        return None
+    a, b = ii.min(0), ii.max(0)
+
+    def sl(lo, hi):
+        return tuple(slice(lo[k], hi[k] + 1) for k in range(3))
+
+    while harm[sl(a, b)].any():
+        best = None
+        for k in range(3):
+            for side in (0, 1):
+                if a[k] >= b[k]:
+                    continue
+                a2, b2, s_a, s_b = a.copy(), b.copy(), a.copy(), b.copy()
+                if side == 0:
+                    a2[k] += 1
+                    s_b[k] = a[k]
+                else:
+                    b2[k] -= 1
+                    s_a[k] = b[k]
+                score = int(harm[sl(s_a, s_b)].sum()) / (int(fill[sl(s_a, s_b)].sum()) + 1.0)
+                if best is None or score > best[0]:
+                    best = (score, a2, b2)
+        if best is None:
+            return None
+        a, b = best[1], best[2]
+    return a, b
+
+
+def _button_connected_box(bsp_path, button, zone, half=STAND_HALF_EXTENTS):
+    """The connected finish of a padded button ``zone`` (mins/maxs) around ``button`` (the
+    button's own world box) -> ``(mins, maxs, n_seeds)``, or None when no place to press the
+    button from exists inside the zone.
+
+    Player origins on a BUTTON_LATTICE lattice aligned on the button's centre, over the origins
+    the core accepts today (the zone grown by the standing hull). An origin is free when the
+    standing hull is out of solid and out of every kill volume (kill_zones, hull_probe). Seeds:
+    free origins within BUTTON_USE_REACH of the button whose eye (origin + EYE_HEIGHT; else the
+    origin itself, for a low button) sees it. The seeds flood the lattice with standing-hull
+    moves to the 26 neighbours; the reached origins' box, trimmed until it holds no free origin
+    the flood did not reach, grown by BUTTON_FACE_EXT (never past today's face) and shrunk by
+    the hull, is the new zone - the core's own hull inflation then accepts the connected origins.
+    """
+    import numpy as np
+    from collections import deque
+    from itertools import product
+    from .core import SurfCore, default_config
+    H = np.asarray(half, np.float64)
+    blo = np.asarray(button["mins"], np.float64)
+    bhi = np.asarray(button["maxs"], np.float64)
+    bc = (blo + bhi) / 2
+    rlo = np.asarray(zone["mins"], np.float64) - H
+    rhi = np.asarray(zone["maxs"], np.float64) + H
+    h = BUTTON_LATTICE
+    ax = [np.arange(np.ceil((rlo[k] - bc[k]) / h), np.floor((rhi[k] - bc[k]) / h) + 1) * h + bc[k]
+          for k in range(3)]
+    shape = tuple(len(v) for v in ax)
+    pts = np.stack(np.meshgrid(*ax, indexing="ij"), -1)
+    core = SurfCore(str(bsp_path), default_config())
+    try:
+        free = np.zeros(shape, bool)
+        for i in np.ndindex(shape):
+            t = core.trace(pts[i].tolist(), pts[i].tolist(), 0)
+            free[i] = not (t.startsolid or t.allsolid)
+        # a kill volume is a wall: under race rules touching one fails the episode, so no
+        # press happens from inside one
+        kills = kill_zones(bsp_path)
+        if kills:
+            contains = hull_probe(bsp_path)
+            flat = pts.reshape(-1, 3)
+            kill = np.zeros(len(flat), bool)
+            for k in kills:
+                org = np.asarray(k["origin"], np.float64)
+                klo = np.asarray(k["mins"], np.float64) + org - H - 1.0
+                khi = np.asarray(k["maxs"], np.float64) + org + H + 1.0
+                sel = np.all((flat >= klo) & (flat <= khi), axis=1)
+                if sel.any():
+                    kill[np.flatnonzero(sel)[contains(int(k["model"][1:]), flat[sel] - org)]] = True
+            free &= ~kill.reshape(shape)
+
+        def sees(p):
+            near = np.clip(p, blo, bhi)
+            t = core.trace(p.tolist(), near.tolist(), 2)
+            if t.fraction >= 0.999 and not t.startsolid:
+                return True
+            e = np.array([t.endpos[0], t.endpos[1], t.endpos[2]])
+            return bool(np.all(e >= blo - 2.0) and np.all(e <= bhi + 2.0))
+
+        seeds = np.zeros(shape, bool)
+        reach = np.linalg.norm(np.maximum(0.0, np.maximum(blo - pts, pts - bhi)), axis=-1)
+        for i in zip(*np.nonzero(free & (reach <= BUTTON_USE_REACH))):
+            p = pts[i]
+            seeds[i] = sees(p + np.array([0.0, 0.0, EYE_HEIGHT])) or sees(p)
+        if not seeds.any():
+            return None
+        fill = seeds.copy()
+        todo = deque(zip(*np.nonzero(seeds)))
+        steps = [d for d in product((-1, 0, 1), repeat=3) if d != (0, 0, 0)]
+        while todo:
+            i = todo.popleft()
+            p = pts[i].tolist()
+            for d in steps:
+                j = (i[0] + d[0], i[1] + d[1], i[2] + d[2])
+                if not (0 <= j[0] < shape[0] and 0 <= j[1] < shape[1] and 0 <= j[2] < shape[2]):
+                    continue
+                if fill[j] or not free[j]:
+                    continue
+                t = core.trace(p, pts[j].tolist(), 0)
+                if t.fraction >= 1.0 and not t.startsolid:
+                    fill[j] = True
+                    todo.append(j)
+    finally:
+        core.close()
+    ab = _trim_to_connected(fill, free & ~fill)
+    if ab is None:
+        return None
+    a, b = ab
+    r1lo = np.maximum(rlo, pts[tuple(a)] - BUTTON_FACE_EXT)
+    r1hi = np.minimum(rhi, pts[tuple(b)] + BUTTON_FACE_EXT)
+    zlo, zhi = r1lo + H, r1hi - H
+    for k in range(3):                  # thinner than the hull on an axis: its middle
+        if zlo[k] > zhi[k]:
+            zlo[k] = zhi[k] = (r1lo[k] + r1hi[k]) / 2
+    return ([round(float(v), 1) for v in zlo], [round(float(v), 1) for v in zhi],
+            int(seeds.sum()))
+
+
 def detect_zones(bsp_path):
     """Auto-detect race start/end zones. Returns {"start": box|None,
     "end": box|None} where box = {"mins": [...], "maxs": [...]}.
@@ -362,6 +511,15 @@ def detect_zones(bsp_path):
                 "pad": pad,
                 "degenerate": (role == "end" and pad < BUTTON_PAD_MIN),
             }
+            if role == "end":
+                # ZONE_RULE 2: only the part of the padded box connected to the button
+                cut = _button_connected_box(bsp_path, box, zones[role])
+                if cut is not None:
+                    zones[role].update({
+                        "padded": {"mins": zones[role]["mins"], "maxs": zones[role]["maxs"]},
+                        "mins": cut[0], "maxs": cut[1], "connected": True, "seeds": cut[2]})
+                else:
+                    zones[role]["connected"] = False
     return zones
 
 
@@ -391,11 +549,15 @@ def load_zones(bsp_path, create: bool = True):
     sig = _bsp_sig(bsp_path)
     if zp.exists():
         doc = json.loads(zp.read_text(encoding="utf-8"))
-        if doc.get("source") != "auto" or doc.get("bsp_sig") == sig:
+        # a button finish written under an older rule is re-detected (ZONE_RULE); a trigger
+        # finish does not change with the rule, so its file stands
+        old_rule = ((doc.get("end") or {}).get("from") == "func_button"
+                    and int(doc.get("rule", 1)) < ZONE_RULE)
+        if doc.get("source") != "auto" or (doc.get("bsp_sig") == sig and not old_rule):
             return doc
     zones = detect_zones(bsp_path)
     doc = {"map": Path(bsp_path).stem, "source": "auto", "bsp_sig": sig,
-           **zones}
+           "rule": ZONE_RULE, **zones}
     if create and (zones["start"] or zones["end"]):
         zp.write_text(json.dumps(doc, indent=2), encoding="utf-8")
     return doc

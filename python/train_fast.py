@@ -14063,6 +14063,12 @@ def main() -> None:
                 # its wall, shrink the ARMED box for that map; never split
                 # the two, or the field stops describing the finish.
                 #
+                # 2026-12-01 (the user: "one rule for all"): every button
+                # finish is now shrunk that way - zones.ZONE_RULE 2 arms only
+                # the part of the padded box connected to the button, and
+                # the field seeds exactly that armed region (box + hull,
+                # snapped inward). Still one box, still not split.
+                #
                 # A seed voxel inside solid cannot leak either way:
                 # _bfs_geodesic does `seed & ~solid` (goalfield.py:342).
                 #
