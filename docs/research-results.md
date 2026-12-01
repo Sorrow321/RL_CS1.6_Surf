@@ -53056,3 +53056,25 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   vs our 5-channel 64x32 depth / potential / colour image; ViT-Tiny would cost ~65x the plain
   trunk's compute per image), a CNN stem + attention hybrid, a smaller / faster ViT, a lower
   learning rate or warmup for the transformer (it ran at the recipe's 3e-4).
+
+## 2026-12-01 05:55 UTC: PLAN - consolidation pass of the 100-map farm's experts (47 maps)
+
+* As announced at the farm's start (PLAN bde1a809) and done for the first 13 (RESULT ca535e0c:
+  166/216 -> 213/216 exact-weight finishes, faster on every map): each expert that finished resumes
+  for 5e8 steps with the stage-1 consolidation line - recipe v14's resume tokens
+  (scratchpad experts/v14_tokens.txt) + --lr-final 3e-5 --ent-final 0.001 --anneal-start <its step>
+  --eval-ema 1.5e8 --auto-spine-delay 1e15, through box.py launch --resume --self-states (its own
+  auto-spine lines, no demo) - then cons_eval.py flies orig / raw / ema0 18 exact-weight greedy
+  episodes each (record_ckpt seeds 1 and 2) on the official grader and writes the winner (most
+  finishes, then the faster best record-clock time) as teacher.pt.
+* Experts (47): the 39 solved maps (8 trigger, 31 button) and the 8 capped maps that finish now and
+  then (src_petrus, src_saturday, src_yellow, excav_final, vrx, ph_nostalgija, quickfizz,
+  lostgarden_big). Not: shortbox (invalid under the button rule), the never-finished capped maps,
+  the giants without a finish. The button-rule shortcut solves (ut0pia 0.10x, fl_wierd2 0.22x,
+  desert_city 0.54x of the record) are consolidated but stay flagged; whether they teach is decided
+  at distillation.
+* Boxes: RTX 5080 (<= $0.35/h), up to 4 workers (cons2_w.sh, agents mmd1-4, dashboards 8711-8714)
+  as the farm's last boxes release; each box is moved to mm/experts 2e2e36a2 (the four fixes of this
+  farm) from a git bundle and its core rebuilt; per map the farm's own pulled artifacts and grader
+  config are pushed (md5) and restamped, so nothing rebakes. Watchdog with harvest, $13 floor.
+* Budget: ~0.55 box-h per expert -> ~$9-11 (credit $65.8 at 05:30 UTC).
