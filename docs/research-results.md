@@ -53287,3 +53287,13 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
 * Farm maps with breakables: dedicated (trigger-only, unchanged), excessus (5, solved, kept), and
   texture, gi_zelda_final, enterprise, skyscrapers_final (moved to ext_queue4.txt, new-code boxes
   only: ext4_run.sh md5 ab0382e7, experts_fix5.bundle, 5th worker mmz5).
+
+## 2026-12-01 21:15 UTC: RESULT - surf_nightway solved once its field stopped leaking (ZONE_RULE 2)
+
+* Farm checkpoint mmy3_nightway (3.98B: "100%" progress and 0 finishes for 4B steps, the policy
+  flying to a crawlspace behind the button wall where the old field's seed sat), resumed on the
+  ZONE_RULE 2 code (mm/experts 55e962ca: connected button box, the field seeded on exactly the armed
+  origins) on one RTX 5080 (mmz3): first finish 4.129B, DONE 5.110B after 0.82 h (8/9). Best 25.78 s
+  record clock vs 24.19 (1.07x; a button map, times not comparable to records).
+* With volcanic_lite (seed rule 2), two of the farm's near misses were field defects, not skills.
+  Solved: 36 of 82.
