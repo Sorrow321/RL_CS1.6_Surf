@@ -53297,3 +53297,24 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   record clock vs 24.19 (1.07x; a button map, times not comparable to records).
 * With volcanic_lite (seed rule 2), two of the farm's near misses were field defects, not skills.
   Solved: 36 of 82.
+
+## 2026-12-01 23:00 UTC: NOTE - staged maps excluded (the user); re-solves on the corrected boxes; fl_wierd2 flagged
+
+* The user: "teleports mean staged map. We exclude staged maps for now from training at all."
+  surf_ut0pia excluded: three stages joined by teleports (destinations 1 = start, 2, 3); under race
+  rules any teleport touch fails, and on the ZONE_RULE 2 box the trainer's kill-aware check refused
+  it (the finish unreachable from the start without a teleport) - its old "solve" was the
+  through-wall box. Policy: a map the trainer refuses for that reason is staged -> excluded
+  (m100/excluded_maps.txt).
+* Re-solved on their corrected (connected) boxes, each within 12-31 minutes of resuming: bgc_final
+  (1.07B, best 18.83 s spawn clock), chess (2.87B, 18.14 s vs 17.99), kns (1.10B, 17.30 s vs 10.97 -
+  the through-wall line was 11.5 s), ph_18 (3.11B, 39.18 s spawn clock).
+* surf_fl_wierd2 from scratch: DONE at 0.38B in 0.3 h, but 3.3 s record clock vs an 18.25 s record
+  (0.18x); it has stage-style teleport destinations (part1, part2): likely a staged map whose stages
+  the agent skips. Flagged, not counted; exclusion put to the user.
+* Stopped as stuck with no simulator defect found (re-queued at the end): pyk_yougi (stalls ~10% in),
+  ph_nostalgija (presses on a world wall 1,500 u short). CORRECTION to the 22:18 event: their
+  func_train / multi_manager / func_wall_toggle counts are the maps' built-in timer displays (the
+  same prefab on 20+ maps), not route mechanics. lastdrop stopped: every run dives into a solid
+  block that doubles as a teleport-to-start trap beside the finish (the field reads 153 u there).
+* Solved: 40 of 81 in the pool (ut0pia out; floatstation_nosc flagged but counted; fl_wierd2 not).
