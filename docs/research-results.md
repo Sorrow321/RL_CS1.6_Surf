@@ -53117,3 +53117,27 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   stopped by 4,160 sweeps, so no other map changes).
 * Next: the consolidation pass of the 47 finishing experts (PLAN 437bf5f5, running); src_utopia; the
   34 never-finished maps and shortbox are the "return later" set.
+
+## 2026-12-01 12:10 UTC: RESULT - consolidation of the 100-map farm's experts: 732/846 -> 818/846 exact-weight finishes; 43 teachers at >= 17/18
+
+* PLAN 437bf5f5. 47 experts (39 solved + 8 capped-but-finishing), 4 RTX 5080 boxes on mm/experts
+  2e2e36a2, 05:56-12:08 UTC, 20.8 box-hours, $7.21; credit $52.92 (the src_utopia 5090 still running).
+  Every expert resumed 5e8 steps with the stage-1 consolidation line; cons_eval.py flew orig / raw /
+  ema0 18 exact-weight greedy episodes each (official grader) and kept the winner as teacher.pt.
+* Exact-weight verified finishes: as pulled 732/846 (86.5%) -> chosen teacher 818/846 (96.7%).
+  Winners: raw 31, ema0 14, orig 2. 43 teachers finish >= 17/18; below: fallway 16 (from 12),
+  lostgarden_big 15 (from 8), src_yellow 12 (from 12), ph_nostalgija 4 (raw and ema0 0/18; the only
+  map consolidation made worse, orig kept).
+* Capped maps rescued: src_lockdown_b2 6 -> 18 (it had passed DONE in training), excav_final
+  6 -> 18, quickfizz 9 -> 17, src_petrus 16 -> 17, vrx 17 -> 18, src_saturday 17 (orig was already 17).
+* Trigger-map teachers (best record-clock / record): sabuleum 41.02 / 45.15 = 0.909 (simulation only),
+  src_lockdown_b2 1.013, hollow_lite 1.021, src_petrus 1.053, src_jive 1.081, arcs 1.086, fallway
+  1.093, src_saturday 1.135, src_yellow 1.160, dedicated 1.189, rapira 1.268; every trigger teacher
+  is faster than its expert as pulled.
+* Bug found and fixed in cons_eval.py (scratchpad, pushed to the four boxes mid-pass): the tie-break
+  read only the record clock, absent on a button map, so surf_bgc_final kept orig (18/18, 21.11 s)
+  over raw (18/18, 17.15 s); it now uses the spawn clock when a variant has no record clock;
+  bgc_final's teacher rebuilt from raw (md5 3b914ef8, the bug's pick kept beside it). The first
+  batch's 13 maps all had a record clock (not affected).
+* Shortcut button solves stay flagged (ut0pia, fl_wierd2: teachers 18/18 but not the map's route;
+  desert_city): exclude or keep at distillation.
