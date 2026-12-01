@@ -76,18 +76,22 @@ _CHUNK_VOXELS = 4_000_000
 
 
 def _notsolid_conveyor_models(bsp_path):
-    """Brush-model indices of SF_CONVEYOR_NOTSOLID conveyors.
+    """Brush-model indices of SF_CONVEYOR_NOTSOLID conveyors, and of the
+    func_breakables a player breaks (vision.breaks_open, 2026-12-01).
 
-    They are SOLID_NOT in GoldSrc (src/bsp.c), so physics and the occupancy
-    grid both ignore them — the mesh export does not, and it carries no
-    spawnflags. The BSP entities do."""
+    They are not solid in src/bsp.c, so physics and the occupancy grid both
+    ignore them — the mesh export does not, and it carries no spawnflags.
+    The BSP entities do."""
+    from .vision import breaks_open
     from .zones import parse_bsp
     ents, _ = parse_bsp(Path(bsp_path))
     out = set()
     for ent in ents:
         model = ent.get("model", "")
-        if (ent.get("classname") == "func_conveyor" and model.startswith("*")
-                and int(float(ent.get("spawnflags", 0))) & 2):
+        if not model.startswith("*"):
+            continue
+        if ((ent.get("classname") == "func_conveyor"
+                and int(float(ent.get("spawnflags", 0))) & 2) or breaks_open(ent)):
             out.add(int(model[1:]))
     return out
 
@@ -106,7 +110,8 @@ def load_solid_tris(mesh_path, bsp_path=None):
     doc = json.loads(Path(mesh_path).read_text(encoding="utf-8"))
     brushes = doc.get("brushes") or []
     notsolid = ()
-    if bsp_path and any(b.get("classname") == "func_conveyor" for b in brushes):
+    if bsp_path and any(b.get("classname") in ("func_conveyor", "func_breakable")
+                        for b in brushes):
         notsolid = _notsolid_conveyor_models(bsp_path)
     parts = [doc["world"]]
     parts += [b for b in brushes

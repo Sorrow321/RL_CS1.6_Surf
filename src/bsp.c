@@ -267,6 +267,15 @@ static int parse_entities(BspMap* m, char* err, int errlen) {
              * a mirrored solid-class list with the same gate.) */
             if (solid && !strcmp(cls, "func_conveyor") &&
                 ((int)kv_float(kv, n, "spawnflags", 0) & 2)) solid = 0;
+            /* func_breakable (HLSDK func_break.cpp CBreakable) that a player can break - by damage,
+             * on touch or by pressure - counts as ALREADY BROKEN (the user, 2026-12-01: the
+             * simulator has no damage, and surf_texture's finish room is sealed by one a player
+             * knifes open; the same approximation as the button rule). SF_BREAK_TRIGGER_ONLY (1)
+             * and unbreakable glass (material 7, matUnbreakableGlass) stay solid. vision.py
+             * mirrors this gate. */
+            if (solid && !strcmp(cls, "func_breakable") &&
+                !((int)kv_float(kv, n, "spawnflags", 0) & 1) &&
+                (int)kv_float(kv, n, "material", 0) != 7) solid = 0;
             if (solid && m->numsolids >= MAX_SOLIDS) { overflow++; over_what = "solid brush entities"; } else if (solid) {
                 SolidEnt* s = &m->solids[m->numsolids];
                 s->model = model; v3copy(s->origin, origin);

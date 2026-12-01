@@ -1407,6 +1407,8 @@ _PLAYER_SEMANTICS = "p1"   # vision_clip: the PLAYER-hull grid (CLIP brushes,
 _ENTITY_SEMANTICS = "e1"   # e1: every solid brush entity in the C solid set (6bd7f931,
                            # 2026-10-29: the table was 128 and dropped the rest silently).
                            # Only a map with more than 128 carries the tag (entity_tag)
+_BREAK_SEMANTICS = "b1"    # b1: a func_breakable the player can break is not solid (src/bsp.c,
+                           # 2026-12-01). Only a map that holds one carries the tag (entity_tag)
 OLD_MAX_SOLIDS = 128       # the pre-6bd7f931 table: grids of a bigger map built before it
                            # lack the excess (princessburglar_b26: four func_walls)
 _PANE_SEMANTICS = "tp1"    # thin panes: the origin key is applied, and a pane the
@@ -1448,9 +1450,24 @@ def pick_cell(core, budget_voxels: float = 700e6) -> float:
     return cell
 
 
-# brush entities physics collides with (src/bsp.c's solid set). Shared with
-# the surfability bake: a trigger volume draped over a ramp must not become
-# geometry in EITHER grid.
+def breaks_open(ent) -> bool:
+    """src/bsp.c's func_breakable gate: one a player can break - by damage, on touch or by
+    pressure - counts as ALREADY BROKEN and is not solid (the user, 2026-12-01: the simulator
+    has no damage, and surf_texture's finish room is sealed by one a player knifes open). Only
+    SF_BREAK_TRIGGER_ONLY (spawnflags 1) and unbreakable glass (material 7) stay solid."""
+    if ent.get("classname") != "func_breakable":
+        return False
+    try:
+        flags = int(float(ent.get("spawnflags", 0) or 0))
+        material = int(float(ent.get("material", 0) or 0))
+    except ValueError:
+        return False
+    return not (flags & 1) and material != 7
+
+
+# brush entities physics collides with (src/bsp.c's solid set; a func_breakable only when
+# not breaks_open). Shared with the surfability bake: a trigger volume draped over a ramp must
+# not become geometry in EITHER grid.
 SOLID_ENT_CLASSES = {"func_wall", "func_breakable", "func_pushable",
                      "func_button", "func_train", "func_conveyor",
                      "func_wall_toggle", "func_rotating",
@@ -1518,6 +1535,8 @@ def thin_panes(core):
         if (ent.get("classname") == "func_conveyor"
                 and int(float(ent.get("spawnflags", 0))) & 2):
             continue   # SF_CONVEYOR_NOTSOLID: SOLID_NOT in GoldSrc (src/bsp.c)
+        if breaks_open(ent):
+            continue   # a breakable the player breaks counts as broken (src/bsp.c)
         if ent.get("classname") not in SOLID_ENT_CLASSES or not model.startswith("*"):
             continue
         try:
@@ -1580,6 +1599,8 @@ def solid_entity_count(bsp_path) -> int:
         solid = cls in SOLID_ENT_CLASSES or cls == "func_door"
         if solid and cls == "func_conveyor" and int(float(e.get("spawnflags", 0))) & 2:
             solid = False
+        if solid and breaks_open(e):
+            solid = False
         n += int(solid)
     _ENT_MEMO[key] = n
     return n
@@ -1590,9 +1611,29 @@ def entity_tag(core) -> str:
     128-entry table, else ``""``. Every cache sampled from the core's solid set (occupancy, slab
     occupancy, SDF, goal fields, face-id grid) appends it, so exactly the maps whose grids that
     core built without the excess (princessburglar_b26) miss their caches and rebuild with every
-    entity, and every other map's caches stay valid bit for bit."""
-    return (f"_{_ENTITY_SEMANTICS}"
-            if solid_entity_count(core.bsp_path) > OLD_MAX_SOLIDS else "")
+    entity, and every other map's caches stay valid bit for bit.
+
+    ``"_b1"`` is appended when the map holds a func_breakable that :func:`breaks_open`
+    (2026-12-01: src/bsp.c stopped colliding with them), so exactly those maps rebuild."""
+    tag = (f"_{_ENTITY_SEMANTICS}"
+           if solid_entity_count(core.bsp_path) > OLD_MAX_SOLIDS else "")
+    return tag + (f"_{_BREAK_SEMANTICS}" if open_breakable_count(core.bsp_path) else "")
+
+
+_BRK_MEMO: dict = {}
+
+
+def open_breakable_count(bsp_path) -> int:
+    """The map's func_breakable brush entities that :func:`breaks_open`. Memoised per map
+    signature."""
+    from .zones import parse_bsp
+    bsp = Path(bsp_path)
+    key = (str(bsp.resolve()), _map_sig(bsp))
+    if key not in _BRK_MEMO:
+        ents, _ = parse_bsp(bsp)
+        _BRK_MEMO[key] = sum(1 for e in ents
+                             if breaks_open(e) and e.get("model", "").startswith("*"))
+    return _BRK_MEMO[key]
 
 
 def _rasterize_crossable_pane(core, occ, mins, cell, bmn, bmx, player):
