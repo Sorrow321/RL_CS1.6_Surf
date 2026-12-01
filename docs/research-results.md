@@ -53078,3 +53078,42 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   farm) from a git bundle and its core rebuilt; per map the farm's own pulled artifacts and grader
   config are pushed (md5) and restamped, so nothing rebakes. Watchdog with harvest, $13 floor.
 * Budget: ~0.55 box-h per expert -> ~$9-11 (credit $65.8 at 05:30 UTC).
+
+## 2026-12-01 07:05 UTC: RESULT - the 100-map expert farm: 39 of 82 maps solved at a 4e9-step cap; four simulator / tool bugs fixed
+
+* PLAN bde1a809; side experiment f06c54b9 / 6bde496d (ViT trunk: worse); bugs NOTE c3817a28.
+  2026-11-29 17:57 UTC to 2026-12-01 06:59 UTC (37 h), up to 5 RTX 5080 ($0.31-0.35/h, Core Ultra 5
+  250) + one RTX 5090 ($0.683/h, the user's approval of 2026-11-30 for the three largest grids,
+  still running src_utopia). 86 map runs, 170.8 box-hours, $61.19 of map time; credit $128.74
+  -> $62.95 (incl. rent / deploy gaps and the ViT arm). Recipe, every map: the farm's line (config
+  incumbent_recipe + the search mix + --maxvel 3500 + --wr-file), from scratch, seed 0.
+* Outcome of the 83 maps (80 new speedrun.eu maps + 3 spares), official grader on the finish hull:
+  - SOLVED (DONE: >= 7/9 verified finishes in 3 evals in a row): 39 - 8 touch-trigger maps (arcs,
+    dedicated, fallway, hollow_lite, rapira, sabuleum, src_jive, src_lockdown_b2) and 31 button maps.
+    Median DONE at 1.06e9 steps (0.23e9-3.93e9), first verified finish median 0.60e9; 0.78 box-h
+    median per solved map. Late breakthroughs at 2.4e9-3.9e9 (ph_ramp, dedicated, sabuleum,
+    very_nice, century_final, hopee_v2) are why the cap stayed at 4e9.
+  - CAPPED (4e9, skipped for later): 42 - 8 finish now and then (src_petrus, src_saturday, src_yellow,
+    excav_final, vrx, ph_nostalgija, quickfizz, lostgarden_big; consolidation candidates) and 34 never
+    finished (near misses at the finish: volcanic_lite under its finish curtain, texture, nightway,
+    floatstation_nosc, src_inferno_b1 99.6%, src_forsaken 1.3k u short; stuck earlier: hamburglar_love,
+    krs_bigman, src_raphaello, snow, gi_zelda_final, enterprise, grayway, ...). 2.91 box-h median each.
+  - INVALID: shortbox (its end button sits ~160 u from the spawn behind a wall; the 192 u button pad
+    makes every run a 0.04 s "finish" even after the hull fix). PENDING: src_utopia (re-baking with
+    the sweep fix on the 5090).
+* Record clock, trigger maps (best record-clock / record): sabuleum 42.22 / 45.15 = 0.935 (UNDER the
+  record, simulation only, not replayed in the game), lockdown_b2 1.053, hollow_lite 1.082, petrus
+  1.088 (capped), fallway 1.122, saturday 1.143 (capped), arcs 1.158, yellow 1.170 (capped), jive
+  1.195, dedicated 1.203, rapira 1.382. Button-map times do NOT compare with records (192 u padded box,
+  timer from the spawn, no start button): 21 solved button maps finish 210-335 u from the real button,
+  7 of them with no line of sight to it; flagged shortcut solves: ut0pia 0.10x, fl_wierd2 0.22x,
+  desert_city 0.54x of the record.
+* Four bugs found by the farm, fixed on mm/experts (local, not pushed; on the boxes by git bundle):
+  d5c6774a score.py curtain sort (src_yellow's evals could not be graded); c701b701 the core lacked
+  button_target in its solid classes (SOLID_BSP in HLSDK; 9 maps; freeland's spawn floor: 1.3% at
+  3.3e9 -> solved at 1.06e9 on the fixed core, chess / budna / sandhog / hopee_v2 solved too);
+  c1d607da the button pad clamp kept the spawn point, not the standing hull, clear (shortbox);
+  2e2e36a2 the goal-field bake's 8000-sweep cap (src_utopia did not converge; all 76 other bakes
+  stopped by 4,160 sweeps, so no other map changes).
+* Next: the consolidation pass of the 47 finishing experts (PLAN 437bf5f5, running); src_utopia; the
+  34 never-finished maps and shortbox are the "return later" set.
