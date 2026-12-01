@@ -50,9 +50,10 @@ def test_seed_box_of_a_connected_finish_is_the_armed_origins():
     lo, hi = _zone_seed_box(z, 32.0)
     assert lo.tolist() == [-STAND_HALF[0], -STAND_HALF[1], -STAND_HALF[2]]
     assert hi.tolist() == [64.0 + STAND_HALF[0], 32.0 + STAND_HALF[1], 100.0 + STAND_HALF[2]]
-    # every other zone keeps the curtain grow it always had (its fields stay valid)
+    # seed rule 2: a trigger finish seeds the same way (its origins, never a margin past them)
     lo, hi = _zone_seed_box({"mins": [0.0, 0.0, 0.0], "maxs": [1.0, 1.0, 1.0]}, 32.0)
-    assert lo.tolist() == [-24.0] * 3 and hi.tolist() == [25.0] * 3
+    assert lo.tolist() == [-STAND_HALF[0], -STAND_HALF[1], -STAND_HALF[2]]
+    assert hi.tolist() == [1.0 + STAND_HALF[0], 1.0 + STAND_HALF[1], 1.0 + STAND_HALF[2]]
 
 
 def test_an_old_rule_button_file_is_redetected_and_a_trigger_file_stands(tmp_path, monkeypatch):

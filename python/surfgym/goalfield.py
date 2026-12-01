@@ -283,24 +283,42 @@ def goal_occupancy(core, cell: float, cache_dir=None):
     return slab_occupancy(core, cell, cache_dir)
 
 
-def _zone_seed_box(zone, cell: float):
-    """Inflate a zone AABB so even a 1u-thin timer curtain covers at least
-    one full layer of voxel centers (plus the player-hull reach the env's
-    goal test also grants).
+# How a finish seeds the wavefront, versioned in the field's signature. Seed rule 2 (2026-12-01):
+# exactly the origins the core's finish test accepts - the zone box grown by the standing hull -
+# and only the voxel centres INSIDE it. Rule 1 grew the box by max(0.75 cell, 20 u) and snapped
+# outward to whole voxels, up to 56 u past the hull's reach, which put seeds behind thin walls
+# where no episode ends: surf_nightway's crawlspace behind its button wall, and surf_volcanic_lite's
+# corner outside its finish doorway, where the policy sat at 99.96% for billions of steps.
+_SEED_RULE_VERSION = 2
 
-    A CONNECTED button finish (zones.ZONE_RULE 2) is seeded on exactly the origins the core's
-    finish test accepts, the armed box grown by the standing hull, and the caller snaps it
-    INWARD: the grow below plus the outward voxel snap put seeds 32-92 u past surf_nightway's
-    armed box, in a crawlspace behind the button's wall where no episode ends (2026-12-01)."""
-    if zone.get("connected"):
-        from .zones import STAND_HALF
-        half = np.asarray(STAND_HALF, np.float64)
-        return (np.asarray(zone["mins"], np.float64) - half,
-                np.asarray(zone["maxs"], np.float64) + half)
-    grow = max(0.75 * cell, 20.0)
-    mins = np.asarray(zone["mins"], np.float64) - grow
-    maxs = np.asarray(zone["maxs"], np.float64) + grow
-    return mins, maxs
+
+def _zone_seed_box(zone, cell: float):
+    """The box a finish zone seeds the wavefront in (seed rule 2): exactly the
+    origins the core's finish test accepts, the zone box grown by the standing
+    hull. A 1 u timer curtain still seeds a full layer of voxel centres: the
+    hull makes it 33 u thick, and :func:`_seed_mask` keeps the nearest layer
+    when a box is thinner than a cell."""
+    from .zones import STAND_HALF
+    half = np.asarray(STAND_HALF, np.float64)
+    return (np.asarray(zone["mins"], np.float64) - half,
+            np.asarray(zone["maxs"], np.float64) + half)
+
+
+def _seed_mask(seed_boxes, cell: float, mins, shape) -> np.ndarray:
+    """(nz, ny, nx) bool: the voxels whose centres lie inside a finish's seed
+    box (:func:`_zone_seed_box`) - never one outside it, so no seed passes a
+    thin wall or roof; a box thinner than a cell seeds its nearest layer."""
+    nz, ny, nx = shape
+    mins = np.asarray(mins, np.float64)
+    seed = np.zeros(shape, bool)
+    for zb in seed_boxes:
+        smin, smax = _zone_seed_box(zb, cell)
+        lo = np.ceil((smin - mins) / cell - 0.5)
+        hi = np.maximum(np.floor((smax - mins) / cell - 0.5), lo)
+        lo = np.maximum(lo, 0).astype(int)
+        hi = np.minimum(hi, [nx - 1, ny - 1, nz - 1]).astype(int)
+        seed[lo[2]:hi[2] + 1, lo[1]:hi[1] + 1, lo[0]:hi[0] + 1] = True
+    return seed
 
 
 def _surface_support(solid, torch, out=None):
@@ -540,7 +558,7 @@ def build_goal_field(core, zone, cell: float, cache_dir=None,
            f"{f'd{_GRAVITY_RULE_VERSION}_' if gravity_dir else ''}"
            f"{'c1_' if no_corner_cut else ''}"
            f"{_map_sig(bsp)}_" + "_".join(f"{v:g}" for v in box) + pane_tag(core)
-           + entity_tag(core) + ("_cz" if zone.get("connected") else ""))
+           + entity_tag(core) + f"_s{_SEED_RULE_VERSION}")
     # a zone of SEVERAL trigger boxes (zones.detect_zones: surf_za_loop's five finish slabs)
     # seeds each box, not their union's open corners; its signature names them (a single-box
     # zone's signature is unchanged)
@@ -589,20 +607,7 @@ def build_goal_field(core, zone, cell: float, cache_dir=None,
                 win[m] = 1
         print(f"goal graph: {len(kz)} kill volumes hull-masked "
               f"({masked} free voxels -> wall)")
-    nz, ny, nx = occ.shape
-    seed = np.zeros(occ.shape, bool)
-    for zb in seed_boxes:
-        smin, smax = _zone_seed_box(zb, cell)
-        if zb.get("connected"):
-            # voxel centres inside the finish only, so no seed passes a thin wall or roof
-            lo = np.ceil((smin - mins) / cell - 0.5)
-            hi = np.maximum(np.floor((smax - mins) / cell - 0.5), lo)
-        else:
-            lo = np.floor((smin - mins) / cell - 0.5)
-            hi = np.ceil((smax - mins) / cell - 0.5)
-        lo = np.maximum(lo, 0).astype(int)
-        hi = np.minimum(hi, [nx - 1, ny - 1, nz - 1]).astype(int)
-        seed[lo[2]:hi[2] + 1, lo[1]:hi[1] + 1, lo[0]:hi[0] + 1] = True
+    seed = _seed_mask(seed_boxes, cell, mins, occ.shape)
 
     d, reach_max, _ = _bfs_geodesic(occ, seed, cell, gravity_dir=gravity_dir,
                                     device=device, no_corner_cut=no_corner_cut)
