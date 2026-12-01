@@ -53258,3 +53258,15 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   ext3_run.sh (md5 23ec7ab1, experts_fix4.bundle = f4330bd1) workers mmz2/mmz4, queues
   ext_queue3.txt (volcanic first) then ext_queue2.txt; mmz3 (fix3, 55e962ca: button seeds already
   exact) serves ext_queue2.txt; mmz1 (fix2) serves the old-code-safe ext_queue.txt.
+
+## 2026-12-01 20:15 UTC: RESULT - seed rule 2 unsticks surf_volcanic_lite: first finish 0.23B steps after the resume, DONE in 26 minutes
+
+* Same farm checkpoint (mmy3_volcanic_lite, 3.98B, 99.96% and 0 finishes; 2.7B more steps on the
+  leaking field in mmz1_x_volcanic_lite also gave 0 finishes), recipe v14 unchanged, resumed on
+  mm/experts f4330bd1 (seed rule 2: the finish seeds only the origins its test accepts) on one RTX
+  5080 (mmz4, Sweden, $0.33/h): first finish at 4.210B, evals 6, 7, 8 of 9 -> DONE at 4.512B
+  (0.43 h incl. the field re-bake). Best 37.21 s record clock vs 33.49 (1.11x). One seed, one map;
+  the before/after is the same checkpoint and recipe with only the field's seed changed.
+* Solved under the corrected rules: 35 of 82 (32 after the ZONE_RULE 2 correction + src_utopia +
+  floatstation_nosc (flagged: it flies under the map's anti-shortcut glass floor, 0.30x the human
+  record; needs an in-game check) + volcanic_lite).
