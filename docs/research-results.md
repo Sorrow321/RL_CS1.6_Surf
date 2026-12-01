@@ -53270,3 +53270,20 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
 * Solved under the corrected rules: 35 of 82 (32 after the ZONE_RULE 2 correction + src_utopia +
   floatstation_nosc (flagged: it flies under the map's anti-shortcut glass floor, 0.30x the human
   record; needs an in-game check) + volcanic_lite).
+
+## 2026-12-01 20:30 UTC: NOTE - breakable walls count as broken (user's choice); texture was sealed in the simulator
+
+* surf_texture (longer-cap resume mmz3_x_texture, stopped at 5.59B): every run stops ~250 u short of
+  the finish box at the wall y ~1,952 (dmin 286 u, flat since the farm's 98.29%); a point trace from
+  the runs' best point toward the finish hits the world wall, and the passage is a func_breakable
+  (*3, x 1,968-2,088, y 1,952-1,984, z -2,560..-2,432; spawnflags 0 = broken by damage) that src/bsp.c
+  loaded as a permanent solid. The finish was unreachable in the simulator.
+* The user chose: a breakable the player can break counts as already broken (same approximation as
+  the button rule). mm/experts 493fc86c (local): src/bsp.c skips func_breakable unless spawnflags & 1
+  (trigger only) or material 7 (unbreakable glass); vision.breaks_open mirrors it (solid count, thin
+  panes, the surfability mesh); entity_tag appends _b1 on maps holding one, so only those rebuild
+  their caches. Tests test_breakable_open.py (3) + 15 related pass. Verified on texture's bsp: a
+  standing hull passes the breakable's opening at z -2,500 (the wall above it still stops at -2,440).
+* Farm maps with breakables: dedicated (trigger-only, unchanged), excessus (5, solved, kept), and
+  texture, gi_zelda_final, enterprise, skyscrapers_final (moved to ext_queue4.txt, new-code boxes
+  only: ext4_run.sh md5 ab0382e7, experts_fix5.bundle, 5th worker mmz5).
