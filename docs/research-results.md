@@ -53202,3 +53202,29 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   train on the corrected boxes (ext2_run.sh md5 4c1730c4 with experts_fix3.bundle; ext_queue2.txt,
   33 maps; the 6 with a real route resume from their farm checkpoints, shortbox / ut0pia /
   fl_wierd2 from scratch). Trigger maps and the 4 unchanged button maps stay on ext_queue.txt.
+
+## 2026-12-01 16:15 UTC: NOTE - surf_src_forsaken: why 5B+ steps at 99% never finish (longer-cap pass, run stopped at ~7.9B)
+
+* mmz1_x_forsaken (resume of mmy2_forsaken at 3.98B, recipe v14 unchanged) sat at 98.7-99.2% of
+  d0 in every eval since the farm run's 2.42B (5B+ steps flat, 0 finishes); stopped by the operator
+  with the user's agreement at ~7.9B ("you need to look inside").
+* Where: the finish is a trigger curtain at x 14,240-14,272, z -4,160..-2,432, on the far side of a
+  ~2,400 u gap after the last structure (func_wall *110 box x 4,224-11,840, top z -4,224), above a
+  reset teleport floor (z -6,464..-6,336). In the last evals 8 of 9 runs reach x 13,000-13,770 at
+  63-65 s (record 53.36 s) at 2,550-2,670 u/s horizontal but z -5,300..-5,700, i.e. 1,100-1,500 u
+  BELOW the curtain's bottom edge, and hit the reset floor ~1 s later (min d 1,440-1,750). They ride
+  the last stretch ~1,000 u below the structure's top; E = z + v^2/1600 ~ -700 is ample for the
+  climb (1,000 u costs ~300 u/s), so it is a line choice, not a lack of energy. The run's own search
+  (auto-spine search 5, beam) ended its best line at (14,191, 71, -4,636), d 428: 49 u short in x,
+  476 u below the curtain, refused as a dead end. Side view: operator scratchpad
+  forsaken/forsaken_side.svg (sent to the user).
+* Not a zone defect (the curtain's clip hull is a box, in open air) and no simulator gap near the
+  end (no trigger_push; the finish's entities all load). Separately, some evals lose 4-5 of 9 runs
+  mid-map at (3,700, 2,900, ~800) at ~36 s, killed moving up at ~1,200 u/s.
+* Reading: the goal field treats open air as flyable at any height (no gravity), so a run that is
+  far too low reads "1,500 u from the finish" and nothing rewards climbing on the last ramp seconds
+  earlier - the cannonball end-of-map deception class (CLAUDE.md: "free flight through open space").
+  Generic fixes on the table, none built: a gravity-aware progress coordinate (ballistic reach from
+  (position, velocity)), or searches rooted earlier on the policy's line with height/energy cells.
+  Next: the same failure read for every map still unsolved when its longer run ends, to see whether
+  "arrives too low at the end" is common enough to justify one generic fix.
