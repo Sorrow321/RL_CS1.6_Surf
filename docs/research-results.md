@@ -53167,3 +53167,38 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   are audited for a finish-zone defect, and the hardest group is inspected for simulator gaps.
 * Read: per map, DONE or not and the step of the first finish; the maps still unsolved at 10e9 get
   a failure analysis (where the greedy policy dies and why), not more steps.
+
+## 2026-12-01 14:00 UTC: CORRECTION to d095ac1b and 1cec5298 - 8 button maps finished only through a wall; ZONE_RULE 2 (connected button finish) adopted
+
+* A finish-zone audit of the farm (sub-agent, read-only; scripts in the operator's scratchpad
+  zone_audit/) and the operator's own line-of-sight tool (button_los.py, written earlier,
+  independently) agree: on bgc_final, chess, kns, ph_18, skyscrapers_final, ut0pia and fl_wierd2
+  (solved) and vrx (finishing sometimes) every recorded finish enters the 192 u padded button box
+  from the far side of a wall, floor or roof (0 of 8-9 finishes per map can see the button;
+  e.g. bgc_final and chess from under the end-room floor, skyscrapers_final from above the 1 u
+  roof of the button room, vrx through a 54 u wall at 15.5 s vs a 27.2 s record). surf_shortbox's
+  box reached 15 u into its spawn room (already declared invalid). desert_city's shortcut is the
+  map's open walkway (finishes see the button): kept, flagged.
+* surf_nightway (100% "progress", 0 finishes): its goal field's seed layer (zone box + 24 u,
+  snapped outward to 32 u voxels) sat in a crawlspace behind the button's wall, 32-92 u outside
+  the armed finish; the policy learned to fly there. volcanic_lite: zone correct, skill gap (the
+  only way in from the agent's side is a gap under the finish wall; 0 of 477 eval episodes).
+* The user chose "one rule for all" (2026-12-01): mm/experts 55e962ca (local), zones.ZONE_RULE 2:
+  a button finish keeps only the part of the padded box a standing player reaches through open
+  space from where the button can be pressed (16 u origin lattice; free standing hull outside
+  kill volumes; seeds within the 65 u +use reach whose eye sees the button; 26-neighbour flood;
+  trimmed of unreached free origins; faces one step out, never past the old face; shrunk by the
+  hull). The goal field seeds a connected finish on exactly the armed origins (box + hull,
+  inward voxel snap). Trigger finishes unchanged. Old-rule button zone files re-detect. Tests:
+  tests/python/test_button_connected_box.py (5, incl. shortbox = the audit's box) + 58 related
+  existing tests pass. All 64 button zones regenerated in maps100 pack/ and stage/ (backups kept):
+  64/64 connected, 64/64 equal to the audit's boxes; 59 boxes change.
+* CORRECTED counts: farm solved 39 -> 32 (bgc_final, chess, kns, ph_18, skyscrapers_final,
+  ut0pia, fl_wierd2 out); finishing-sometimes 8 -> 7 (vrx out). Consolidation: those 8 teachers
+  (all 18/18 before) are void; 35 teachers at >= 17/18, not 43; their timer gains in the operator's
+  per-episode re-score are void too. Every other solved button map keeps its finishes under the
+  new box (lostgarden_big loses 1 of 173).
+* Queue changes: the 24 unsolved button maps whose box changed + the 8 maps above + shortbox
+  train on the corrected boxes (ext2_run.sh md5 4c1730c4 with experts_fix3.bundle; ext_queue2.txt,
+  33 maps; the 6 with a real route resume from their farm checkpoints, shortbox / ut0pia /
+  fl_wierd2 from scratch). Trigger maps and the 4 unchanged button maps stay on ext_queue.txt.
