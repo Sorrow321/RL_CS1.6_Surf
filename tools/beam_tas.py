@@ -2564,12 +2564,18 @@ def main():
             _gff = ROOT / _gff
         ogf = load_goal_field(_gff)
         print(f"--goal-field-file {cfg['goal_field_file']} mirrored")
-    elif int(cfg.get("race_no_corner_cut") or 0):
+    elif (int(cfg.get("race_no_corner_cut") or 0) or int(cfg.get("race_wall_edges") or 0)
+          or int(cfg.get("race_kill_aware") or 0)):
+        # the trainer's shaping field, every switch that built it (record_ckpt mirrors the same;
+        # before 2026-12-02 the kill mask was left out)
         t0 = time.time()
-        ogf = build_goal_field(core1, zones["end"], cell=gcell, no_corner_cut=True)
+        _flags = dict(mask_kill=bool(int(cfg.get("race_kill_aware") or 0)),
+                      no_corner_cut=bool(int(cfg.get("race_no_corner_cut") or 0)),
+                      wall_edges=bool(int(cfg.get("race_wall_edges") or 0)))
+        ogf = build_goal_field(core1, zones["end"], cell=gcell, **_flags)
         dt = time.time() - t0
-        print(f"--race-no-corner-cut mirrored: observations and the d score read the "
-              f"no-corner-cut field ({dt:.1f}s)"
+        print(f"shaping field mirrored ({', '.join(k for k, v in _flags.items() if v)}): "
+              f"observations and the d score read it ({dt:.1f}s)"
               + ("  ** WARNING: that smells like a RE-BAKE **" if dt > 30 else ""))
     raw = map_spawn_pool(core1)
     pool = map_spawn_pool(core1, yaw=gf.descent_yaw(raw["origin"]))
@@ -2581,7 +2587,10 @@ def main():
 
     def arm(core):
         core.set_goal_box(zones["end"]["mins"], zones["end"]["maxs"])
-        if cfg.get("goal_hull"):
+        from surfgym.zones import arm_use_radius
+        if arm_use_radius(core, zones["end"]):
+            pass                    # a ZONE_RULE 3 button: the engine's +use test (trainer parity)
+        elif cfg.get("goal_hull"):
             # --goal-hull mirrored: the finish is the trigger model's clip hull (surf_set_goal_model)
             from surfgym.zones import goal_trigger_model
             _gm = goal_trigger_model(str(core.bsp_path), zones["end"])

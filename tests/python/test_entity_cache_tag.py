@@ -58,5 +58,6 @@ def test_every_core_sampled_cache_appends_the_tag():
     assert 'sig = f"{_map_sig(bsp)}_{_OCC_SEMANTICS}{entity_tag(core)}"' in v
     assert v.count("{_SDF_SEMANTICS}{pane_tag(core)}{entity_tag(core)}") == 2     # slab, sdf
     assert 'f"{entity_tag(core)}",' in v                                           # faceid
-    assert "+ pane_tag(core)\n           + entity_tag(core))" in g                 # goal fields
+    # goal fields (the seed rule's suffix follows the tag since f4330bd1, 2026-12-01)
+    assert '+ pane_tag(core)\n           + entity_tag(core) + f"_s{_SEED_RULE_VERSION}")' in g
     assert '+ "_".join(f"{v:g}" for v in box) + entity_tag(core))' in g            # ground field

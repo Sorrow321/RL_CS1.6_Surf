@@ -378,7 +378,7 @@ TRAIN_ONLY = frozenset({
     # spawn-distribution knobs: --spawn selects the pool we record from
     "respawn_frac", "respawn_margin", "respawn_binned", "respawn_reservoir",
     "respawn_min_speed",
-    "respawn_speed", "race_kill_aware",
+    "respawn_speed", "race_kill_aware", "race_wall_edges",
     # reward TERMS. These shape training but are not observed by the policy
     # -- except under --obs-reward, where the fed value is shaping-only and
     # omits the intrinsic bonus (~0.007/decision vs shaping's ~0.023). That
@@ -1369,7 +1369,12 @@ def main(argv=None, build_only: bool = False, device=None):
             print(f"--race-field-blur {float(cfg['race_field_blur']):g} mirrored "
                   "(the potential channel renders the blurred field)")
         core.set_goal_box(zones["end"]["mins"], zones["end"]["maxs"])
-        if cfg.get("goal_hull"):
+        from surfgym.zones import arm_use_radius
+        if arm_use_radius(core, zones["end"]):
+            # a ZONE_RULE 3 button: the engine's +use test, like the trainer's arm_goal_hull
+            print(f"finish: the button's +use test (origin within "
+                  f"{float(zones['end']['use_radius']):g} u of its box, any side)")
+        elif cfg.get("goal_hull"):
             # --goal-hull mirrored: the finish is the trigger model's clip hull (the engine rule)
             from surfgym.zones import goal_trigger_model
             _gm = goal_trigger_model(str(core.bsp_path), zones["end"])
@@ -1392,12 +1397,18 @@ def main(argv=None, build_only: bool = False, device=None):
             ogf = load_goal_field(_gff)
             print(f"--goal-field-file {cfg['goal_field_file']} mirrored: the observation "
                   f"channels read it")
-        elif int(cfg.get("race_no_corner_cut") or 0):
-            # --race-no-corner-cut: MIRRORED the same way - the shaping field (the cached
-            # goalc_ bake) is what the potential channel, compass, pot-rate and gap read
-            ogf = build_goal_field(core, zones["end"], cell=gcell, no_corner_cut=True)
-            print("--race-no-corner-cut mirrored: the observation channels read the "
-                  "no-corner-cut field")
+        elif (int(cfg.get("race_no_corner_cut") or 0) or int(cfg.get("race_wall_edges") or 0)
+              or int(cfg.get("race_kill_aware") or 0)):
+            # --race-no-corner-cut / --race-wall-edges / --race-kill-aware: MIRRORED the same
+            # way - the trainer's shaping field (goalc_ / goalw_ / goalk_ ... bakes) is what the
+            # potential channel, compass, pot-rate and gap read. (Before 2026-12-02 the kill mask
+            # was left out here, so a recording of a kill-aware run rendered the free-space field.)
+            _flags = dict(mask_kill=bool(int(cfg.get("race_kill_aware") or 0)),
+                          no_corner_cut=bool(int(cfg.get("race_no_corner_cut") or 0)),
+                          wall_edges=bool(int(cfg.get("race_wall_edges") or 0)))
+            ogf = build_goal_field(core, zones["end"], cell=gcell, **_flags)
+            print("shaping field mirrored (" + ", ".join(k for k, v in _flags.items() if v)
+                  + "): the observation channels read it")
 
     if ogf is None:
         ogf = gf
@@ -2945,7 +2956,10 @@ def main(argv=None, build_only: bool = False, device=None):
             tick_ms=tick_ms)
         _sc.set_teleport_fail(True)             # eval parity, like the recorded core
         _sc.set_goal_box(zones["end"]["mins"], zones["end"]["maxs"])
-        if cfg.get("goal_hull"):
+        from surfgym.zones import arm_use_radius
+        if arm_use_radius(_sc, zones["end"]):
+            pass                                # a ZONE_RULE 3 button: the engine's +use test
+        elif cfg.get("goal_hull"):
             from surfgym.zones import goal_trigger_model
             _gm = goal_trigger_model(str(_sc.bsp_path), zones["end"])
             if _gm >= 0:

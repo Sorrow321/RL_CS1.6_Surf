@@ -226,6 +226,13 @@ SURF_API void surf_set_goal_model_origin(SurfSim* s, const float* origin /*3 or 
 SURF_API int32_t surf_set_goal_models(SurfSim* s, const int32_t* models,
                                       const float* origins /*3*n or NULL*/, int32_t n);
 SURF_API int32_t surf_goal_nmodels(SurfSim* s);
+/* The engine's +use rule for a BUTTON finish (additive, 2026-12-02): r > 0 = the step completes
+ * when the player origin at the end of the move is within r (Euclidean) of the goal box - the
+ * button's absmin/absmax, as CBasePlayer::PlayerUse's FindEntityInSphere reaches it, with no
+ * line-of-sight test - checked before every other goal rule and kept by surf_set_goal_box;
+ * 0 = off (byte-identical). surf_goal_radius: the armed radius. */
+SURF_API void surf_set_goal_radius(SurfSim* s, float r);
+SURF_API float surf_goal_radius(SurfSim* s);
 /* Mark envs (mask[i] != 0) to end as a FAIL on their next batch tick — the
  * Python-side stagnation kill ("no progress toward the goal in N seconds").
  * Consumed once; a goal crossing on the same tick wins over the kill. */
@@ -286,6 +293,13 @@ SURF_API void surf_set_state(SurfSim* s, int32_t env, const SurfState* st);
 SURF_API void    surf_trace(SurfSim* s, const float* start, const float* end,
                             int32_t usehull /* 0 stand, 1 duck, 2 point */, SurfTrace* out);
 SURF_API int32_t surf_point_contents(SurfSim* s, const float* p); /* CONTENTS_* (world + contents ents) */
+/* The goal graph's thin-wall cut (additive, 2026-12-02): out[v] = 1 when voxel v and its neighbour
+ * at (dx, dy, dz) are both free[] and the POINT-hull trace between their centres (mins +
+ * (i+0.5)*cell) is blocked by the world or a solid entity; 0 otherwise. Layout as
+ * surf_occupancy_grid. OpenMP-parallel. */
+SURF_API void surf_trace_steps(SurfSim* s, const float* mins, float cell, int32_t nx, int32_t ny,
+                               int32_t nz, int32_t dx, int32_t dy, int32_t dz,
+                               const uint8_t* free_, uint8_t* out);
 
 /* Solid-occupancy voxel grid for GPU vision precompute: out[ix + nx*(iy + ny*iz)]
  * = 1 if the point mins + (i+0.5)*cell is solid, else 0. OpenMP-parallel. */

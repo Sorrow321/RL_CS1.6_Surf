@@ -312,6 +312,24 @@ def _seed_mask(seed_boxes, cell: float, mins, shape) -> np.ndarray:
     mins = np.asarray(mins, np.float64)
     seed = np.zeros(shape, bool)
     for zb in seed_boxes:
+        if zb.get("use_radius") and zb.get("use_box"):
+            # ZONE_RULE 3 (a button): exactly the origins the engine's +use test accepts - the
+            # voxel centres within use_radius of the button's absmin/absmax, from any side
+            from .zones import use_distance
+            r = float(zb["use_radius"])
+            smin = np.asarray(zb["use_box"]["mins"], np.float64) - r
+            smax = np.asarray(zb["use_box"]["maxs"], np.float64) + r
+            lo = np.maximum(np.ceil((smin - mins) / cell - 0.5), 0).astype(int)
+            hi = np.minimum(np.floor((smax - mins) / cell - 0.5), [nx - 1, ny - 1, nz - 1]).astype(int)
+            if np.any(hi < lo):
+                continue
+            Z, Y, X = np.meshgrid(np.arange(lo[2], hi[2] + 1), np.arange(lo[1], hi[1] + 1),
+                                  np.arange(lo[0], hi[0] + 1), indexing="ij")
+            ctr = np.stack([mins[0] + (X + 0.5) * cell, mins[1] + (Y + 0.5) * cell,
+                            mins[2] + (Z + 0.5) * cell], axis=-1).reshape(-1, 3)
+            seed[lo[2]:hi[2] + 1, lo[1]:hi[1] + 1, lo[0]:hi[0] + 1] |= \
+                (use_distance(ctr, zb) <= r).reshape(Z.shape)
+            continue
         smin, smax = _zone_seed_box(zb, cell)
         lo = np.ceil((smin - mins) / cell - 0.5)
         hi = np.maximum(np.floor((smax - mins) / cell - 0.5), lo)
@@ -344,9 +362,46 @@ def _surface_support(solid, torch, out=None):
     return sup
 
 
+#: the 13 step directions (oz, oy, ox) whose first nonzero component is positive; the other 13 of
+#: the 26-neighbourhood are their negatives (an edge and its reverse share one bit)
+_EDGE_DIRS = [(oz, oy, ox) for oz in (-1, 0, 1) for oy in (-1, 0, 1) for ox in (-1, 0, 1)
+              if (oz, oy, ox) > (0, 0, 0)]
+#: interior samples per step of the player's occupancy (clip brushes, which the point trace
+#: does not hold; they are thick walls): 7 points, 4 u apart on a 32 u face step
+_WALL_EDGE_SAMPLES = 7
+_WALL_EDGE_RULE_VERSION = 1
+
+
+def wall_edge_bits(core, mins, cell: float, occ, verbose: bool = True) -> np.ndarray:
+    """(nz, ny, nx) int16: bit j set = the straight step from that voxel's centre to its
+    neighbour along _EDGE_DIRS[j] is blocked - exactly, by the POINT-hull trace between the two
+    centres against the world and the solid entities (core.trace_steps, for steps between free
+    voxels of ``occ``), and, for the CLIP brushes only the player hulls hold, by the player's
+    occupancy sampled at _WALL_EDGE_SAMPLES interior points. The slab grid only marks VOXELS
+    solid, so a wall thinner than its 8 u lattice between two free voxel centres let the
+    wavefront through: surf_lastdrop's field read its finish 423 u away through a 1 u sliver of a
+    corner the record flies 23,488 u around (the field audit, 2026-12-02)."""
+    occ = np.asarray(occ)
+    nz, ny, nx = occ.shape
+    free = occ == 0
+    mins = np.asarray(mins, np.float64)
+    bits = np.zeros(occ.shape, np.int16)
+    for j, (oz, oy, ox) in enumerate(_EDGE_DIRS):
+        hit = core.trace_steps(mins, cell, free, (ox, oy, oz)) != 0
+        step = np.array([ox, oy, oz], np.float64) * cell
+        for k in range(1, _WALL_EDGE_SAMPLES + 1):
+            off = step * (k / (_WALL_EDGE_SAMPLES + 1))
+            hit |= np.asarray(core.occupancy_grid(mins + off, cell, nx, ny, nz, player=True)) != 0
+        bits |= (hit.astype(np.int16) << j)
+    if verbose:
+        print(f"goal graph: thin-wall step cut (rule w{_WALL_EDGE_RULE_VERSION}): "
+              f"{int((bits != 0).sum()):,} voxels with a blocked step")
+    return bits
+
+
 def _bfs_geodesic(occ, seed, cell: float, gravity_dir: bool = False,
                   device="cuda", max_sweeps: int = 40000, verbose: bool = True,
-                  no_corner_cut: bool = False):
+                  no_corner_cut: bool = False, edge_bits=None):
     """Multi-source geodesic over the free voxels of ``occ`` (nz, ny, nx),
     seeded at ``seed`` (bool, same shape). Returns
     ``(d, reach_max, sweeps)``: a torch float32 grid in map units holding
@@ -378,7 +433,11 @@ def _bfs_geodesic(occ, seed, cell: float, gravity_dir: bool = False,
     surf_src_sidistic the finish funnel's walls read ~300 u shorter from
     outside than the real way over their rim (autoresearch r5b4,
     2026-10-22). Face steps are untouched, so every passage at least one
-    voxel wide along an axis stays open. Off: the shipped graph."""
+    voxel wide along an axis stays open. Off: the shipped graph.
+
+    ``edge_bits`` (:func:`wall_edge_bits`, --race-wall-edges): no step relaxes through a wall
+    thinner than the voxel lattice - bit j of a voxel blocks the step to its _EDGE_DIRS[j]
+    neighbour and the reverse step back. None: the shipped graph."""
     import torch
 
     if str(device).startswith("cpu"):
@@ -432,12 +491,30 @@ def _bfs_geodesic(occ, seed, cell: float, gravity_dir: bool = False,
             print("goal graph: no corner cutting (a diagonal step needs every "
                   "intermediate voxel of its box free)")
 
+    epad = edge_index = None
+    if edge_bits is not None:
+        # padded with 0 (no block): outside the box every voxel is solid anyway
+        epad = torch.zeros((nz + 2, ny + 2, nx + 2), dtype=torch.int16, device=dev)
+        epad[1:-1, 1:-1, 1:-1] = torch.as_tensor(np.asarray(edge_bits, np.int16), device=dev)
+        edge_index = {}
+        for j, e in enumerate(_EDGE_DIRS):
+            edge_index[e] = (j, False)
+            edge_index[(-e[0], -e[1], -e[2])] = (j, True)
+
     def relax():
         dpad[1:-1, 1:-1, 1:-1].copy_(d)
         for (oz, oy, ox), w in zip(offsets, weights):
             src = dpad[1 + oz:1 + oz + nz, 1 + oy:1 + oy + ny,
                        1 + ox:1 + ox + nx]
             torch.add(src, w, out=scratch)
+            if epad is not None:
+                # the step A -> A+off: a forward direction's bit sits at A, a reverse one's at
+                # A+off (the same segment walked the other way)
+                j, rev = edge_index[(oz, oy, ox)]
+                eb = (epad[1 + oz:1 + oz + nz, 1 + oy:1 + oy + ny, 1 + ox:1 + ox + nx] if rev
+                      else epad[1:1 + nz, 1:1 + ny, 1:1 + nx])
+                scratch.masked_fill_(torch.bitwise_and(torch.bitwise_right_shift(eb, j), 1).bool(),
+                                     INF)
             if no_corner_cut and (oz != 0) + (oy != 0) + (ox != 0) >= 2:
                 cut.zero_()
                 for pz in (0, oz):
@@ -523,7 +600,8 @@ def kill_window(k, mins, cell, shape):
 def build_goal_field(core, zone, cell: float, cache_dir=None,
                      device="cuda", mask_kill: bool = False,
                      gravity_dir: bool = False,
-                     no_corner_cut: bool = False) -> GoalField:
+                     no_corner_cut: bool = False,
+                     wall_edges: bool = False) -> GoalField:
     """Build (or load) the geodesic distance field toward ``zone``
     (``{"mins": [...], "maxs": [...]}``, map units).
 
@@ -545,7 +623,14 @@ def build_goal_field(core, zone, cell: float, cache_dir=None,
 
     ``no_corner_cut`` (:func:`_bfs_geodesic`): diagonal steps may not squeeze
     past a solid voxel of their box - no wavefront through one-voxel-thick
-    slanted walls. Its own cache (``goalc_``), so off changes nothing."""
+    slanted walls. Its own cache (``goalc_``), so off changes nothing.
+
+    ``wall_edges`` (--race-wall-edges, the user 2026-12-02): no step through a wall thinner than
+    the voxel lattice (:func:`wall_edge_bits`). Its own cache letter ``w`` and signature token, so
+    off changes nothing.
+
+    A ZONE_RULE 3 button finish (``use_radius``) seeds exactly the origins within that radius of
+    its ``use_box`` (:func:`_seed_mask`); its signature names the radius."""
     import torch
 
     bsp = Path(core.bsp_path)
@@ -557,8 +642,11 @@ def build_goal_field(core, zone, cell: float, cache_dir=None,
     sig = (f"g{_GOAL_BUILDER_VERSION}_{'k2_' if mask_kill else ''}"
            f"{f'd{_GRAVITY_RULE_VERSION}_' if gravity_dir else ''}"
            f"{'c1_' if no_corner_cut else ''}"
+           f"{f'w{_WALL_EDGE_RULE_VERSION}_' if wall_edges else ''}"
            f"{_map_sig(bsp)}_" + "_".join(f"{v:g}" for v in box) + pane_tag(core)
            + entity_tag(core) + f"_s{_SEED_RULE_VERSION}")
+    if zone.get("use_radius"):
+        sig += f"_u{float(zone['use_radius']):g}"
     # a zone of SEVERAL trigger boxes (zones.detect_zones: surf_za_loop's five finish slabs)
     # seeds each box, not their union's open corners; its signature names them (a single-box
     # zone's signature is unchanged)
@@ -568,7 +656,7 @@ def build_goal_field(core, zone, cell: float, cache_dir=None,
                                for v in np.round(np.asarray(b["mins"] + b["maxs"], np.float64), 1))
     cache = Path(cache_dir) if cache_dir else bsp.parent
     tag = (f"{'g' if gravity_dir else ''}{'k' if mask_kill else ''}"
-           f"{'c' if no_corner_cut else ''}")
+           f"{'c' if no_corner_cut else ''}{'w' if wall_edges else ''}")
     cache_file = cache / f"{bsp.stem}.goal{tag}_{cell:g}.npz"
     if cache_file.exists():
         z = np.load(cache_file, allow_pickle=False)
@@ -608,10 +696,12 @@ def build_goal_field(core, zone, cell: float, cache_dir=None,
         print(f"goal graph: {len(kz)} kill volumes hull-masked "
               f"({masked} free voxels -> wall)")
     seed = _seed_mask(seed_boxes, cell, mins, occ.shape)
+    ebits = wall_edge_bits(core, mins, cell, occ) if wall_edges else None
 
     d, reach_max, _ = _bfs_geodesic(occ, seed, cell, gravity_dir=gravity_dir,
-                                    device=device, no_corner_cut=no_corner_cut)
-    del seed, occ
+                                    device=device, no_corner_cut=no_corner_cut,
+                                    edge_bits=ebits)
+    del seed, occ, ebits
 
     # solid + unreachable stay at the sentinel — sampling renormalizes over
     # honest corners (v1's "bleed into solids" leaked low distances through

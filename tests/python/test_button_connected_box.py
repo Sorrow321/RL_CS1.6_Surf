@@ -80,15 +80,13 @@ def test_an_old_rule_button_file_is_redetected_and_a_trigger_file_stands(tmp_pat
 
 
 @pytest.mark.skipif(not (STAGE / "surf_shortbox.bsp").exists(), reason="the 100-map stage is not here")
-def test_shortbox_finish_leaves_the_spawn_room():
+def test_shortbox_press_region_leaves_the_spawn_room():
+    # ZONE_RULE 3 (2026-12-02) replaced rule 2's connected box with the engine's +use test; the
+    # point of this test stands: no spawn of surf_shortbox may lie inside its finish
     bsp = STAGE / "surf_shortbox.bsp"
     z = zones.detect_zones(str(bsp))["end"]
-    assert z["connected"] and z["seeds"] > 0
-    # the audit's connected box; its spawn-room wall is the world brush at y -256..-192
-    assert z["mins"] == [-1488.0, -495.0, -284.0] and z["maxs"] == [-1249.0, -288.0, -49.0]
+    assert z["use_radius"] == zones.BUTTON_USE_RADIUS and not z["degenerate"]
     ents, _ = zones.parse_bsp(str(bsp))
-    for e in ents:
-        if e.get("classname") in ("info_player_start", "info_player_deathmatch"):
-            s = [float(v) for v in e["origin"].split()[:3]]
-            assert not all(z["mins"][i] - STAND_HALF_EXTENTS[i] <= s[i] <= z["maxs"][i]
-                           + STAND_HALF_EXTENTS[i] for i in range(3))
+    spawns = [[float(v) for v in e["origin"].split()[:3]] for e in ents
+              if e.get("classname") in ("info_player_start", "info_player_deathmatch")]
+    assert spawns and (zones.use_distance(spawns, z) > z["use_radius"]).all()

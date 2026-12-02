@@ -972,6 +972,24 @@ class SurfCore:
                   f"({os.path.basename(self.bsp_path)})")
         return n
 
+    def set_goal_radius(self, radius: float) -> None:
+        """The engine's +use rule for a BUTTON finish (2026-12-02): radius > 0 = the tick
+        completes when the player origin at the end of the move is within radius (Euclidean) of
+        the goal box - set_goal_box(button absmin, absmax) - with no line-of-sight test, as
+        CBasePlayer::PlayerUse finds a button; checked before every other goal rule and kept by
+        set_goal_box. 0 = off. Requires a DLL with the export (only asked for when radius > 0,
+        so a zone without one runs on any build)."""
+        fn = getattr(self._lib, "surf_set_goal_radius", None)
+        if fn is None:
+            if float(radius) <= 0.0:
+                return
+            raise RuntimeError(
+                "this surfcore build predates surf_set_goal_radius - "
+                "rebuild the core (build.ps1 / ./build.sh)")
+        fn.argtypes = [ctypes.c_void_p, c_float]
+        fn.restype = None
+        fn(self._handle(), c_float(float(radius)))
+
     @property
     def goal_nmodels(self) -> int:
         """How many finish models are armed (set_goal_models); -1 = a core built before it."""
@@ -1168,6 +1186,32 @@ class SurfCore:
             raise ValueError(f"surf_set_waypoints rejected input (rc={rc})")
 
     # -- exposed internals --------------------------------------------------
+
+    def trace_steps(self, mins: Sequence[float], cell: float, free: np.ndarray,
+                    step: Sequence[int]) -> np.ndarray:
+        """(nz, ny, nx) uint8: 1 where a voxel and its neighbour at ``step`` = (dx, dy, dz) are
+        both ``free`` (bool, shape (nz, ny, nx)) and the POINT-hull trace between their centres
+        (mins + (i + 0.5) * cell) is blocked by the world or a solid entity - the goal graph's
+        exact thin-wall cut (surfgym.goalfield.wall_edge_bits). Requires a DLL with the export."""
+        fn = getattr(self._lib, "surf_trace_steps", None)
+        if fn is None:
+            raise RuntimeError(
+                "this surfcore build predates surf_trace_steps - "
+                "rebuild the core (build.ps1 / ./build.sh)")
+        fn.argtypes = [ctypes.c_void_p, ctypes.POINTER(c_float), c_float, c_int32, c_int32,
+                       c_int32, c_int32, c_int32, c_int32, ctypes.POINTER(ctypes.c_uint8),
+                       ctypes.POINTER(ctypes.c_uint8)]
+        fn.restype = None
+        fr = np.ascontiguousarray(np.asarray(free, bool), dtype=np.uint8)
+        nz, ny, nx = fr.shape
+        out = np.zeros(fr.shape, np.uint8)
+        m = (c_float * 3)(*(float(v) for v in mins))
+        dx, dy, dz = (int(v) for v in step)
+        fn(self._handle(), m, c_float(cell), c_int32(nx), c_int32(ny), c_int32(nz),
+           c_int32(dx), c_int32(dy), c_int32(dz),
+           fr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
+           out.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)))
+        return out
 
     def trace(
         self,

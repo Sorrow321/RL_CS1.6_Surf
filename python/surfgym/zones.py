@@ -222,7 +222,17 @@ def _pad_clear_of_spawns(box, spawns, pad, floor, half=STAND_HALF_EXTENTS):
 # into its spawn room. The armed box now keeps the part of the padded box a standing player
 # reaches through open space from a place the button can be pressed from, with the same
 # constants on every map; a zone file written before it (no "rule", or rule 1) is re-detected.
-ZONE_RULE = 2
+#
+# ZONE_RULE 3 (the user, 2026-12-02: "the engine's rule"): rule 2's line-of-sight test is stricter
+# than the game. CBasePlayer::PlayerUse finds a button with FindEntityInSphere - the player ORIGIN
+# within 64 u of the button's absmin/absmax (its model bounds grown by 1 u, SV_LinkEdict) - and no
+# trace, and surf_skyscrapers_final's record (157 completions, 3.21 s) presses its stop button
+# through a 10 u wall from 41.7 u away, a side rule 2 left out. A button finish is now exactly that
+# test: "use_box" (the absmin/absmax) and "use_radius" 64, armed in the core by arm_use_radius
+# (SurfCore.set_goal_radius); "mins"/"maxs" become the region's bounding box for the tools that read
+# only a box. Same constants on every map; a zone file written before it is re-detected.
+ZONE_RULE = 3
+BUTTON_USE_RADIUS = 64.0   # PLAYER_SEARCH_RADIUS, from the origin to the button's absmin/absmax
 BUTTON_USE_REACH = 65.0    # the engine's +use sphere (PLAYER_SEARCH_RADIUS 64) to the button's
                            # absmin/absmax, which SV_LinkEdict grows by 1 u
 BUTTON_LATTICE = 16.0      # spacing of the player-origin lattice the region is flooded on
@@ -512,15 +522,45 @@ def detect_zones(bsp_path):
                 "degenerate": (role == "end" and pad < BUTTON_PAD_MIN),
             }
             if role == "end":
-                # ZONE_RULE 2: only the part of the padded box connected to the button
-                cut = _button_connected_box(bsp_path, box, zones[role])
-                if cut is not None:
-                    zones[role].update({
-                        "padded": {"mins": zones[role]["mins"], "maxs": zones[role]["maxs"]},
-                        "mins": cut[0], "maxs": cut[1], "connected": True, "seeds": cut[2]})
-                else:
-                    zones[role]["connected"] = False
+                # ZONE_RULE 3: the engine's +use test - the origin within BUTTON_USE_RADIUS of
+                # the button's absmin/absmax, from any side
+                import numpy as np
+                ub = {"mins": [box["mins"][i] - 1.0 for i in range(3)],
+                      "maxs": [box["maxs"][i] + 1.0 for i in range(3)]}
+                r = BUTTON_USE_RADIUS
+                zones[role].update({
+                    "padded": {"mins": zones[role]["mins"], "maxs": zones[role]["maxs"]},
+                    "use_box": ub, "use_radius": r,
+                    "mins": [ub["mins"][i] - r for i in range(3)],
+                    "maxs": [ub["maxs"][i] + r for i in range(3)],
+                    # a spawn inside the press region would finish on tick 1
+                    "degenerate": bool(spawns) and bool(
+                        (use_distance(np.asarray(spawns, np.float64), zones[role] | {"use_box": ub})
+                         <= r).any())})
     return zones
+
+
+def use_distance(points, zone):
+    """Euclidean distance of each point (n, 3) to a ZONE_RULE 3 button finish's use_box: the
+    engine's FindEntityInSphere distance (0 inside the box)."""
+    import numpy as np
+    p = np.atleast_2d(np.asarray(points, np.float64))
+    lo = np.asarray(zone["use_box"]["mins"], np.float64)
+    hi = np.asarray(zone["use_box"]["maxs"], np.float64)
+    e = np.maximum(np.maximum(lo - p, p - hi), 0.0)
+    return np.sqrt((e * e).sum(axis=1))
+
+
+def arm_use_radius(core, zone) -> bool:
+    """ZONE_RULE 3: arm a button finish's +use test on ``core`` - set_goal_box on the button's
+    absmin/absmax, then set_goal_radius - and return True; False (core untouched) for any other
+    zone. Call it after the caller's own set_goal_box(zone["mins"], zone["maxs"])."""
+    if not zone or not zone.get("use_radius") or not zone.get("use_box"):
+        return False
+    ub = zone["use_box"]
+    core.set_goal_box(ub["mins"], ub["maxs"])
+    core.set_goal_radius(float(zone["use_radius"]))
+    return True
 
 
 def zones_path(bsp_path) -> Path:

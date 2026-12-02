@@ -51,6 +51,13 @@ typedef struct SurfSim {
     int32_t goal_models[SURF_MAX_GOAL_MODELS];
     uint8_t goal_models_plain[SURF_MAX_GOAL_MODELS];
     float goal_models_origin[SURF_MAX_GOAL_MODELS][3];
+    /* the engine's +use rule for a BUTTON finish (2026-12-02, the user: "the engine's rule"):
+     * goal_radius > 0 = the tick completes when the player ORIGIN at the end of the move lies
+     * within goal_radius (Euclidean) of the goal box - CBasePlayer::PlayerUse's
+     * FindEntityInSphere over the button's absmin/absmax, with no line-of-sight test (a record
+     * presses surf_skyscrapers_final's stop button through a 10 u wall). Checked before every
+     * other goal rule; surf_set_goal_box keeps it; 0 = off (every earlier caller, byte-identical). */
+    float goal_radius;
     uint8_t* goal_hit;             /* per env: 1 on the tick it finished */
     uint8_t* pending_fail;         /* per env: force-fail on next step (Python
                                     * stagnation kill); consumed each step */
@@ -710,6 +717,11 @@ int32_t surf_set_goal_models(SurfSim* s, const int32_t* models, const float* ori
 
 int32_t surf_goal_nmodels(SurfSim* s) { return s->goal_nmodels; }
 
+/* the engine's +use rule for a button finish (see goal_radius): r > 0 = complete with the origin
+ * within r of the goal box at the end of the move; anything else = off */
+void surf_set_goal_radius(SurfSim* s, float r) { s->goal_radius = r > 0.0f ? r : 0.0f; }
+float surf_goal_radius(SurfSim* s) { return s->goal_radius; }
+
 const uint8_t* surf_goal_hits(SurfSim* s) { return s->goal_hit; }
 
 void surf_force_fail(SurfSim* s, const uint8_t* mask) {
@@ -866,7 +878,19 @@ static void step_impl(SurfSim* s, const int32_t* actions, const float* view,
                 bmin[k] = s->goal_mins[k] - g_player_maxs[uh][k];
                 bmax[k] = s->goal_maxs[k] - g_player_mins[uh][k];
             }
-            if (s->goal_nmodels > 0) {
+            if (s->goal_radius > 0.0f) {
+                /* a button: the origin within goal_radius of the box (see goal_radius) */
+                float d2 = 0.0f;
+                for (int k = 0; k < 3; k++) {
+                    float e = st->origin[k] < s->goal_mins[k] ? s->goal_mins[k] - st->origin[k]
+                            : (st->origin[k] > s->goal_maxs[k] ? st->origin[k] - s->goal_maxs[k] : 0.0f);
+                    d2 += e * e;
+                }
+                if (d2 <= s->goal_radius * s->goal_radius) {
+                    complete = 1;
+                    s->goal_hit[i] = 1;
+                }
+            } else if (s->goal_nmodels > 0) {
                 /* several finish triggers: ANY of them, each by its own rule */
                 for (int j = 0; j < s->goal_nmodels && !complete; j++) {
                     const BModel* gbm = &s->map.models[s->goal_models[j]];
@@ -1007,6 +1031,35 @@ void surf_trace(SurfSim* s, const float* start, const float* end, int32_t usehul
     out->ent = tr.ent;
 }
 int32_t surf_point_contents(SurfSim* s, const float* p) { return point_contents(&s->map, p); }
+
+/* the goal graph's thin-wall cut (additive, 2026-12-02; surfgym.goalfield.wall_edge_bits): for each
+ * voxel of an (nz, ny, nx) grid of centres mins + (i + 0.5) * cell that is free[] and whose
+ * neighbour at (dx, dy, dz) is in the grid and free too, out = 1 when the POINT-hull trace between
+ * the two centres is blocked by the world or a solid entity (the clip the movement physics and
+ * surf_occupancy_grid use), else 0 - exact, where a sampled lattice threads past a 1 u sliver */
+void surf_trace_steps(SurfSim* s, const float* mins, float cell, int32_t nx, int32_t ny, int32_t nz,
+                      int32_t dx, int32_t dy, int32_t dz, const uint8_t* free_, uint8_t* out) {
+    int iz;
+#pragma omp parallel for schedule(dynamic, 1)
+    for (iz = 0; iz < nz; iz++) {
+        for (int iy = 0; iy < ny; iy++) {
+            for (int ix = 0; ix < nx; ix++) {
+                size_t v = ((size_t)iz * ny + iy) * nx + ix;
+                out[v] = 0;
+                int jx = ix + dx, jy = iy + dy, jz = iz + dz;
+                if (!free_[v] || jx < 0 || jy < 0 || jz < 0 || jx >= nx || jy >= ny || jz >= nz)
+                    continue;
+                if (!free_[((size_t)jz * ny + jy) * nx + jx]) continue;
+                float a[3] = { mins[0] + (ix + 0.5f) * cell, mins[1] + (iy + 0.5f) * cell,
+                               mins[2] + (iz + 0.5f) * cell };
+                float b[3] = { a[0] + dx * cell, a[1] + dy * cell, a[2] + dz * cell };
+                PmTrace tr;
+                trace_player(&s->map, 2, a, b, &tr);
+                out[v] = (tr.fraction < 1.0f || tr.startsolid || tr.allsolid) ? 1 : 0;
+            }
+        }
+    }
+}
 
 void surf_occupancy_grid(SurfSim* s, const float* mins, float cell,
                          int32_t nx, int32_t ny, int32_t nz, uint8_t* out) {

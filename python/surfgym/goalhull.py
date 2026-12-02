@@ -138,10 +138,42 @@ class GoalSet:
         return any(g.finished(rows, tick_s, tail=tail, slack=slack) for g in self.members)
 
 
+class UseRadius:
+    """A ZONE_RULE 3 button finish (zones.json "end" with "use_box" and "use_radius"): finished =
+    the finishing step ended with the player origin within use_radius of the button's
+    absmin/absmax - the core's surf_set_goal_radius rule, the engine's +use test (no line of
+    sight). The same tail rows and one-tick extrapolation as GoalHull."""
+
+    def __init__(self, zone):
+        self.lo = np.asarray(zone["use_box"]["mins"], np.float64)
+        self.hi = np.asarray(zone["use_box"]["maxs"], np.float64)
+        self.r = float(zone["use_radius"])
+        self.model = None
+
+    def contains(self, p) -> bool:
+        p = np.asarray(p, np.float64)
+        e = np.maximum(np.maximum(self.lo - p, p - self.hi), 0.0)
+        return float((e * e).sum()) <= self.r * self.r + 1e-6
+
+    def finished(self, rows: np.ndarray, tick_s: float, tail: int = 3, slack: float = 1.0) -> bool:
+        r = np.asarray(rows, np.float64)
+        for p in r[-tail:, 1:4]:
+            if self.contains(p):
+                return True
+        q = r[-1, 1:4] + r[-1, 4:7] * float(tick_s)
+        for dx, dy, dz in ((0, 0, 0), (slack, 0, 0), (-slack, 0, 0), (0, slack, 0),
+                           (0, -slack, 0), (0, 0, slack), (0, 0, -slack)):
+            if self.contains((q[0] + dx, q[1] + dy, q[2] + dz)):
+                return True
+        return False
+
+
 def for_zone(bsp_path, zone):
-    """The finish test a zone needs: a GoalSet for a zone of several triggers ("models"), a
-    GoalHull for one trigger whose clip hull is not a plain box, None for a plain box or no
-    model (the box rule is exact there)."""
+    """The finish test a zone needs: a UseRadius for a ZONE_RULE 3 button ("use_radius"), a
+    GoalSet for a zone of several triggers ("models"), a GoalHull for one trigger whose clip hull
+    is not a plain box, None for a plain box or no model (the box rule is exact there)."""
+    if zone and zone.get("use_radius") and zone.get("use_box"):
+        return UseRadius(zone)
     if zone and zone.get("models"):
         return GoalSet(bsp_path, zone["models"], zone.get("origins"))
     return GoalHull.for_box(bsp_path, zone) if zone else None

@@ -1592,7 +1592,20 @@ _GOAL_HULL_MODELS = {}
 def arm_goal_hull(core, bsp, box, on) -> int:
     """--goal-hull: after set_goal_box, make the finish the trigger model's clip hull
     (core.set_goal_model) when a trigger model has exactly the zone's box; -1 (the box stays)
-    otherwise or when the flag is off. One lookup and one line of log per map."""
+    otherwise or when the flag is off. One lookup and one line of log per map.
+
+    A ZONE_RULE 3 button finish arms the engine's +use test first, whatever --goal-hull says
+    (zones.arm_use_radius: the origin within 64 u of the button's absmin/absmax, any side) and
+    returns -1."""
+    from surfgym.zones import arm_use_radius
+    if box is not None and arm_use_radius(core, box):
+        key = str(bsp)
+        if key not in _GOAL_HULL_MODELS:
+            _GOAL_HULL_MODELS[key] = -1
+            print(f"finish: {Path(key).stem}: the button's +use test - the origin within "
+                  f"{float(box['use_radius']):g} u of {box['use_box']['mins']} .. "
+                  f"{box['use_box']['maxs']}, from any side (zones rule 3)")
+        return -1
     if not on or box is None:
         return -1
     key = str(bsp)
@@ -9284,6 +9297,18 @@ def main() -> None:
                          "the goal graph so the shaping gradient routes "
                          "around kill zones instead of through them (eval "
                          "progress still measured on the standard field)")
+    ap.add_argument("--race-wall-edges", type=int, default=None,
+                    choices=(0, 1),                # 0 = off; ckpt restores
+                    help="the SHAPING field's graph takes no step through a wall thinner than "
+                         "its voxel lattice: every step between neighbouring voxel centres is "
+                         "sampled at 15 points against the player's solid (world, solid "
+                         "entities, clip brushes) and cut when one hits (surfgym.goalfield."
+                         "wall_edge_bits; the field audit, 2026-12-02: surf_lastdrop's field "
+                         "read its finish 423 u away through a wall the record flies 23,488 u "
+                         "around). Combines with --race-kill-aware and --race-no-corner-cut; its "
+                         "own cache letter 'w'. The observation channels follow the shaping "
+                         "field; eval progress stays on the standard field. Config only when "
+                         "on; restored on resume; record_ckpt mirrors it.")
     ap.add_argument("--goal-hull", type=int, default=None, choices=(0, 1),   # 0 = off; ckpt restores
                     help="the finish fires on the finish TRIGGER MODEL'S CLIP HULL at the tick's "
                          "end position (surf_set_goal_model: the engine's SV_TouchLinks rule, the "
@@ -10178,6 +10203,10 @@ def main() -> None:
                 and ck_cfg.get("race_no_corner_cut") is not None):
             args.race_no_corner_cut = int(ck_cfg["race_no_corner_cut"])
             restored.append(f"race_no_corner_cut={args.race_no_corner_cut}")
+        if (args.race_wall_edges is None
+                and ck_cfg.get("race_wall_edges") is not None):
+            args.race_wall_edges = int(ck_cfg["race_wall_edges"])
+            restored.append(f"race_wall_edges={args.race_wall_edges}")
         if args.goal_hull is None and ck_cfg.get("goal_hull") is not None:
             args.goal_hull = int(ck_cfg["goal_hull"])
             restored.append(f"goal_hull={args.goal_hull}")
@@ -11386,11 +11415,17 @@ def main() -> None:
                          "--race-kill-aware or --race-dist euclid")
     if args.race_no_corner_cut is None:
         args.race_no_corner_cut = 0
+    if args.race_wall_edges is None:
+        args.race_wall_edges = 0
     if args.goal_hull is None:
         args.goal_hull = 0
     if args.race_no_corner_cut and (args.race_ground or args.race_dist == "euclid"
                                     or args.goal_field_file):
         raise SystemExit("--race-no-corner-cut bakes the 3-D geodesic shaping field: not "
+                         "with --race-ground, --race-dist euclid or --goal-field-file")
+    if args.race_wall_edges and (args.race_ground or args.race_dist == "euclid"
+                                 or args.goal_field_file):
+        raise SystemExit("--race-wall-edges bakes the 3-D geodesic shaping field: not "
                          "with --race-ground, --race-dist euclid or --goal-field-file")
     if args.sv_friction is None:
         args.sv_friction = 4.0   # GoldSrc stock; every run before the flag trained under this
@@ -14090,24 +14125,35 @@ def main() -> None:
                         goal_field = build_goal_field(core, goal_box,
                                                       cell=slot.goal_cell,
                                                       device=device)
-                if args.race_kill_aware and not args.race_no_corner_cut:
+                if (args.race_kill_aware and not args.race_no_corner_cut
+                        and not args.race_wall_edges):
                     with D.rank0_first_unless(DDP_SHARD):
                         reward_field = build_goal_field(core, goal_box,
                                                         cell=slot.goal_cell,
                                                         device=device,
                                                         mask_kill=True)
-                if args.race_no_corner_cut:
-                    # --race-no-corner-cut: the shaping field without corner cutting
-                    # (combined with the kill mask when both are on)
+                if args.race_no_corner_cut or args.race_wall_edges:
+                    # --race-no-corner-cut / --race-wall-edges: the shaping field without corner
+                    # cutting / without steps through thin walls (combined with the kill mask
+                    # when it is on)
                     with D.rank0_first_unless(DDP_SHARD):
                         reward_field = build_goal_field(
                             core, goal_box, cell=slot.goal_cell, device=device,
-                            mask_kill=bool(args.race_kill_aware), no_corner_cut=True)
+                            mask_kill=bool(args.race_kill_aware),
+                            no_corner_cut=bool(args.race_no_corner_cut),
+                            wall_edges=bool(args.race_wall_edges))
                     if _i == 0:
-                        print("--race-no-corner-cut: the shaping field is the goal graph "
-                              "without corner cutting (cache "
-                              f"{Path(core.bsp_path).stem}.goal"
-                              f"{'k' if args.race_kill_aware else ''}c_{slot.goal_cell:g}.npz)")
+                        print(f"{'--race-no-corner-cut' if args.race_no_corner_cut else ''}"
+                              f"{' ' if args.race_no_corner_cut and args.race_wall_edges else ''}"
+                              f"{'--race-wall-edges' if args.race_wall_edges else ''}: the "
+                              "shaping field is the goal graph "
+                              f"{'without corner cutting' if args.race_no_corner_cut else ''}"
+                              f"{' and ' if args.race_no_corner_cut and args.race_wall_edges else ''}"
+                              f"{'without steps through thin walls' if args.race_wall_edges else ''}"
+                              f" (cache {Path(core.bsp_path).stem}.goal"
+                              f"{'k' if args.race_kill_aware else ''}"
+                              f"{'c' if args.race_no_corner_cut else ''}"
+                              f"{'w' if args.race_wall_edges else ''}_{slot.goal_cell:g}.npz)")
             if args.race_field_blur > 0.0 and goal_field is not None:
                 from surfgym.goalfield import blur_goal_field
                 _same = reward_field is None or reward_field is goal_field
@@ -14163,9 +14209,12 @@ def main() -> None:
                 # model is wrong (a sealed gap?) and the arm must not run
                 if not reward_field.reachable(raw["origin"]).all():
                     raise SystemExit(
-                        "kill-aware goal graph disconnects the start from the "
-                        "finish — investigate the route model before running "
-                        "--race-kill-aware")
+                        ("kill-aware goal graph disconnects the start from the "
+                         "finish — investigate the route model before running "
+                         "--race-kill-aware") if args.race_kill_aware else
+                        ("the shaping goal graph (--race-wall-edges / --race-no-corner-cut) "
+                         "disconnects the start from the finish — investigate the route "
+                         "model before running it"))
                 rf_d0 = float(np.mean(reward_field.sample(raw["origin"])))
                 print(f"race: kill-aware start geodesic {rf_d0:.0f}u "
                       f"(standard {race_d0:.0f}u)")
@@ -18274,6 +18323,9 @@ def main() -> None:
     if args.race_no_corner_cut:
         # written ONLY when set: a control run's config dump is unchanged
         meta["config"]["race_no_corner_cut"] = 1
+    if args.race_wall_edges:
+        # written ONLY when set: a control run's config dump is unchanged
+        meta["config"]["race_wall_edges"] = 1
     if args.goal_hull:
         # --goal-hull: written ONLY when set (the finish is the trigger model's clip hull)
         meta["config"]["goal_hull"] = 1
@@ -18649,7 +18701,8 @@ def main() -> None:
                   "keys_hold", "side_hold", "view_continuous", "view_absolute",
                   "yaw_adaptive", "yaw_blend", "pitch_rate", "pitch_fixed", "fix_pitch",
                   "tick_ms", "tick_ms_eff", "vision_clip", "race_dist", "race_ratchet",
-                  "race_no_corner_cut", "priv_critic", "int_split", "route_points",
+                  "race_no_corner_cut", "race_wall_edges", "priv_critic", "int_split",
+                  "route_points",
                   "curiosity_cond", "goal_planner")
         _mine = meta["config"]
         _diff = sorted(_k for _k in set(_iw_cfg) | set(_mine)
