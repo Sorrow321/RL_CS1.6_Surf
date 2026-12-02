@@ -509,7 +509,11 @@ echo "== record gate (pre-launch): the source checkpoint must record before comp
 if [ "${DRY_RUN:-0}" = "1" ]; then
   # DRY_RUN=1 (the launcher's test): nothing is recorded and nothing is started
   echo "   DRY_RUN: skipped"
-elif ! $PY tools/record_gate.py "$RUN" --ckpt "$CKPT" --modes greedy; then
+elif ! $PY tools/record_gate.py "$RUN" --ckpt "$CKPT" --modes greedy --timeout "${GATE_TIMEOUT:-1800}"; then
+  # --timeout: the pre-launch recording is the FIRST thing on a fresh box to need the map's goal
+  # field, and a cache baked under an older rule (seed rule 2, 2026-12-01) is rebuilt right here:
+  # surf_src_yellow / surf_src_forsaken spent their whole 420 s default in the slab occupancy and
+  # the wavefront (2026-12-02). The trainer then reuses the cache this recording wrote.
   echo "!! record gate FAILED on $CKPT: not launching"
   exit 1
 fi
