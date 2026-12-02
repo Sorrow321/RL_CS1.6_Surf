@@ -53471,3 +53471,33 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   --race-kill-aware 1 --race-wall-edges 1 --obs-potential-ladders --pitch-physics; ladders on
   journey_cut (1), quicksand (1), snow (2), cityen_b2 (2), shortbox (2), none on skids2, abyss,
   sg_impossibru, raphaello; no water on any. journey_cut (mmz19) and quicksand (mmz21) running.
+
+## 2026-12-02 21:20 UTC: RESULT - surf_vrx SOLVED (death charge + the game's movement pitch), surf_krs_bigman SOLVED; 57 of 81; ABI 11 correction; round 3
+
+* surf_vrx (mmz24_x_vrx, from mmz6_x_vrx's 9.99B checkpoint via source dir vrxz6): DONE 0.67 h
+  after the relaunch with `--death-charge 1 --death-charge-window 2` + `--pitch-physics` (ABI 11)
+  + `--obs-potential-ladders` + kill-aware + wall-edges. First finish 10.59B, 9/9 three evals in a
+  row, best 28.85 s (record 27.2 s). The finishing runs no longer jump at the kicker, glide low
+  over the pit, climb the ladder from its foot (z -386 -> +21, ~180 ticks) and follow the
+  record's route to 22-27 u median (71-85 u 90th pct) to the button. The jump trap (the field
+  paid 7952 -> 7420 for a fatal launch) was the blocker; the death charge removed its payoff.
+* surf_krs_bigman (mmz25_x_krs_bigman, krs_bigmanR3 = mmz11_x_krs_bigman's 9.98B checkpoint,
+  its own switches kill-aware + wall-edges): DONE 0.2 h after the relaunch (8, 9, 9 of 9),
+  best 25.96 s (record 23.4 s). It had started finishing at 9.64B, just before its 10B cap.
+* CORRECTION to the 20:15 entry: ABI 10 opened the CAMERA to +-89 and resumed policies stared at
+  the sky (seasons median camera pitch +89, 77-84% of ticks >= 80 deg; journey_cut 57-59%;
+  seasons stopped reaching its ladder). ABI 11 (mm/experts 9b7389d2): the camera keeps [-70, 30]
+  and the movement code reads it mapped linearly onto the game's [-89, 89]
+  ((pitch + 20) * 89 / 50); test_pitch_physics.py rewritten (14 pass). seasons and journey_cut
+  restarted from their farm checkpoints on ABI 11; quicksand (camera median -22) was unaffected.
+* Launcher (mm/experts fd226785, 9f13a927): the pre-launch record gate gets 1800 s
+  (GATE_TIMEOUT) and the post-launch wait 2400 s (GATE_WAIT). Goal-field caches baked before
+  seed rule 2 (2026-12-01) are rebuilt inside the first recording on a fresh box, and on big maps
+  (src_yellow, src_forsaken) that outlasted the 420 s default ("timed out after 420s" on
+  record_ckpt), while small maps passed on the same box. src_inferno_b1 does not fit a 16 GB card
+  (OOM in its gate; it ran on an RTX 5090 before).
+* Round 3 (the user: "at least 60 maps solved"): ext9 workers (relative budget +4e9 per map),
+  queue = near-solved capped maps first (yellow, forsaken, seasons, ctm_inferno, dup,
+  looping_tutorial, ph_restyle, journey_cut, ...), then the held maps; one uniform switch set
+  (kill-aware, wall-edges, ladder glow, the game's movement pitch, death charge window 2 s) except
+  maps that already finish, which keep the settings they finish with (krs_bigman, yellow).
