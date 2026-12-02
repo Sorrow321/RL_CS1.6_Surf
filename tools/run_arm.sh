@@ -470,7 +470,9 @@ if [ "${SCRATCH:-0}" = "1" ]; then
   echo "== record gate: this run is not launched until its first ckpt_latest.pt RECORDS (user rule: every button works on every run)"
   # RANKS > 1: the gate's recordings go to the card with the most free memory (RECORD_GPU,
   # surfgym/gpupick.py) - the ranks' cards hold different maps; set RECORD_GPU to override
-  GATE_WAIT=900
+  # 2400 s: a big map's goal field under new options (--race-kill-aware / --race-wall-edges) is
+  # baked inside the trainer before its first checkpoint (2026-12-02)
+  GATE_WAIT=${GATE_WAIT:-2400}
   if [ "$RANKS" != "1" ]; then
     export RECORD_GPU="${RECORD_GPU:-free}"
     GATE_WAIT=1800     # the warm-caches pass and every rank's compile come first
@@ -636,7 +638,8 @@ if ! kill -0 "$PID" 2>/dev/null; then
 fi
 echo "== ALIVE pid $PID"
 echo "== record gate: this run is not launched until its first ckpt_latest.pt RECORDS (user rule: every button works on every run)"
-GATE_WAIT=900
+# 2400 s: a big map's goal field under new options is baked inside the trainer first (2026-12-02)
+GATE_WAIT=${GATE_WAIT:-2400}
 if [ "$RANKS" != "1" ]; then
   export RECORD_GPU="${RECORD_GPU:-free}"
   GATE_WAIT=1800       # the warm-caches pass and every rank's compile come first
