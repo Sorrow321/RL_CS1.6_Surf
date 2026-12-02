@@ -7063,6 +7063,16 @@ def main() -> None:
                          "trigger before its hit reads the GOAL (d = 0) in "
                          "the potential channel instead of the wall behind "
                          "it. Depth is unchanged")
+    ap.add_argument("--obs-potential-ladders", action="store_const", const=1,
+                    default=None,                     # off; ckpt restores
+                    help="--obs-potential: a ray that passes through a LADDER (func_ladder, or a "
+                         "ladder-contents func_illusionary / func_water) before its hit reads the "
+                         "lower of its own sample and the best field value climbing that ladder "
+                         "reaches (surfgym.vision.ladder_glow_boxes), so a ladder toward the goal "
+                         "glows like an opening (the user, 2026-12-02: a ladder is a non-solid "
+                         "volume, the depth image shows only the wall behind it). Depth and the "
+                         "tensor shape are unchanged; config only when on; restored on resume; "
+                         "record_ckpt and render_pov mirror it (LidarPotential.from_cfg)")
     # --obs-fourier L: NeRF/diffusion positional encoding of the DEPTH
     # channel, 2L extra channels sin(2^k pi x), cos(2^k pi x), k = 0..L-1,
     # with x = depth / 1.25 in [0, 1] (DEPTH_ENC_MAX). Computed inside the
@@ -10571,6 +10581,9 @@ def main() -> None:
         if args.obs_potential_curtain is None                 and ck_cfg.get("obs_potential_curtain"):
             args.obs_potential_curtain = 1
             restored.append("obs_potential_curtain=1")
+        if args.obs_potential_ladders is None and ck_cfg.get("obs_potential_ladders"):
+            args.obs_potential_ladders = 1
+            restored.append("obs_potential_ladders=1")
         # --obs-fourier rides in the checkpoint for exactly the same
         # reason: the encoding is parameter-free, but conv[0] is
         # (16, in_ch + 2L, 5, 5) and no L is a warm start for another
@@ -11859,6 +11872,9 @@ def main() -> None:
         raise SystemExit("--obs-potential-curtain modifies the "
                          "--obs-potential channel; there is no channel "
                          "without --obs-potential")
+    elif args.obs_potential_ladders:
+        raise SystemExit("--obs-potential-ladders modifies the --obs-potential channel; there is "
+                         "no channel without --obs-potential")
     if args.act_hist is None:
         args.act_hist = 0
     if args.obs_compass is None:
@@ -15213,7 +15229,7 @@ def main() -> None:
         ec.set_spawn_pool(slot.plat_pool)
         slot.eval_core = ec
 
-    def _lidar_potential(field, d0, name, goal_box=None):
+    def _lidar_potential(field, d0, name, goal_box=None, bsp=None):
         """--obs-potential: this slot's shaping field (reward_field - what
         the reward actually walks down, kill-aware or not) uploaded for the
         renderer, scaled by ITS start geodesic under abs and logabs. One
@@ -15232,8 +15248,17 @@ def main() -> None:
                 raise SystemExit(f"--obs-potential-curtain: {name} has no "
                                  "finish box to catch rays with")
             curtain = goal_box
+        ladders = None
+        if args.obs_potential_ladders:
+            if bsp is None:
+                raise SystemExit(f"--obs-potential-ladders: {name} has no map file to find its "
+                                 "ladders in")
+            from surfgym.vision import ladder_glow_boxes
+            ladders = ladder_glow_boxes(bsp, field)
+            print(f"--obs-potential-ladders: {name}: {len(ladders)} ladder(s) glow in the "
+                  "potential channel")
         return LidarPotential(field, args.obs_potential, d0=d0, device=device,
-                              curtain=curtain)
+                              curtain=curtain, ladders=ladders)
 
     _raw_lidar = {}
     _target_masks = {}           # --goal-planner ramps: the target channel's masks, per map
@@ -15267,7 +15292,7 @@ def main() -> None:
                                   normals=bool(args.normals),
                                   potential=_lidar_potential(
                                       slot.reward_field, slot.rf_d0,
-                                      slot.name, slot.goal_box),
+                                      slot.name, slot.goal_box, bsp=slot.bsp),
                                   vision_clip=bool(args.vision_clip))
         _raw_lidar[slot.name] = slot.lidar
         if args.obs_texture:
@@ -15466,7 +15491,7 @@ def main() -> None:
                                     potential=_lidar_potential(
                                         hs.reward_field, hs.rf_d0,
                                         f"heldout {_bsp.stem}",
-                                        hs.goal_box),
+                                        hs.goal_box, bsp=_bsp),
                                     vision_clip=bool(args.vision_clip))
             mn_b, mx_b = ec.map_bounds()
             hs.map_center = ((mn_b + mx_b) / 2.0).astype(np.float32)
@@ -18274,6 +18299,9 @@ def main() -> None:
         # (LidarPotential.from_cfg)
         if args.obs_potential_curtain:
             meta["config"]["obs_potential_curtain"] = 1
+        if args.obs_potential_ladders:
+            # --obs-potential-ladders: written ONLY when set
+            meta["config"]["obs_potential_ladders"] = 1
     # the spawn yaw jitter (deg), written ONLY when it is not the trainer's
     # default 8.0 so every flag-off config dump stays byte-identical; the
     # recorder mirrors the key and assumes 8.0 when it is absent (train/eval
@@ -18696,7 +18724,7 @@ def main() -> None:
                   "rnn", "rnn_size", "frame_stack",
                   "lidar_w", "lidar_h", "lidar_cell", "lidar_hfov", "lidar_vfov", "lidar_near",
                   "lidar_range", "pinhole", "normals", "obs_compass", "obs_fourier",
-                  "obs_normal", "obs_pot_rate", "obs_potential", "obs_potential_curtain",
+                  "obs_normal", "obs_pot_rate", "obs_potential", "obs_potential_curtain", "obs_potential_ladders",
                   "obs_reward", "obs_surf", "goal_obs", "goals", "gps", "surf_mask",
                   "keys_hold", "side_hold", "view_continuous", "view_absolute",
                   "yaw_adaptive", "yaw_blend", "pitch_rate", "pitch_fixed", "fix_pitch",

@@ -1543,7 +1543,8 @@ def main(argv=None, build_only: bool = False, device=None):
         # this file's string constants, and from_cfg reads them in vision.py
         print(f"--obs-potential {cfg.get('obs_potential')} mirrored (start "
               f"geodesic recorded: {cfg.get('obs_potential_d0')}, curtain "
-              f"{cfg.get('obs_potential_curtain') or 0}): "
+              f"{cfg.get('obs_potential_curtain') or 0}, ladders "
+              f"{cfg.get('obs_potential_ladders') or 0}): "
               + lidar.potential.describe())
     _ball = None
     _pline = None

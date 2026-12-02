@@ -438,6 +438,52 @@ if HAVE_TRITON:
         tl.store(out_ptr + offs, enc, mask=m)
 
     @triton.jit
+    def _ladder_tail(vhit, ok, ex, ey, ez, dx, dy, dz, t, lad_ptr, n_lad, ltol,
+                     BLOCK: tl.constexpr):
+        """--obs-potential-ladders (LidarPotential.apply_ladders, term for term): a ray that
+        enters a ladder's box at or before its hit + ltol (the march stops up to a cell short of
+        the wall the ladder hangs on) reads the lower of its own sample and the ladder's value -
+        the best field value climbing it reaches - honest. lad_ptr: (x0, y0, z0, x1, y1, z1,
+        value) per ladder, the curtain's slab test per box."""
+        cbig = 3.0e38
+        for j in range(0, n_lad):
+            ct0 = tl.zeros([BLOCK], tl.float32)
+            ct1 = tl.zeros([BLOCK], tl.float32) + cbig
+            lx0 = tl.load(lad_ptr + j * 7 + 0)
+            ly0 = tl.load(lad_ptr + j * 7 + 1)
+            lz0 = tl.load(lad_ptr + j * 7 + 2)
+            lx1 = tl.load(lad_ptr + j * 7 + 3)
+            ly1 = tl.load(lad_ptr + j * 7 + 4)
+            lz1 = tl.load(lad_ptr + j * 7 + 5)
+            lv = tl.load(lad_ptr + j * 7 + 6)
+            ax = tl.abs(dx) > 1e-12
+            iv = 1.0 / tl.where(ax, dx, 1.0)
+            ta = (lx0 - ex) * iv
+            tb = (lx1 - ex) * iv
+            ins = (ex >= lx0) & (ex <= lx1)
+            ct0 = tl.where(ax, tl.maximum(ct0, tl.minimum(ta, tb)), tl.where(ins, ct0, cbig))
+            ct1 = tl.where(ax, tl.minimum(ct1, tl.maximum(ta, tb)), tl.where(ins, ct1, -cbig))
+            ay = tl.abs(dy) > 1e-12
+            iv = 1.0 / tl.where(ay, dy, 1.0)
+            ta = (ly0 - ey) * iv
+            tb = (ly1 - ey) * iv
+            ins = (ey >= ly0) & (ey <= ly1)
+            ct0 = tl.where(ay, tl.maximum(ct0, tl.minimum(ta, tb)), tl.where(ins, ct0, cbig))
+            ct1 = tl.where(ay, tl.minimum(ct1, tl.maximum(ta, tb)), tl.where(ins, ct1, -cbig))
+            az = tl.abs(dz) > 1e-12
+            iv = 1.0 / tl.where(az, dz, 1.0)
+            ta = (lz0 - ez) * iv
+            tb = (lz1 - ez) * iv
+            ins = (ez >= lz0) & (ez <= lz1)
+            ct0 = tl.where(az, tl.maximum(ct0, tl.minimum(ta, tb)), tl.where(ins, ct0, cbig))
+            ct1 = tl.where(az, tl.minimum(ct1, tl.maximum(ta, tb)), tl.where(ins, ct1, -cbig))
+            ct0 = tl.maximum(ct0, 0.0)
+            lhit = (ct0 <= ct1) & (ct0 <= t + ltol)
+            vhit = tl.where(lhit, tl.where(ok, tl.minimum(vhit, lv), lv), vhit)
+            ok = ok | lhit
+        return vhit, ok
+
+    @triton.jit
     def _march_kernel_pot(eye_ptr, yaw_ptr, pitch_ptr, duck_ptr, out_ptr,
                           sdf_ptr, pot_ptr, deye_ptr, yoff_ptr, poff_ptr,
                           total, HW, W,
@@ -449,7 +495,8 @@ if HAVE_TRITON:
                           quant, valid_max,
                           scale_inv, lo, hi, bad,
                           cx0, cy0, cz0, cx1, cy1, cz1,
-                          REL: tl.constexpr, CURTAIN: tl.constexpr,
+                          lad_ptr, n_lad, ltol,
+                          REL: tl.constexpr, CURTAIN: tl.constexpr, LADDERS: tl.constexpr,
                           BLOCK: tl.constexpr):
         """--obs-potential: the march above, emitting depth AND the race
         potential (LidarPotential) sampled one field cell short of where
@@ -595,6 +642,9 @@ if HAVE_TRITON:
                     den += w
         ok = den > 1e-6
         vhit = num / tl.maximum(den, 1e-6)
+        if LADDERS:
+            vhit, ok = _ladder_tail(vhit, ok, ex, ey, ez, dx, dy, dz, t, lad_ptr, n_lad, ltol,
+                                    BLOCK)
         if CURTAIN:
             # a ray through the finish curtain reads the GOAL: d = 0, honest
             # (abs and logabs -> 0, rel -> its goal-ward clip, norm -> the
@@ -703,7 +753,8 @@ if HAVE_TRITON:
                           quant, valid_max,
                           scale_inv, lo, hi, bad,
                           cx0, cy0, cz0, cx1, cy1, cz1,
-                          REL: tl.constexpr, CURTAIN: tl.constexpr, ENC: tl.constexpr,
+                          lad_ptr, n_lad, ltol,
+                          REL: tl.constexpr, CURTAIN: tl.constexpr, LADDERS: tl.constexpr, ENC: tl.constexpr,
                           BLOCK: tl.constexpr):
         """--depth-enc log / dual with --obs-potential: _march_kernel_pot verbatim (the
         march, the curtain, the potential sample) with _march_kernel_enc's encoding:
@@ -842,6 +893,9 @@ if HAVE_TRITON:
                     den += w
         ok = den > 1e-6
         vhit = num / tl.maximum(den, 1e-6)
+        if LADDERS:
+            vhit, ok = _ladder_tail(vhit, ok, ex, ey, ez, dx, dy, dz, t, lad_ptr, n_lad, ltol,
+                                    BLOCK)
         if CURTAIN:
             # a ray through the finish curtain reads the GOAL: d = 0, honest
             # (abs and logabs -> 0, rel -> its goal-ward clip, norm -> the
@@ -1114,7 +1168,8 @@ if HAVE_TRITON:
                           quant, valid_max,
                           scale_inv, lo, hi, bad,
                           cx0, cy0, cz0, cx1, cy1, cz1,
-                          REL: tl.constexpr, CURTAIN: tl.constexpr, OUT: tl.constexpr,
+                          lad_ptr, n_lad, ltol,
+                          REL: tl.constexpr, CURTAIN: tl.constexpr, LADDERS: tl.constexpr, OUT: tl.constexpr,
                           BLOCK: tl.constexpr):
         """--obs-texture with --obs-potential: _march_kernel_pot verbatim, then the
         hit's texture colour (_tex_rgb): (depth, potential, R, G, B) interleaved per
@@ -1250,6 +1305,9 @@ if HAVE_TRITON:
                     den += w
         ok = den > 1e-6
         vhit = num / tl.maximum(den, 1e-6)
+        if LADDERS:
+            vhit, ok = _ladder_tail(vhit, ok, ex, ey, ez, dx, dy, dz, t, lad_ptr, n_lad, ltol,
+                                    BLOCK)
         if CURTAIN:
             # a ray through the finish curtain reads the GOAL: d = 0, honest
             # (abs and logabs -> 0, rel -> its goal-ward clip, norm -> the
@@ -1826,6 +1884,60 @@ POTENTIAL_LOG_SCALE = 1000.0      # logabs: u per unit inside log1p
 POTENTIAL_LOG_CLIP = 1.5          # logabs: the ceiling, and the bad value
 
 
+#: --obs-potential-ladders: a climber's origin stands this far off a ladder's face (the player hull's
+#: half width) and steps off this far above its top (the standing hull's height)
+LADDER_REACH = 16.0
+LADDER_EXIT_UP = 72.0
+#: the climb region is sampled on this lattice for the ladder's value
+LADDER_SAMPLE = 8.0
+#: CONTENTS_LADDER (src/sim.h): a func_illusionary / func_water with this skin is a ladder volume
+CONTENTS_LADDER = -16
+
+
+def ladder_glow_boxes(bsp_path, field):
+    """``--obs-potential-ladders``: ``[((x0, y0, z0), (x1, y1, z1), value)]`` for every ladder of the
+    map, the volumes the core climbs (src/bsp.c: a ``func_ladder``, or a ``func_illusionary`` /
+    ``func_water`` whose skin is CONTENTS_LADDER), placed at the entity's origin; ``value`` = the
+    lowest honest ``field`` value over the space a climber's origin can occupy on it - the box grown
+    by LADDER_REACH sideways and LADDER_EXIT_UP above its top - i.e. the best place climbing it
+    reaches. A ladder with no honest value there (unreachable space) is left out. Why (the user,
+    2026-12-02): surf_seasons' route climbs two ladders the policy brushed in 41 of 90 runs and
+    climbed in none - a ladder is a non-solid volume, so the depth image shows only the wall behind
+    it, a wall like any other."""
+    from .zones import parse_bsp
+    ents, bb = parse_bsp(str(bsp_path))
+    out = []
+    for e in ents:
+        cls, mdl = e.get("classname", ""), e.get("model", "")
+        if not mdl.startswith("*"):
+            continue
+        try:
+            skin = float(e.get("skin", 0) or 0)
+        except ValueError:
+            skin = 0.0
+        if not (cls == "func_ladder"
+                or (cls in ("func_illusionary", "func_water") and skin == CONTENTS_LADDER)):
+            continue
+        mn, mx = (np.asarray(v, np.float64) for v in bb[int(mdl[1:])])
+        try:
+            org = np.asarray([float(v) for v in (e.get("origin") or "0 0 0").split()[:3]],
+                             np.float64)
+        except ValueError:
+            org = np.zeros(3)
+        mn, mx = mn + org, mx + org
+        lo = mn - np.array([LADDER_REACH, LADDER_REACH, 0.0])
+        hi = mx + np.array([LADDER_REACH, LADDER_REACH, LADDER_EXIT_UP])
+        axes = [np.linspace(lo[k], hi[k], max(2, int(np.ceil((hi[k] - lo[k]) / LADDER_SAMPLE)) + 1))
+                for k in range(3)]
+        pts = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 3)
+        d = np.asarray(field.sample(pts), np.float64)
+        ok = d < float(field._valid_max)
+        if not ok.any():
+            continue
+        out.append((tuple(float(v) for v in mn), tuple(float(v) for v in mx), float(d[ok].min())))
+    return out
+
+
 def _curtain_box(box):
     """``--obs-potential-curtain``'s finish AABB -> ``((x0, y0, z0), (x1,
     y1, z1))`` of floats, or None. Accepts a zones.json ``end`` dict
@@ -1940,11 +2052,21 @@ class LidarPotential:
     untouched - this is a fact about the potential, not about geometry -
     and with ``curtain=None`` the render is bit-identical to the renderer
     before the flag (the kernel's slab block is behind a constexpr).
+
+    ``ladders=[(mins, maxs, value), ...]`` (``--obs-potential-ladders``,
+    :func:`ladder_glow_boxes`) makes a LADDER glow the same way: a ray that
+    enters a ladder's box at or before its hit (+ one depth cell: the march
+    stops up to a cell short of the wall the ladder hangs on) reads the
+    lower of its own sample and that ladder's value - the best field value
+    climbing it reaches - so a ladder toward the goal shows as an opening
+    and any other as the wall it is. Depth untouched; with ``ladders=None``
+    the render is bit-identical (constexpr), and the curtain, applied after,
+    still wins.
     """
 
     def __init__(self, field, mode: str, d0: float | None = None,
                  device="cuda", scale_rel: float = POTENTIAL_SCALE_REL,
-                 curtain=None) -> None:
+                 curtain=None, ladders=None) -> None:
         mode = str(mode)
         if mode not in POTENTIAL_MODES:
             raise ValueError(f"--obs-potential must be one of "
@@ -1964,6 +2086,13 @@ class LidarPotential:
         self.valid_max = float(field._valid_max)
         self._scale_rel = float(scale_rel)
         self.curtain = _curtain_box(curtain)
+        self.ladders = [(tuple(float(v) for v in mn), tuple(float(v) for v in mx), float(val))
+                        for mn, mx, val in (ladders or [])]
+        self.n_lad = len(self.ladders)
+        # flat (x0, y0, z0, x1, y1, z1, value) per ladder for the kernels; one zero row stands in
+        # when there are none (the kernels' ladder block is compiled out then)
+        flat = [v for mn, mx, val in self.ladders for v in (*mn, *mx, val)] or [0.0] * 7
+        self.lad_t = torch.tensor(flat, dtype=torch.float32, device=self.device)
         self._set_mode(mode, d0)
         nz, ny, nx = grid.shape
         self.nz, self.ny, self.nx = int(nz), int(ny), int(nx)
@@ -2153,6 +2282,32 @@ class LidarPotential:
         return torch.where(hit, torch.zeros_like(vhit), vhit), (ok | hit)
 
     @torch.no_grad()
+    def apply_ladders(self, vhit, ok, ex, ey, ez, dx, dy, dz, t, tol):
+        """``--obs-potential-ladders``: every ray that enters a ladder's box at or before ``t +
+        tol`` reads the lower of its own sample and the ladder's value, honest (the slab test of
+        :meth:`curtain_mask`, per ladder, in order); untouched with no ladders. The triton tail
+        (_ladder_tail) repeats it term for term."""
+        big = 3.0e38
+        for (x0, y0, z0), (x1, y1, z1), lv in self.ladders:
+            t0 = torch.zeros_like(t)
+            t1 = torch.full_like(t, big)
+            for e, d, lo, hi in ((ex, dx, x0, x1), (ey, dy, y0, y1), (ez, dz, z0, z1)):
+                ax = d.abs() > 1e-12
+                iv = 1.0 / torch.where(ax, d, torch.ones_like(d))
+                ta, tb = (lo - e) * iv, (hi - e) * iv
+                ins = (e >= lo) & (e <= hi)
+                t0 = torch.where(ax, torch.maximum(t0, torch.minimum(ta, tb)),
+                                 torch.where(ins, t0, torch.full_like(t0, big)))
+                t1 = torch.where(ax, torch.minimum(t1, torch.maximum(ta, tb)),
+                                 torch.where(ins, t1, torch.full_like(t1, -big)))
+            t0 = torch.clamp(t0, min=0.0)
+            hit = (t0 <= t1) & (t0 <= t + tol)
+            lvt = torch.full_like(vhit, lv)
+            vhit = torch.where(hit, torch.where(ok, torch.minimum(vhit, lvt), lvt), vhit)
+            ok = ok | hit
+        return vhit, ok
+
+    @torch.no_grad()
     def postprocess(self, ch):
         """The mode's post-process on the rendered sample channel (raw
         ``d_hit`` in map units, bad pixels -1), called by
@@ -2235,7 +2390,10 @@ class LidarPotential:
         if d0 is None and str(mode) in ("abs", "logabs"):
             from .rewards import map_spawn_pool
             d0 = float(np.mean(field.sample(map_spawn_pool(core)["origin"])))
-        return cls(field, mode, d0=d0, device=device, curtain=curtain)
+        # --obs-potential-ladders: the map's ladders, valued on the field the channel renders
+        ladders = (ladder_glow_boxes(core.bsp_path, field)
+                   if cfg.get("obs_potential_ladders") else None)
+        return cls(field, mode, d0=d0, device=device, curtain=curtain, ladders=ladders)
 
     def describe(self) -> str:
         gb = self.codes.numel() * 2 / 1e9
@@ -2263,6 +2421,10 @@ class LidarPotential:
                    f"({mn[0]:g} {mn[1]:g} {mn[2]:g}) .. "
                    f"({mx[0]:g} {mx[1]:g} {mx[2]:g}) before its hit reads "
                    "the goal (d = 0)")
+        if self.n_lad:
+            cur += (f"; LADDERS on: {self.n_lad} ladder(s) glow with the best value climbing them "
+                    "reaches (" + ", ".join(f"{v:,.0f} u" for _a, _b, v in self.ladders[:6])
+                    + (", ..." if self.n_lad > 6 else "") + ")")
         return (f"obs-potential {self.mode}: {enc}; sampled one {self.cell:g} u "
                 f"cell short of the hit{cur}; grid {self.nx}x{self.ny}x{self.nz} "
                 f"uint16 ({gb:.2f} GB) on {self.device}")
@@ -2928,7 +3090,8 @@ class GpuLidar:
                 P.quant, P.valid_max, P.scale_inv, P.lo, P.hi, P.bad,
                 *(P.curtain[0] + P.curtain[1] if P.curtain is not None
                   else (0.0,) * 6),
-                REL=bool(P.rel), CURTAIN=bool(P.curtain is not None),
+                P.lad_t, P.n_lad, float(self.cell),
+                REL=bool(P.rel), CURTAIN=bool(P.curtain is not None), LADDERS=bool(P.n_lad),
                 BLOCK=BLOCK, num_warps=MARCH_WARPS)
             return out
         if self.surf_mask:
@@ -3010,7 +3173,8 @@ class GpuLidar:
                 P.quant, P.valid_max, P.scale_inv, P.lo, P.hi, P.bad,
                 *(P.curtain[0] + P.curtain[1] if P.curtain is not None
                   else (0.0,) * 6),
-                REL=bool(P.rel), CURTAIN=bool(P.curtain is not None), ENC=ENC,
+                P.lad_t, P.n_lad, float(self.cell),
+                REL=bool(P.rel), CURTAIN=bool(P.curtain is not None), LADDERS=bool(P.n_lad), ENC=ENC,
                 BLOCK=BLOCK, num_warps=MARCH_WARPS)
             return out
         out = (torch.empty(N, self.H, self.W, 2, device=self.device) if ENC == 2
@@ -3057,7 +3221,8 @@ class GpuLidar:
                 P.quant, P.valid_max, P.scale_inv, P.lo, P.hi, P.bad,
                 *(P.curtain[0] + P.curtain[1] if P.curtain is not None
                   else (0.0,) * 6),
-                REL=bool(P.rel), CURTAIN=bool(P.curtain is not None),
+                P.lad_t, P.n_lad, float(self.cell),
+                REL=bool(P.rel), CURTAIN=bool(P.curtain is not None), LADDERS=bool(P.n_lad),
                 OUT={"rgb": 0, "normal": 1, "slope": 2, "edgesrc": 3}[self.texture_mode],
                 BLOCK=BLOCK, num_warps=MARCH_WARPS)
             return out
@@ -3227,6 +3392,11 @@ class GpuLidar:
             vhit, ok = P.sample(pts)
             vhit = vhit.reshape(N, self.H, self.W)
             ok = ok.reshape(N, self.H, self.W)
+            # --obs-potential-ladders: a ray through a ladder reads the best place climbing it
+            # reaches (the kernels' _ladder_tail, term for term); then the curtain, which wins
+            if P.n_lad:
+                vhit, ok = P.apply_ladders(vhit, ok, ex, ey, ez, self._dx, self._dy, self._dz,
+                                           t, float(self.cell))
             # --obs-potential-curtain: a ray through the finish trigger
             # reads the goal, d = 0 (the kernel's slab block, term for term)
             vhit, ok = P.apply_curtain(

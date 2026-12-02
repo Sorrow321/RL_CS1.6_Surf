@@ -1047,3 +1047,80 @@ def test_eye_field_is_sampled_only_under_rel():
     body = vsrc[i:i + 6000]
     assert "if P.rel:\n                deye = P.eye(origin, ducked).contiguous()" in body
     assert "deye = self._deye_zero(N)" in body
+
+
+# ------------------------------------------------- the ladder glow (--obs-potential-ladders)
+# a ladder box the straight-down ray of VIEWS[2] crosses at t ~ 33 u (the curtain's slab), one just
+# past where that ray stops on the floor (within one depth cell: still caught) and one well past it
+LADDER_ON_RAY = ((10.0, 60.0, 30.0), (22.0, 68.0, 31.0))
+LADDER_JUST_PAST = ((10.0, 60.0, 0.5), (22.0, 68.0, 2.0))
+LADDER_FAR_PAST = ((10.0, 60.0, -40.0), (22.0, 68.0, -38.0))
+
+
+def _straight_down(gf, mode, ladders, **kw):
+    P = LidarPotential(gf, mode, d0=900.0, device="cpu", ladders=ladders, **kw)
+    lid = vision.GpuLidar(None, 1, 1, cell=CELL, device="cpu", max_steps=256, potential=P)
+    return lid.render(*_pose(**VIEWS[2]))[0, 0, 0], lid, P
+
+
+@pytest.mark.parametrize("mode", list(POTENTIAL_MODES))
+def test_ladders_off_is_bit_identical(scene, mode):
+    """No ladders (the pre-flag signature, None, an empty list) or a ladder no ray reaches renders
+    exactly the pre-flag channel; on the triton path the block is behind a constexpr."""
+    gf = _field()
+    p = _poses(*VIEWS)
+
+    def render(**kw):
+        P = LidarPotential(gf, mode, d0=900.0, device="cpu", **kw)
+        lid = vision.GpuLidar(None, 16, 8, cell=CELL, device="cpu", max_steps=256, potential=P)
+        return lid.render(*p), P
+
+    ref, P0 = render()
+    assert P0.n_lad == 0
+    for kw in ({"ladders": None}, {"ladders": []},
+               {"ladders": [((-1e4, -1e4, -1000.0), (1e4, 1e4, -992.0), 1.0)]}):
+        out, _ = render(**kw)
+        assert torch.equal(ref, out), kw
+
+
+def test_a_ray_through_a_ladder_reads_the_lower_of_its_sample_and_the_ladders_value(scene):
+    gf = _field()
+    off, _, _ = _straight_down(gf, "abs", None)
+    low, lid, P = _straight_down(gf, "abs", [(*LADDER_ON_RAY, 100.0)])
+    high, _, _ = _straight_down(gf, "abs", [(*LADDER_ON_RAY, 5000.0)])
+    assert off[0] == low[0] == high[0], "the glow moved depth"
+    assert float(low[1]) == pytest.approx(100.0 / 900.0, abs=1e-4)      # glows: the ladder's value
+    assert float(high[1]) == float(off[1])                               # never worse than the wall
+    assert float(off[1]) > 0.5                                           # the floor reads ~840 / 900
+
+
+def test_the_glow_reaches_one_depth_cell_past_the_hit_and_no_further(scene):
+    gf = _field()
+    off, _, _ = _straight_down(gf, "abs", None)
+    near, lid, _ = _straight_down(gf, "abs", [(*LADDER_JUST_PAST, 100.0)])
+    far, _, _ = _straight_down(gf, "abs", [(*LADDER_FAR_PAST, 100.0)])
+    assert float(lid._t.view(-1)[0]) > 40.0, "the ray must stop on the floor"
+    assert float(near[1]) == pytest.approx(100.0 / 900.0, abs=1e-4)
+    assert float(far[1]) == float(off[1])
+
+
+def test_the_curtain_still_wins_over_a_ladder(scene):
+    gf = _field()
+    both, _, _ = _straight_down(gf, "abs", [(*LADDER_ON_RAY, 100.0)], curtain=CURTAIN_BOX)
+    assert float(both[1]) == 0.0                                         # the goal
+
+
+@pytest.mark.skipif(not os.path.exists("/home/steam/ar_m2/maps100/pack/surf_seasons.bsp"),
+                    reason="the 100-map pack is not here")
+def test_seasons_ladders_are_found_with_honest_values():
+    from surfgym.vision import ladder_glow_boxes
+    src = "/home/steam/ar_m2/maps100/pack/surf_seasons.goalc_32.npz"
+    z = np.load(src, allow_pickle=False)
+    gf = GoalField(z["grid"].astype(np.float32) * float(z["quant"]), z["mins"], float(z["cell"]),
+                   float(z["reach_max"]))
+    lads = ladder_glow_boxes("/home/steam/ar_m2/maps100/pack/surf_seasons.bsp", gf)
+    boxes = {(tuple(round(v) for v in mn), tuple(round(v) for v in mx)) for mn, mx, _ in lads}
+    # the two the record climbs at 31-34 s (func_ladder *50 and *49)
+    assert ((592, 1772, 40), (600, 1836, 488)) in boxes
+    assert ((812, 2072, 512), (820, 2136, 704)) in boxes
+    assert len(lads) == 4 and all(0.0 <= v < gf._valid_max for _a, _b, v in lads)
