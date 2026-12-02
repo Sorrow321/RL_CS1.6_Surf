@@ -1268,6 +1268,11 @@ def main(argv=None, build_only: bool = False, device=None):
     # a 90-degree target as a 90 deg/tick command clamped to the ceiling.
     _view_env = ({"view_mode": view_mode_code(cfg.get("view_absolute"))}
                  if cfg.get("view_absolute") else {})
+    if cfg.get("pitch_physics"):
+        # --pitch-physics is MIRRORED: the movement code gets the view pitch (ladders,
+        # water) and the view spans +-89 - the physics the weights trained under
+        _view_env["pitch_physics"] = 1
+        print("pitch physics: the game's view pitch (ladders and water follow the view, +-89)")
     say("starting sim", 12)
     # spawn parity: the trainer's --yaw-jitter (8 deg by default) applies to
     # every spawn, the core's default is 5; mirror the checkpoint's value

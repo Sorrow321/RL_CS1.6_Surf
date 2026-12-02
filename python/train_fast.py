@@ -4741,7 +4741,7 @@ AUTO_SPINE_OWN_FLAGS = frozenset((
     "--ckpt", "--map", "--field", "--out", "--greedy-d", "--current-d", "--gain", "--beam-ticks",
     "--envs", "--ge-minutes", "--act-every", "--seed", "--branch-tick", "--timeout", "--maxvel",
     "--energy-gain", "--explorer", "--mcts-minutes", "--mcts-extra", "--archive-bar",
-    "--failed-fallback", "--archive-ban", "--archive-ban-r", "--dead-end-ban"))
+    "--failed-fallback", "--archive-ban", "--archive-ban-r", "--dead-end-ban", "--pitch-physics"))
 
 
 
@@ -7063,6 +7063,19 @@ def main() -> None:
                          "trigger before its hit reads the GOAL (d = 0) in "
                          "the potential channel instead of the wall behind "
                          "it. Depth is unchanged")
+    ap.add_argument("--pitch-physics", action="store_const", const=1,
+                    default=None,                     # off; ckpt restores
+                    help="the game's view pitch (the user, 2026-12-02: 'just do exactly like the "
+                         "real player does'): the movement code gets the view pitch, so ladders "
+                         "and water follow where the player looks (PM_LadderMove / PM_WaterMove "
+                         "read the full view direction; walk and air movement flatten it and "
+                         "roll is 0, so surfing is unchanged), and the view spans the game's "
+                         "+-89 (cl_pitchup / cl_pitchdown) instead of the lidar's [-70, 30]. "
+                         "Under --view-absolute the pitch command keeps its [-70, 30] scale and "
+                         "the core maps it onto [-89, 89]. No tensor shape changes, so a "
+                         "checkpoint resumes with it; config only when on; record_ckpt, "
+                         "beam_tas and the search stages (auto_spine, explore_phase1, ge_replay) "
+                         "mirror it")
     ap.add_argument("--obs-potential-ladders", action="store_const", const=1,
                     default=None,                     # off; ckpt restores
                     help="--obs-potential: a ray that passes through a LADDER (func_ladder, or a "
@@ -10584,6 +10597,11 @@ def main() -> None:
         if args.obs_potential_ladders is None and ck_cfg.get("obs_potential_ladders"):
             args.obs_potential_ladders = 1
             restored.append("obs_potential_ladders=1")
+        # --pitch-physics: physics, not a shape - restored when the flag is absent (a
+        # checkpoint trained without it resumes WITH it when the flag is passed)
+        if args.pitch_physics is None and ck_cfg.get("pitch_physics"):
+            args.pitch_physics = 1
+            restored.append("pitch_physics=1")
         # --obs-fourier rides in the checkpoint for exactly the same
         # reason: the encoding is parameter-free, but conv[0] is
         # (16, in_ch + 2L, 5, 5) and no L is a warm start for another
@@ -13322,6 +13340,14 @@ def main() -> None:
     # view heads pinned at 1)
     CC_TEMP_S = 1 if VIEWC else NACT
     _view_env = {"view_mode": view_mode_code(VIEW_ABS)} if VIEW_ABS else {}
+    if args.pitch_physics:
+        # --pitch-physics: every core this run builds (rollout, eval, record) steps the
+        # game's view pitch; the key is absent otherwise, so a flag-off core is unchanged
+        _view_env["pitch_physics"] = 1
+        print("--pitch-physics: the movement code gets the view pitch (ladders and water "
+              "follow the view, as in CS 1.6) and the view spans +-89 deg"
+              + (" (the absolute pitch command's [-70, 30] maps onto [-89, 89])"
+                 if VIEW_ABS else ""))
     # ---- --crl (surfgym/crl.py): single-goal contrastive RL ----------------
     # A Python constant like INT_SPLIT / CC: every branch keyed on it is
     # decided at trace time, so a control run allocates, traces and captures
@@ -18172,7 +18198,9 @@ def main() -> None:
                   f"{float(core.config.yaw_rate_max_deg):g} / "
                   f"{float(core.config.pitch_rate_max_deg):g} deg/tick; "
                   f"{_how}; pitch target = -20 + 50 tanh z (core view_mode "
-                  f"{int(core.config.view_mode)})")
+                  f"{int(core.config.view_mode)})"
+                  + ("; --pitch-physics: the core maps it onto 89 tanh z deg"
+                     if int(core.config.pitch_physics) else ""))
             meta["config"]["pitch_entropy"] = PITCH_ENT
             if YAW_ENT != 1.0:
                 # written ONLY when set: a control run's config dump is unchanged
@@ -18302,6 +18330,9 @@ def main() -> None:
         if args.obs_potential_ladders:
             # --obs-potential-ladders: written ONLY when set
             meta["config"]["obs_potential_ladders"] = 1
+    if args.pitch_physics:
+        # --pitch-physics: written ONLY when set (record_ckpt / beam_tas / the search mirror it)
+        meta["config"]["pitch_physics"] = 1
     # the spawn yaw jitter (deg), written ONLY when it is not the trainer's
     # default 8.0 so every flag-off config dump stays byte-identical; the
     # recorder mirrors the key and assumes 8.0 when it is absent (train/eval
@@ -18725,6 +18756,7 @@ def main() -> None:
                   "lidar_w", "lidar_h", "lidar_cell", "lidar_hfov", "lidar_vfov", "lidar_near",
                   "lidar_range", "pinhole", "normals", "obs_compass", "obs_fourier",
                   "obs_normal", "obs_pot_rate", "obs_potential", "obs_potential_curtain", "obs_potential_ladders",
+                  "pitch_physics",
                   "obs_reward", "obs_surf", "goal_obs", "goals", "gps", "surf_mask",
                   "keys_hold", "side_hold", "view_continuous", "view_absolute",
                   "yaw_adaptive", "yaw_blend", "pitch_rate", "pitch_fixed", "fix_pitch",
@@ -20029,6 +20061,9 @@ def main() -> None:
         if args.maxvel is not None:
             # (the searched map's own --maxvel; args.maxvel on a single-map run)
             cmd += ["--maxvel", f"{float(SLOT_MAXVEL[DSI[0]]):g}"]
+        if args.pitch_physics:
+            # --pitch-physics: the explorer and the replay step the policy's physics
+            cmd += ["--pitch-physics"]
         if args.auto_spine_energy is not None:
             cmd += ["--energy-gain", f"{float(args.auto_spine_energy):g}"]
         if args.auto_spine_explorer == "mcts":

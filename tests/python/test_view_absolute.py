@@ -142,22 +142,22 @@ def _step(core, yaw_cmd, pitch_cmd, ticks=1):
 
 def test_abi_bump_and_the_config_field():
     from surfgym import default_config
-    assert SURF_ABI_VERSION == 9
+    assert SURF_ABI_VERSION == 10            # ABI 10 appended pitch_physics (the game's pitch)
     assert default_config().view_mode == 0
     assert default_config(view_mode=2).view_mode == 2
     assert config_to_dict(default_config(view_mode=1))["view_mode"] == 1
-    # the struct field is LAST (the ABI-8 layout with one int appended)
+    # the ABI-8 layout with one int appended (view_mode), then ABI 10's pitch_physics
     from surfgym.core import SurfEnvConfig
-    assert SurfEnvConfig._fields_[-1][0] == "view_mode"
+    assert [f[0] for f in SurfEnvConfig._fields_[-2:]] == ["view_mode", "pitch_physics"]
     assert VIEW_MODES == {None: 0, "delta": 0, "velocity": 1, "world": 2}
     assert n_z("world") == 3 and n_z("velocity") == 2 and n_z(None) == 2
 
 
 @needs_core
-def test_the_dll_reports_abi_9_and_refuses_an_unknown_mode():
+def test_the_dll_reports_its_abi_and_refuses_an_unknown_mode():
     from surfgym import SurfCore, default_config
     core = _core("world")
-    assert int(core._lib.surf_abi_version()) == 9
+    assert int(core._lib.surf_abi_version()) == 10
     with pytest.raises(Exception):
         SurfCore(str(SKI), default_config(num_envs=1, view_mode=3),
                  dll_path=str(DLL))

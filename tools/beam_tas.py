@@ -421,6 +421,10 @@ def build_sim(cfg, map_path, num_envs, ep_cap, tick=None):
                      else {"yaw_rate_max_deg": vtick.per_tick(10.0)})
     _view_env = ({"view_mode": view_mode_code(cfg.get("view_absolute"))}
                  if cfg.get("view_absolute") else {})
+    if cfg.get("pitch_physics"):
+        # --pitch-physics: MIRRORED (record_ckpt's own rule) - the view pitch steers ladders
+        # and water and spans +-89
+        _view_env["pitch_physics"] = 1
     return SurfCore(map_path, default_config(
         num_envs=num_envs, spawn_mode=2, max_episode_ticks=ep_cap,
         water_fail=1,

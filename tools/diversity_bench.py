@@ -168,6 +168,8 @@ def core_kwargs(cfg: dict, ep_ticks: int) -> dict:
               lidar_w=0, lidar_h=0, pitch_rate_max_deg=pitch_rate)
     if cfg.get("view_absolute"):
         kw["view_mode"] = view_mode_code(cfg.get("view_absolute"))
+    if cfg.get("pitch_physics"):
+        kw["pitch_physics"] = 1                     # the game's view pitch (ladders, water)
     return kw
 
 

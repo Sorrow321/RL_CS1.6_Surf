@@ -330,6 +330,8 @@ def end_probe(a, out: Path, line, e: int, tag: str, field) -> dict:
            "--seed", a.seed]
     if a.maxvel:
         cmd += ["--maxvel", a.maxvel]
+    if getattr(a, "pitch_physics", False):
+        cmd += ["--pitch-physics"]                       # the policy's physics
     if a.threads:
         cmd += ["--threads", a.threads]
     if int(round(a.tick)) != 10:
@@ -629,6 +631,10 @@ def go_explore(a, out: Path, line, end: int, boosts=None, tag: str = "ge", line_
            "--goals", 1, "--seed", a.seed]
     if a.maxvel:
         cmd += ["--maxvel", a.maxvel]
+    if getattr(a, "pitch_physics", False):
+        # --pitch-physics: the explorer steps the game's view pitch (and explores it); its
+        # archive meta carries it, so ge_replay replays the chain under the same physics
+        cmd += ["--pitch-physics"]
     if a.threads:
         cmd += ["--threads", a.threads]
     if int(round(a.tick)) != 10:
@@ -869,6 +875,10 @@ def main(argv=None) -> int:
     ap.add_argument("--roots-n", type=int, default=48)
     ap.add_argument("--act-every", type=int, default=4)
     ap.add_argument("--maxvel", type=float, default=None)
+    ap.add_argument("--pitch-physics", action="store_true",
+                    help="the checkpoint trains with the game's view pitch (train_fast "
+                         "--pitch-physics): the explorer stages step it too (beam_tas reads it "
+                         "from the checkpoint itself)")
     ap.add_argument("--threads", type=int, default=0)
     ap.add_argument("--timeout", type=float, default=1800.0, help="beam_tas wall cap (s)")
     ap.add_argument("--contact-tol", type=float, default=1.0)

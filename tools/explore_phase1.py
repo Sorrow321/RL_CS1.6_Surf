@@ -771,6 +771,11 @@ def explore(args) -> int:
         # --maxvel: the trainer's sv_maxvelocity (the core default is 2000), so the archive's
         # states obey the physics the policy trains under
         cfg.phys.sv_maxvelocity = float(args.maxvel)
+    if getattr(args, "pitch_physics", False):
+        # --pitch-physics: the game's view pitch (train_fast --pitch-physics) - the movement code
+        # gets it, so it is no longer inert and is explored like the other actions
+        cfg.pitch_physics = 1
+        args.random_pitch = True
     if getattr(args, "tick_ms", None) is not None:
         # --tick-ms: the policy's (whole-ms) tick; every printed second below reads msec
         if int(args.tick_ms) < 1:
@@ -1267,6 +1272,9 @@ def meta_dict(args, bsp, hasher, arch, it, n_goal, extra=None) -> dict:
     if getattr(args, "maxvel", None) is not None:
         # --maxvel only: the flag-off meta json is unchanged
         out["maxvel"] = float(args.maxvel)
+    if getattr(args, "pitch_physics", False):
+        # --pitch-physics only (ge_replay steps its core with it): the flag-off meta is unchanged
+        out["pitch_physics"] = 1
     if getattr(args, "tick_ms", None) is not None:
         # --tick-ms only (ge_replay steps its core at this tick): the flag-off meta is unchanged
         out["tick_ms"] = int(args.tick_ms)
@@ -1889,7 +1897,11 @@ def build_parser() -> argparse.ArgumentParser:
                          "teleport fallers into a jail cell)")
     ap.add_argument("--random-pitch", action="store_true",
                     help="randomize the pitch action too; inert for physics "
-                         "(src/env.c passes 0 pitch into pm_tick)")
+                         "(src/env.c passes 0 pitch into pm_tick) unless --pitch-physics")
+    ap.add_argument("--pitch-physics", action="store_true",
+                    help="the game's view pitch (train_fast --pitch-physics): the movement code "
+                         "gets it (ladders, water) and the view spans +-89; implies "
+                         "--random-pitch; recorded in the archive meta for ge_replay")
     ap.add_argument("--duck", type=int, default=1, choices=(0, 1),
                     help="include the duck bit in the random action set")
     ap.add_argument("--roots-spine", default=None,

@@ -199,17 +199,38 @@ static float surf_yaw_delta_abs(const SurfSim* s, const SurfState* st,
 
 /* pitch: the target is clamped to the view's own [-70, 30] range first, so
  * a saturated target settles at the bound with a 0 delta (and a 0 echo in
- * obs slot 11) instead of pushing against the clamp every tick. */
+ * obs slot 11) instead of pushing against the clamp every tick. Under
+ * cfg.pitch_physics the clamped command is then mapped linearly onto the
+ * game's [-89, 89] (-70 -> -89, -20 -> 0, 30 -> 89). */
 static float surf_pitch_delta_abs(const SurfSim* s, const SurfState* st,
                                   float cmd) {
     if (cmd > 30.0f) cmd = 30.0f;
     else if (cmd < -70.0f) cmd = -70.0f;
+    if (s->cfg.pitch_physics) cmd = (cmd + 20.0f) * (89.0f / 50.0f);
     float pd = cmd - st->pitch;
     float lim = s->cfg.pitch_rate_max_deg;
     if (pd != pd) pd = 0.0f;
     if (pd > lim) pd = lim;
     else if (pd < -lim) pd = -lim;
     return pd;
+}
+
+/* the view pitch's range (deg, + = up): the lidar-aim [-70, 30], or under
+ * cfg.pitch_physics the game's +-89 (cl_pitchup / cl_pitchdown) */
+static void clamp_view_pitch(const SurfSim* s, SurfState* st) {
+    if (s->cfg.pitch_physics) {
+        if (st->pitch > 89.0f) st->pitch = 89.0f;
+        if (st->pitch < -89.0f) st->pitch = -89.0f;
+    } else {
+        if (st->pitch > 30.0f) st->pitch = 30.0f;
+        if (st->pitch < -70.0f) st->pitch = -70.0f;
+    }
+}
+
+/* the pitch the movement code gets: GoldSrc angles are + = down, the state
+ * is + = up; 0 unless cfg.pitch_physics */
+static float move_pitch(const SurfSim* s, const SurfState* st) {
+    return s->cfg.pitch_physics ? -st->pitch : 0.0f;
 }
 
 /* ---- rng ----------------------------------------------------------------- */
@@ -838,9 +859,9 @@ static void step_impl(SurfSim* s, const int32_t* actions, const float* view,
         /* asymmetric view clamp: staring at featureless sky is a sensor-
          * collapse attractor (constant input -> zero gradient on where to
          * look -> permanently blind). +30 up keeps 15 deg of below-horizon
-         * world in the 90-deg vfov; -70 covers every downward surf view. */
-        if (st->pitch > 30.0f) st->pitch = 30.0f;
-        if (st->pitch < -70.0f) st->pitch = -70.0f;
+         * world in the 90-deg vfov; -70 covers every downward surf view.
+         * cfg.pitch_physics: the game's +-89 instead */
+        clamp_view_pitch(s, st);
         s->last_pitch_delta[i] = pd;
 
         /* SV_CheckMovingGround basevelocity fold */
@@ -860,11 +881,11 @@ static void step_impl(SurfSim* s, const int32_t* actions, const float* view,
         v3copy(prev_org, st->origin);
         float prev_progress = st->progress;
         int wl = 0, blocked = 0;
-        /* pitch stays out of pm_tick: the contract is "lidar aim only" — and
-         * the state convention (+up) is inverted vs GoldSrc angles (+down),
-         * so passing it would steer water/ladder movement backwards */
+        /* pitch stays out of pm_tick unless cfg.pitch_physics (the contract
+         * was "lidar aim only"); move_pitch negates it, the state being +up
+         * and GoldSrc angles +down */
         pm_tick(&s->map, &s->cfg.phys, st, &s->pp[i],
-                st->yaw, 0.0f, fmove, smove, buttons, s->cfg.phys.msec, &wl, &blocked,
+                st->yaw, move_pitch(s, st), fmove, smove, buttons, s->cfg.phys.msec, &wl, &blocked,
                 &s->touch[i]);
         st->tick++;
 
@@ -1224,8 +1245,8 @@ void surf_pm_step_single(SurfSim* s, SurfState* st, const int32_t action[6]) {
     if (action[5]) buttons |= SURF_IN_DUCK;
     st->yaw = wrap_yaw(st->yaw + yd);
     st->pitch += pd;
-    if (st->pitch > 30.0f) st->pitch = 30.0f;
-    if (st->pitch < -70.0f) st->pitch = -70.0f;
-    /* pitch is lidar-aim only (and +up vs GoldSrc's +down): keep physics at 0 */
-    surf_pm_step_usercmd(s, st, st->yaw, 0.0f, fmove, smove, buttons, s->cfg.phys.msec);
+    clamp_view_pitch(s, st);
+    /* pitch is lidar-aim only (and +up vs GoldSrc's +down): physics at 0
+     * unless cfg.pitch_physics */
+    surf_pm_step_usercmd(s, st, st->yaw, move_pitch(s, st), fmove, smove, buttons, s->cfg.phys.msec);
 }

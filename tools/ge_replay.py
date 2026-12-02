@@ -94,6 +94,9 @@ def main(argv=None):
     if meta.get("tick_ms") is not None:
         # explore_phase1 --tick-ms: the chains were found at that (whole-ms) tick
         cfg.phys.msec = int(meta["tick_ms"])
+    if meta.get("pitch_physics"):
+        # explore_phase1 --pitch-physics: the chains were found with the game's view pitch
+        cfg.pitch_physics = 1
     core = SurfCore(str(a.map), cfg)
     if not meta.get("keep_teleports", False):
         core.set_teleport_fail(True)
