@@ -53408,3 +53408,66 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   when the provider's public IP changed (70.48.115.94 -> 184.144.134.242; machine up 40 days); the
   workers destroyed both after 30 min without ssh. dup lost 3.4 h of training (checkpoint on the
   box), ph_xd 10 min; both requeued from their farm seeds. Not blocked (one incident).
+
+## 2026-12-02 20:15 UTC: NOTE - the game's view pitch (core ABI 10, --pitch-physics), the ladder glow, vrx's jump trap, grayway solved
+
+Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's view pitch.
+
+* Ladder glow (`--obs-potential-ladders`, the user's suggestion): a potential-channel ray that
+  enters a ladder volume (func_ladder, or func_illusionary / func_water with skin
+  CONTENTS_LADDER) at or before its hit + one depth cell reads min(own sample, the best honest
+  field value over the climb region: box +-16 u sideways, +72 u above the top). Off is
+  bit-identical (constexpr); GPU parity on surf_seasons: triton = torch on 100% of pixels.
+* THE GAME'S VIEW PITCH (the user: "just do exactly like the real player does", after asking
+  about ladders several times). Our pm.c ports CS's PM_LadderMove / PM_WaterMove (they read the
+  full view direction) and the usercmd replay path always passed the pitch, but the TRAINING
+  step fed pm_tick pitch 0 and clamped the view to the lidar's [-70, 30]. Measured with the
+  seasons record's own usercmds (wr.frames.npz, analysis only) through surf_play_step: ladder
+  *50, 200 ticks, position error median 1.65 u / max 4.7 u with the record's pitch, median
+  88.8 u / max 290.5 u with pitch 0 (no climb: ends at z 320 instead of 586). Ladder *49:
+  the climb speed matches (391-393 u/s); the offset left is input reconstruction (a one-tick
+  earlier attach; the record ducks at the top and its demo button bits do not show it). The
+  record server sends rollangle 0 (movevars), so walk and air movement are pitch-free.
+  Fix: SurfEnvConfig.pitch_physics (ABI 9 -> 10); under it the training step and
+  surf_pm_step_single hand pm_tick -state pitch and clamp the view to +-89 (cl_pitchup /
+  cl_pitchdown); the absolute pitch command keeps its [-70, 30] scale and is mapped linearly
+  onto [-89, 89] in the core, so no z -> command tool changes. `train_fast --pitch-physics`
+  (restored on resume, no shape change); mirrored in record_ckpt, beam_tas, diversity_bench,
+  auto_spine -> explore_phase1 (explores pitch, meta key) -> ge_replay. Tests:
+  test_pitch_physics.py (14; e.g. pitch up 80 + W climbs at 231.7 u/s facing the ladder and
+  162.2 u/s facing away, the engine's "face up and move down ... by design"; the training step
+  equals surf_pm_step_usercmd bit for bit); view / search / explorer / tick / potential suites
+  265 passed, the 6 failures that also fail on the base remain. Gaps left to a real player
+  (control limits, not physics): pitch turn rate 1.02 deg/tick = 133 deg/s at 7.63 ms (the
+  record turns ~235 deg/s at *49), one decision per 30.7 ms.
+* surf_seasons, same farm checkpoint mmy2_seasons (3.99B) -> 10B:
+  - mmz12 fields only (kill-aware + wall-edges): CAP 9.95B, NULL (grader 79.3%), 0 climbs of
+    ladder *50 (touched in 10 of the last 54 greedy episodes; on it 276 ticks: facing it 1%,
+    forward 61%, jump 13%).
+  - mmz17 + glow: stopped at 6.32B (superseded), 0 climbs (108 ticks on it: facing 14%,
+    forward 15%, jump 39%).
+  - mmz18 + glow + the game's pitch: launched 19:29 UTC (Ryzen 7800X3D + RTX 5080, $0.31/h).
+* surf_grayway SOLVED (mmz14, kill-aware + wall-edges + ZONE_RULE 3): first finish 7.61B, 9/9,
+  best 30.48 s (record 24.92 s); the finishing line runs 55-57 u (median) off the record's and
+  presses THROUGH THE WALL 48-64 u from the record's own press point. 55 of 81 solved.
+* Capped at 10B, no finish: hamburglar_love (best 6.48%, dies within seconds of the start),
+  downfloors_final (best 29.5%, 14-16% of the record's route). Both: look inside.
+* surf_vrx (the user: "a very simple map ... we need it solved"). The death-aware run mmz6_x_vrx
+  (10B) follows the record's line to the kicker before the pit 1.3 s AHEAD of it (1,083-1,155
+  vs 904-988 u/s), then JUMPS at t 13.18 s (vz 732), flies up to (3268, -3654, -9), hits the
+  wall there (|v_h| 605 -> 61) and falls into the pit (dies at z ~ -500): 9 of 9. The record
+  does not jump: it flies low over the pit (z -336 to -415), lands on the ledge at the ladder's
+  foot (3000, -3819, -373) and climbs at 396 u/s looking up 64 deg (W+A). The run's field
+  (goalkcw_32, baked on the droplet) reads the record's route MONOTONE (7952 -> 7883 over the
+  pit -> 7760 foot -> 7572 mid-ladder -> 7371 top) but the jump's apex 7420: the field flies
+  through open air to the ladder top, so the jump pays 532 u and the death costs nothing.
+  gravity_dir does not remove it (apex 7420, foot 7886). Relaunch: `--death-charge 1
+  --death-charge-window 2` (Grzes 2017; the windowed, ratchet-consistent form of 2026-10-30:
+  a death takes back what the ratchet paid in its last 2 s) + glow + the game's pitch, from
+  mmz6_x_vrx's 10B checkpoint (source dir vrxz6: the same ckpt + both runs' auto archives,
+  because its spine path points into mmy6_vrx; the first relaunch failed on exactly that),
+  TARGET 16e9, worker mmz24 (renting: no RTX 5080 under the cap with a desktop CPU at 20:00).
+* The nine maps held for the credit floor are requeued (credit $41.8 at 18:50 UTC) on fix8 with
+  --race-kill-aware 1 --race-wall-edges 1 --obs-potential-ladders --pitch-physics; ladders on
+  journey_cut (1), quicksand (1), snow (2), cityen_b2 (2), shortbox (2), none on skids2, abyss,
+  sg_impossibru, raphaello; no water on any. journey_cut (mmz19) and quicksand (mmz21) running.
