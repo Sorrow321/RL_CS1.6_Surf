@@ -61,7 +61,7 @@ extern "C" {
 /* Bump on EVERY struct/semantic change. The Python binding refuses to load a
  * DLL with a different value — a silently stale DLL once read sv_gravity from
  * a shifted config field and gave the player zero gravity. */
-#define SURF_ABI_VERSION 10
+#define SURF_ABI_VERSION 11
 
 typedef struct SurfPhys {
     float sv_gravity;         /* 800 */
@@ -127,17 +127,16 @@ typedef struct SurfEnvConfig {
      * the current yaw, so the command is a bounded delta); 2 = the yaw
      * target is the world yaw itself. Ignored by surf_step. */
     int32_t view_mode;
-    /* ABI 10: the game's view pitch. 0 (default) = the view pitch only aims
-     * the lidar: clamped to [-70, 30] and the movement code gets pitch 0.
-     * 1 = as in CS 1.6: the movement code gets the view pitch (GoldSrc sign,
-     * + = down), so PM_LadderMove and PM_WaterMove read the full view
-     * direction (walk and air movement flatten it, and roll is 0: the record
-     * servers send rollangle 0), and the view spans the game's +-89
-     * (cl_pitchup / cl_pitchdown). Under view_mode 1 / 2 the pitch TARGET
-     * keeps its [-70, 30] command scale and is mapped linearly onto
-     * [-89, 89] ((cmd + 20) * 89 / 50), so every tool that turns a policy's
-     * z into a command row is unchanged; the delta / bin commands are
-     * deg/tick as before. */
+    /* ABI 11: the game's movement pitch. 0 (default) = the view pitch only
+     * aims the lidar and the movement code gets pitch 0. 1 = the movement
+     * code gets a pitch, so PM_LadderMove and PM_WaterMove read a full view
+     * direction as in CS 1.6 (walk and air movement flatten it, and roll is
+     * 0: the record servers send rollangle 0): the CAMERA pitch, which keeps
+     * its [-70, 30] range, mapped linearly onto the game's [-89, 89]
+     * (cl_pitchup / cl_pitchdown): (pitch + 20) * 89 / 50, GoldSrc sign.
+     * ABI 10 opened the camera itself to +-89 instead, and resumed policies
+     * stared at the sky (median +89 deg on surf_seasons from the first eval:
+     * the sensor-collapse attractor the asymmetric clamp exists for). */
     int32_t pitch_physics;
 } SurfEnvConfig;
 
@@ -151,8 +150,8 @@ typedef struct SurfState {
     float pitch;              /* view pitch deg, clamped [-70, +30], + = up; lidar aim
                                  only. Asymmetric: an all-sky view is a sensor-collapse
                                  attractor (constant input, zero look-direction gradient).
-                                 cfg.pitch_physics 1: the game's [-89, 89], and it steers
-                                 ladder and water movement */
+                                 cfg.pitch_physics 1: mapped onto the game's [-89, 89], it
+                                 steers ladder and water movement */
     float fuser2;             /* stamina ms countdown */
     int32_t base_vel_flag;    /* FL_BASEVELOCITY equivalent */
     int32_t onground;         /* -1 airborne, else solid index (0 = world) */
@@ -288,9 +287,8 @@ SURF_API void surf_step(SurfSim* s, const int32_t* actions,
  *          delta (yaw_blend filters it, slot 10 echoes it). Recomputed
  *          EVERY tick from the live velocity and yaw, so a row held for
  *          act_every ticks tracks a rotating velocity frame.
- *   pitch  target clamped to [-70, 30] (cfg.pitch_physics 1: then mapped
- *          linearly onto the game's [-89, 89]); delta = clamp(target -
- *          pitch, +-pitch_rate_max_deg). NaN targets apply 0. */
+ *   pitch  target clamped to [-70, 30]; delta = clamp(target - pitch,
+ *          +-pitch_rate_max_deg). NaN targets apply 0. */
 SURF_API void surf_step_view(SurfSim* s, const int32_t* actions,
                              const float* view,
                              float* obs, float* rewards, uint8_t* done,

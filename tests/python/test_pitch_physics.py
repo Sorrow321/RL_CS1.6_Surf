@@ -1,4 +1,4 @@
-"""The game's view pitch (core cfg.pitch_physics, ABI 10; train_fast --pitch-physics).
+"""The game's movement pitch (core cfg.pitch_physics, ABI 11; train_fast --pitch-physics).
 
 Why (the user, 2026-12-02: "just do exactly like the real player does"): in CS 1.6 the view pitch
 steers PM_LadderMove and PM_WaterMove (they read the full view direction), and the view spans
@@ -7,6 +7,9 @@ ladder climbed only when faced, at 200-283 u/s, where the record looks up 76 deg
 396-399 u/s. Replayed through the usercmd path (which always passed the pitch), the record's
 surf_seasons ladder climb matches our core to 1.65 u median over 200 ticks; with pitch 0 it is
 off by 89 u and never climbs.
+
+ABI 11: the CAMERA keeps its [-70, 30] (ABI 10 opened it to +-89 and resumed policies stared at the
+sky); the movement code reads the camera pitch mapped linearly onto the game's [-89, 89].
 """
 from __future__ import annotations
 
@@ -54,20 +57,18 @@ def test_the_default_keeps_the_lidar_range():
 
 
 @pytest.mark.skipif(not SKI.exists(), reason="maps/surf_ski_2.bsp missing")
-def test_the_switch_opens_the_games_range():
+def test_the_switch_keeps_the_cameras_range():
     core = _core(SKI, pitch_physics=1)
-    assert _pitch_after(core, 10.0, 40) == 89.0
-    assert _pitch_after(core, -10.0, 40) == -89.0
+    assert _pitch_after(core, 10.0, 40) == 30.0
+    assert _pitch_after(core, -10.0, 40) == -70.0
 
 
 @pytest.mark.skipif(not SKI.exists(), reason="maps/surf_ski_2.bsp missing")
-@pytest.mark.parametrize("cmd,want", [(30.0, 89.0), (-70.0, -89.0), (-20.0, 0.0), (5.0, 44.5),
-                                      (60.0, 89.0), (-200.0, -89.0)])
-def test_the_absolute_pitch_command_maps_onto_the_games_range(cmd, want):
-    core = _core(SKI, pitch_physics=1, view_mode=1)
-    assert _pitch_after(core, cmd, 40) == pytest.approx(want, abs=1e-4)
-    off = _core(SKI, view_mode=1)                         # the default: [-70, 30], unmapped
-    assert _pitch_after(off, cmd, 40) == pytest.approx(min(30.0, max(-70.0, cmd)), abs=1e-4)
+@pytest.mark.parametrize("cmd", [30.0, -70.0, -20.0, 5.0, 60.0, -200.0])
+def test_the_absolute_pitch_command_is_the_cameras_target_with_or_without_the_switch(cmd):
+    for kw in ({"pitch_physics": 1}, {}):
+        core = _core(SKI, view_mode=1, **kw)
+        assert _pitch_after(core, cmd, 120) == pytest.approx(min(30.0, max(-70.0, cmd)), abs=1e-4)
 
 
 def _on_the_ladder(core, yaw, pitch):
@@ -93,15 +94,22 @@ def _climb(core, ticks=20):
     return float(s["origin"][0, 2]) - z0, float(s["velocity"][0, 2]), float(s["velocity"][0, 0])
 
 
+def _camera(theta):
+    """The camera pitch whose movement pitch is theta: theta = (camera + 20) * 89 / 50."""
+    return theta * 50.0 / 89.0 - 20.0
+
+
 @pytest.mark.skipif(not SEASONS.exists(), reason="the 100-map pack is not here")
-@pytest.mark.parametrize("yaw,pitch", [(180.0, 80.0), (0.0, 80.0), (180.0, -40.0), (90.0, 89.0)])
-def test_a_ladder_climbs_where_the_player_looks(yaw, pitch):
+@pytest.mark.parametrize("yaw,theta", [(180.0, 80.0), (0.0, 80.0), (180.0, -40.0), (90.0, 89.0)])
+def test_a_ladder_climbs_where_the_mapped_pitch_points(yaw, theta):
     """PM_LadderMove with W held: velocity = the view direction's in-plane part plus its
-    into-the-face part turned upward, so looking up th deg climbs at 200 (sin th + cos th) facing the
-    ladder and 200 (sin th - cos th) facing AWAY (the engine's own 'face up and move down or face
-    down and move up ... by design'); looking down while facing it climbs only while
-    cos th > sin(-th)."""
-    th = math.radians(pitch)
+    into-the-face part turned upward, so a movement pitch th deg up climbs at 200 (sin th + cos th)
+    facing the ladder and 200 (sin th - cos th) facing AWAY (the engine's own 'face up and move down
+    or face down and move up ... by design'); looking down while facing it climbs only while
+    cos th > sin(-th). The camera pitch that gives th is (th * 50 / 89) - 20, inside [-70, 30]."""
+    pitch = _camera(theta)
+    assert -70.0 <= pitch <= 30.0
+    th = math.radians(theta)
     face = math.cos(math.radians(yaw - 180.0))            # +1 facing the ladder, -1 facing away
     want = 200.0 * (math.sin(th) + face * math.cos(th))
     core = _core(SEASONS, pitch_physics=1)
@@ -125,18 +133,20 @@ def test_without_the_switch_the_view_pitch_does_not_reach_the_ladder():
 @pytest.mark.skipif(not SEASONS.exists(), reason="the 100-map pack is not here")
 def test_the_training_step_is_the_usercmd_path_with_the_games_pitch():
     """The training step under the switch steps exactly what surf_pm_step_usercmd (the parity
-    harness the record replays through) steps with the GoldSrc pitch, -state pitch."""
+    harness the record replays through) steps with the GoldSrc pitch -(camera + 20) * 89 / 50."""
     core = _core(SEASONS, pitch_physics=1)
     ref = _core(SEASONS, pitch_physics=1)
-    st = _on_the_ladder(core, 125.0, 76.0)
+    cam = 22.7                                            # movement pitch (22.7 + 20) * 1.78 = 76.0 up
+    gs = -((cam + 20.0) * (89.0 / 50.0))
+    st = _on_the_ladder(core, 125.0, cam)
     s = SurfState()
     for k in range(3):
         s.origin[k] = float(st["origin"][0, k])
-    s.yaw, s.pitch, s.onground = 125.0, 76.0, -1
+    s.yaw, s.pitch, s.onground = 125.0, cam, -1
     a = np.ascontiguousarray(W_HELD[None])
     for _ in range(60):
         core.step(a)
-        ref.pm_step_usercmd(s, 125.0, -76.0, 400.0, 0.0, 0, 10)
+        ref.pm_step_usercmd(s, 125.0, float(np.float32(gs)), 400.0, 0.0, 0, 10)
     got = core.states_view
     assert [float(v) for v in got["origin"][0]] == [float(v) for v in s.origin]
     assert [float(v) for v in got["velocity"][0]] == [float(v) for v in s.velocity]

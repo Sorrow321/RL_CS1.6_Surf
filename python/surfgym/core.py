@@ -57,7 +57,7 @@ __all__ = [
 SURF_IN_JUMP = 2  # usercmd button bits, HLSDK convention
 SURF_IN_DUCK = 4
 
-SURF_ABI_VERSION = 10  # must match src/surfcore.h; checked at DLL load
+SURF_ABI_VERSION = 11  # must match src/surfcore.h; checked at DLL load
 
 ACTION_DIM = 6
 # [yaw_bin, pitch_bin, forward, side, jump, duck]
@@ -142,7 +142,7 @@ class SurfEnvConfig(ctypes.Structure):
         ("yaw_blend", c_float),
         ("side_hold_ticks", c_int32),
         ("view_mode", c_int32),      # ABI 9: 0 delta / 1 velocity / 2 world
-        ("pitch_physics", c_int32),  # ABI 10, last: 1 = the game's view pitch (ladders, water)
+        ("pitch_physics", c_int32),  # ABI 10/11, last: 1 = ladders and water read the pitch
     ]
 
 
@@ -249,7 +249,7 @@ _ENV_DEFAULTS = {
     "yaw_blend": 1.0,
     "side_hold_ticks": 0,
     "view_mode": 0,   # surf_step_view: 0 delta command, 1/2 absolute targets
-    "pitch_physics": 0,  # 1: movement gets the view pitch, range +-89 (ABI 10)
+    "pitch_physics": 0,  # 1: movement gets the camera pitch mapped onto +-89 (ABI 11)
     "yaw_jitter_deg": 5.0,
     "kill_z": -1e38,  # <= -1e30 -> auto (map min z - 256)
     "water_fail": 1,  # waterlevel>=2 ends the episode; 0 = swimming allowed

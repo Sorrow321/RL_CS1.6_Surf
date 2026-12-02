@@ -772,8 +772,8 @@ def explore(args) -> int:
         # states obey the physics the policy trains under
         cfg.phys.sv_maxvelocity = float(args.maxvel)
     if getattr(args, "pitch_physics", False):
-        # --pitch-physics: the game's view pitch (train_fast --pitch-physics) - the movement code
-        # gets it, so it is no longer inert and is explored like the other actions
+        # --pitch-physics: the game's movement pitch (train_fast --pitch-physics) - the movement
+        # code reads the pitch, so it is no longer inert and is explored like the other actions
         cfg.pitch_physics = 1
         args.random_pitch = True
     if getattr(args, "tick_ms", None) is not None:
@@ -1899,8 +1899,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="randomize the pitch action too; inert for physics "
                          "(src/env.c passes 0 pitch into pm_tick) unless --pitch-physics")
     ap.add_argument("--pitch-physics", action="store_true",
-                    help="the game's view pitch (train_fast --pitch-physics): the movement code "
-                         "gets it (ladders, water) and the view spans +-89; implies "
+                    help="the game's movement pitch (train_fast --pitch-physics): the movement "
+                         "code reads the camera pitch mapped onto +-89 (ladders, water); implies "
                          "--random-pitch; recorded in the archive meta for ge_replay")
     ap.add_argument("--duck", type=int, default=1, choices=(0, 1),
                     help="include the duck bit in the random action set")

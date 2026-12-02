@@ -7065,17 +7065,17 @@ def main() -> None:
                          "it. Depth is unchanged")
     ap.add_argument("--pitch-physics", action="store_const", const=1,
                     default=None,                     # off; ckpt restores
-                    help="the game's view pitch (the user, 2026-12-02: 'just do exactly like the "
-                         "real player does'): the movement code gets the view pitch, so ladders "
-                         "and water follow where the player looks (PM_LadderMove / PM_WaterMove "
-                         "read the full view direction; walk and air movement flatten it and "
-                         "roll is 0, so surfing is unchanged), and the view spans the game's "
-                         "+-89 (cl_pitchup / cl_pitchdown) instead of the lidar's [-70, 30]. "
-                         "Under --view-absolute the pitch command keeps its [-70, 30] scale and "
-                         "the core maps it onto [-89, 89]. No tensor shape changes, so a "
-                         "checkpoint resumes with it; config only when on; record_ckpt, "
-                         "beam_tas and the search stages (auto_spine, explore_phase1, ge_replay) "
-                         "mirror it")
+                    help="the game's movement pitch (the user, 2026-12-02: 'just do exactly like "
+                         "the real player does'): the movement code gets a pitch, so ladders and "
+                         "water follow the view direction (PM_LadderMove / PM_WaterMove read it; "
+                         "walk and air movement flatten it and roll is 0, so surfing is "
+                         "unchanged): the camera pitch, which keeps its [-70, 30], mapped "
+                         "linearly onto the game's +-89 (cl_pitchup / cl_pitchdown), so the top "
+                         "of the camera's range is looking straight up for the ladder code (core "
+                         "ABI 11; ABI 10 opened the camera itself to +-89 and resumed policies "
+                         "stared at the sky). Camera and tensor shapes unchanged, so a checkpoint "
+                         "resumes with it; config only when on; record_ckpt, beam_tas and the "
+                         "search stages (auto_spine, explore_phase1, ge_replay) mirror it")
     ap.add_argument("--obs-potential-ladders", action="store_const", const=1,
                     default=None,                     # off; ckpt restores
                     help="--obs-potential: a ray that passes through a LADDER (func_ladder, or a "
@@ -13344,10 +13344,9 @@ def main() -> None:
         # --pitch-physics: every core this run builds (rollout, eval, record) steps the
         # game's view pitch; the key is absent otherwise, so a flag-off core is unchanged
         _view_env["pitch_physics"] = 1
-        print("--pitch-physics: the movement code gets the view pitch (ladders and water "
-              "follow the view, as in CS 1.6) and the view spans +-89 deg"
-              + (" (the absolute pitch command's [-70, 30] maps onto [-89, 89])"
-                 if VIEW_ABS else ""))
+        print("--pitch-physics: the movement code gets the camera pitch mapped from [-70, 30] "
+              "onto the game's +-89 deg (ladders and water follow it, as in CS 1.6; the camera "
+              "keeps its range)")
     # ---- --crl (surfgym/crl.py): single-goal contrastive RL ----------------
     # A Python constant like INT_SPLIT / CC: every branch keyed on it is
     # decided at trace time, so a control run allocates, traces and captures
@@ -18199,7 +18198,7 @@ def main() -> None:
                   f"{float(core.config.pitch_rate_max_deg):g} deg/tick; "
                   f"{_how}; pitch target = -20 + 50 tanh z (core view_mode "
                   f"{int(core.config.view_mode)})"
-                  + ("; --pitch-physics: the core maps it onto 89 tanh z deg"
+                  + ("; --pitch-physics: the movement code reads 89 tanh z deg"
                      if int(core.config.pitch_physics) else ""))
             meta["config"]["pitch_entropy"] = PITCH_ENT
             if YAW_ENT != 1.0:

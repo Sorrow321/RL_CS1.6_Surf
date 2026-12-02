@@ -199,14 +199,11 @@ static float surf_yaw_delta_abs(const SurfSim* s, const SurfState* st,
 
 /* pitch: the target is clamped to the view's own [-70, 30] range first, so
  * a saturated target settles at the bound with a 0 delta (and a 0 echo in
- * obs slot 11) instead of pushing against the clamp every tick. Under
- * cfg.pitch_physics the clamped command is then mapped linearly onto the
- * game's [-89, 89] (-70 -> -89, -20 -> 0, 30 -> 89). */
+ * obs slot 11) instead of pushing against the clamp every tick. */
 static float surf_pitch_delta_abs(const SurfSim* s, const SurfState* st,
                                   float cmd) {
     if (cmd > 30.0f) cmd = 30.0f;
     else if (cmd < -70.0f) cmd = -70.0f;
-    if (s->cfg.pitch_physics) cmd = (cmd + 20.0f) * (89.0f / 50.0f);
     float pd = cmd - st->pitch;
     float lim = s->cfg.pitch_rate_max_deg;
     if (pd != pd) pd = 0.0f;
@@ -215,22 +212,19 @@ static float surf_pitch_delta_abs(const SurfSim* s, const SurfState* st,
     return pd;
 }
 
-/* the view pitch's range (deg, + = up): the lidar-aim [-70, 30], or under
- * cfg.pitch_physics the game's +-89 (cl_pitchup / cl_pitchdown) */
+/* the view pitch's range (deg, + = up): the lidar-aim [-70, 30] */
 static void clamp_view_pitch(const SurfSim* s, SurfState* st) {
-    if (s->cfg.pitch_physics) {
-        if (st->pitch > 89.0f) st->pitch = 89.0f;
-        if (st->pitch < -89.0f) st->pitch = -89.0f;
-    } else {
-        if (st->pitch > 30.0f) st->pitch = 30.0f;
-        if (st->pitch < -70.0f) st->pitch = -70.0f;
-    }
+    (void)s;
+    if (st->pitch > 30.0f) st->pitch = 30.0f;
+    if (st->pitch < -70.0f) st->pitch = -70.0f;
 }
 
-/* the pitch the movement code gets: GoldSrc angles are + = down, the state
- * is + = up; 0 unless cfg.pitch_physics */
+/* the pitch the movement code gets: 0, or under cfg.pitch_physics the camera
+ * pitch mapped linearly from its [-70, 30] onto the game's [-89, 89]
+ * (-70 -> -89, -20 -> 0, 30 -> 89), negated: GoldSrc angles are + = down,
+ * the state is + = up */
 static float move_pitch(const SurfSim* s, const SurfState* st) {
-    return s->cfg.pitch_physics ? -st->pitch : 0.0f;
+    return s->cfg.pitch_physics ? -((st->pitch + 20.0f) * (89.0f / 50.0f)) : 0.0f;
 }
 
 /* ---- rng ----------------------------------------------------------------- */
@@ -860,7 +854,8 @@ static void step_impl(SurfSim* s, const int32_t* actions, const float* view,
          * collapse attractor (constant input -> zero gradient on where to
          * look -> permanently blind). +30 up keeps 15 deg of below-horizon
          * world in the 90-deg vfov; -70 covers every downward surf view.
-         * cfg.pitch_physics: the game's +-89 instead */
+         * (cfg.pitch_physics maps it onto the game's +-89 for the
+         * movement code only: move_pitch) */
         clamp_view_pitch(s, st);
         s->last_pitch_delta[i] = pd;
 
@@ -882,8 +877,8 @@ static void step_impl(SurfSim* s, const int32_t* actions, const float* view,
         float prev_progress = st->progress;
         int wl = 0, blocked = 0;
         /* pitch stays out of pm_tick unless cfg.pitch_physics (the contract
-         * was "lidar aim only"); move_pitch negates it, the state being +up
-         * and GoldSrc angles +down */
+         * was "lidar aim only"); move_pitch maps it onto the game's range and
+         * negates it, the state being +up and GoldSrc angles +down */
         pm_tick(&s->map, &s->cfg.phys, st, &s->pp[i],
                 st->yaw, move_pitch(s, st), fmove, smove, buttons, s->cfg.phys.msec, &wl, &blocked,
                 &s->touch[i]);

@@ -142,7 +142,7 @@ def _step(core, yaw_cmd, pitch_cmd, ticks=1):
 
 def test_abi_bump_and_the_config_field():
     from surfgym import default_config
-    assert SURF_ABI_VERSION == 10            # ABI 10 appended pitch_physics (the game's pitch)
+    assert SURF_ABI_VERSION == 11            # ABI 10 appended pitch_physics; 11 changed its rule
     assert default_config().view_mode == 0
     assert default_config(view_mode=2).view_mode == 2
     assert config_to_dict(default_config(view_mode=1))["view_mode"] == 1
@@ -157,7 +157,7 @@ def test_abi_bump_and_the_config_field():
 def test_the_dll_reports_its_abi_and_refuses_an_unknown_mode():
     from surfgym import SurfCore, default_config
     core = _core("world")
-    assert int(core._lib.surf_abi_version()) == 10
+    assert int(core._lib.surf_abi_version()) == 11
     with pytest.raises(Exception):
         SurfCore(str(SKI), default_config(num_envs=1, view_mode=3),
                  dll_path=str(DLL))
