@@ -53318,3 +53318,93 @@ the greedy path swings while the sampled policy holds, so the path the tests fly
   same prefab on 20+ maps), not route mechanics. lastdrop stopped: every run dives into a solid
   block that doubles as a teleport-to-start trap beside the finish (the field reads 153 u there).
 * Solved: 40 of 81 in the pool (ut0pia out; floatstation_nosc flagged but counted; fl_wierd2 not).
+
+## 2026-12-02 10:05 UTC: RESULT - surf_vrx on the death-aware field: 48% -> 57% of the record's route, no finish
+
+* The field leaked through vrx's death floor: from the agent's death spot (the east ramp, 13.0 s
+  into the 27.2 s record) the race field's own route dives through two teleport sheets, runs under
+  the death floor at height -592 and comes back up into the finish tunnel; the record (dawsonn,
+  speedrun.eu demo 93676, ANALYSIS ONLY) instead goes down the east side, up the ladder (15.8-17.5 s)
+  and round the spiral, climbing ~2,600 u against that field. Under --race-kill-aware the record's
+  route only goes down (largest rise over any 1 s: 0 u; old field 1,009 u).
+* Same farm checkpoint (mmy6_vrx, 3.99B), same budget (to 10B), same card (RTX 5080): old field
+  (mmz3_x_vrx) 0 finishes, every eval stops at 13.1-13.2 s of the record's route; death-aware field
+  (mmz6_x_vrx, ext5 worker, extra switch --race-kill-aware 1) 0 finishes, every eval from the second
+  one on reaches 15.4-15.7 s (the agent now follows the record toward the ladder and dies just
+  before it, ~100 u too low over a death sheet). 4.8 h, $1.49.
+* Ladders: the simulator climbs them (PM_LadderMove port) but passes pitch 0 to the movement code
+  (src/env.c, "pitch is lidar-aim only"), so a climb is the game's level-view climb: 200 u/s facing
+  the ladder, 283 u/s at 45 degrees with W+D; the record looks 64 degrees up for 396 u/s. Not a
+  blocker for finishing; a fidelity gap for record times, not fixed.
+
+## 2026-12-02 09:05 UTC: NOTE - record-vs-field audit of the unsolved maps (the user's method)
+
+* The user: if a map we cannot pass has many completions (> ~100 on speedrun.eu), suspect our
+  simulator or field and examine the world record's demo. For 31 unsolved maps: completions, the
+  record and its demo (speedrun.eu /demos/<id>/download, parsed by tools/demo/parse_hldemo.py,
+  ANALYSIS ONLY), the record's route read on the race field as trained and on the death-aware
+  field (the largest climb against each), the field's own route from where that climb starts
+  (open air / death volumes / point-blocked steps), and how far along the record's route the
+  agent's latest eval gets. 24 maps done (scratchpad audit/, summary.py, shortcut.py); 3 rerunning
+  (enterprise, seasons, snow); 4 giants too big for the droplet (kairo_b2, inferno_b1, forsaken,
+  raphaello: 265-606M voxels).
+* Death-volume shortcuts (the death-aware field shortens the record's climb): vrx 2,643 -> 69 u,
+  grayway 2,777 -> 607, hamburglar_love 2,966 -> 1,705, ctm_inferno and downfloors_final late in
+  the route.
+* Thin-wall shortcuts (a step between free voxel centres crosses solid the 8 u lattice misses):
+  lastdrop (the field reads its finish 423 u away; the record flies 23,488), pyk_yougi, krs_bigman,
+  shortbox, grayway, sg_impossibru.
+* Open-air shortcuts (the field climbs where a player cannot): shortbox (up and over a wall),
+  abyss (1,568 u straight up), sg_impossibru, looping_tutorial (the record laps once more for
+  height), cityen_b2; "arrives too low" also on journey_cut (260 u under an opening), forsaken,
+  inferno_b1 and vrx's ladder approach. No fix exists; the largest open class.
+* Finish box stricter than the game: skyscrapers_final (157 completions): the record presses the
+  stop button through a 10 u wall (the engine's +use has no line-of-sight test); ZONE_RULE 2's box
+  left that side out.
+* Field agrees with the record (the failure is flying): ctm_guater-ran (340 completions), dup,
+  journey_cut, ph_restyle, ph_xd, one_day_awesome, ph_nostalgija, unitfarmer1.
+* Staged: sabaka_ebaka (166 completions) - the record teleports mid-route at 38.63 s; the trainer's
+  kill-aware check refused it at launch -> excluded (the user's staged-map rule). skids2 suspect
+  (a start teleport; the death-aware field cannot reach 59% of its record's route).
+* Retracted on the spot: the clip-brush hypothesis (only quicksand's field route crosses a
+  player-only clip, 2 steps).
+
+## 2026-12-02 11:40 UTC: NOTE - the user's three answers; mm/experts a1aea284 (death-aware default, thin-wall cut, ZONE_RULE 3)
+
+* The user chose: (1) the death-aware field for every remaining map; (2) build the thin-wall fix;
+  (3) the engine's button rule. All generic, same constants on every map.
+* (1) ext5 workers (queue lines may carry trainer switches) ran grayway and hamburglar_love with
+  --race-kill-aware 1 from their farm checkpoints.
+* (2) --race-wall-edges: every step between free voxel centres is traced exactly with the point
+  hull (new additive export surf_trace_steps) plus the player's occupancy sampled for clip
+  brushes; blocked steps are cut both ways (an int16 bit per direction). Tests: a 0.5 u sliver
+  between two centres disconnects the far side. surf_lastdrop: the record's climb against the
+  field 4,541 u (as trained) / 5,818 (death-aware alone) -> 16 u (death-aware + cut); the start's
+  distance 1,722 -> 21,431 u (the record flies 23,488).
+* (3) ZONE_RULE 3: a button finish is the player origin within 64 u of the button's absmin/absmax
+  (bounds + 1 u), from any side (new additive export surf_set_goal_radius, checked before every
+  other goal rule; zones.json use_box + use_radius; the field seeds exactly those origins; the
+  grader checks it). 64 button maps re-detected in staging, none degenerate (nearest spawn 159 u,
+  shortbox). The existing skyscrapers_final run never came within 64 u of the button: it needs
+  training under the rule, not a re-grade.
+* record_ckpt / beam_tas now mirror the kill mask of the shaping field (recordings of kill-aware
+  runs rendered the free-space field before).
+* Rollout: ext6 workers (experts_fix6.bundle, origin/mm/experts..a1aea284) take ext_queue6 (16 maps,
+  all with --race-kill-aware 1 --race-wall-edges 1; lastdrop, pyk_yougi, skyscrapers_final first)
+  as the five current boxes finish their maps (ext6_rotate.sh). Pack zone files stay rule 2 until
+  the rule-2 runs end; fixed-code boxes re-detect them on load.
+
+## 2026-12-02 11:45 UTC: RESULT - longer-cap pass, the night and the morning
+
+* Solved: surf_ph_xd (resumed from its 75% farm checkpoint; DONE in 0.68 h at 4.90B, 9/9; 26.12 s
+  record clock vs 28.19 - a button map, not comparable) and surf_unitfarmer1 (DONE in 0.81 h at
+  5.05B, 9/9; 37.30 s vs 36.22 = 1.03x). Both on the newest code (zone rule 2, seed rule 2,
+  breakables); the audit found their fields agree with the records. Solved: 50 of 81 (pool without
+  ut0pia and sabaka_ebaka; floatstation_nosc counted, fl_wierd2 not).
+* Capped at 10B with no finish: ctm_inferno (86.7%), one_day_awesome (36.3%), shortbox from scratch
+  (25.9%), looping_tutorial (85.5%), skyscrapers_final (100% of the old box's field, never within
+  64 u of the button), ctm_guater-ran (74.9%), vrx twice (above).
+* Lost: mmz2 and mmz3 (machines 137802 and 125509, one provider in Ontario) together at ~07:36 UTC
+  when the provider's public IP changed (70.48.115.94 -> 184.144.134.242; machine up 40 days); the
+  workers destroyed both after 30 min without ssh. dup lost 3.4 h of training (checkpoint on the
+  box), ph_xd 10 min; both requeued from their farm seeds. Not blocked (one incident).
