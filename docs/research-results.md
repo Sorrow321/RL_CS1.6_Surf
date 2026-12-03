@@ -53545,3 +53545,20 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   ctm_guater-ran (worse under the round-3 settings), looping_tutorial (dropped), journey_cut
   (stopped), quicksand (stopped). Running: forsaken (approaches ~500 u higher than before, still
   ~800 u under the curtain), inferno_b1 (RTX 4090), abyss (51 -> 68%), one_day_awesome.
+
+## 2026-12-03 09:00 UTC: RESULT - surf_snow SOLVED by climbing its ladder (61 of 80): the first solve the game's movement pitch delivered
+
+* surf_snow (mmz28, from the farm checkpoint mmy1_snow at 3.99B, round 3's switch set incl.
+  --pitch-physics ABI 11 + --obs-potential-ladders): 12% (its best ever) -> DONE 1.84 h after the
+  launch, first finish 5.95B, 9/9 three evals in a row, best 33.57 s (record 29.76 s listed, 32.65 s
+  in the demo file). The finishing runs CLIMB the record's ladder (x -2960..-2880, y 1432..1440, z
+  -96..544): the record 155 ticks and +579 u, the agent ~220 ticks and +589-595 u. Elsewhere the
+  agent's line differs from the record's (540 u median, ~1,870 u 90th pct) and is slower (34.4-36.1
+  s), not a shortcut.
+* Not solved, stopped or skipped since the 04:15 entry: inferno_b1 (RTX 4090, 99.3%, cap 13.09B),
+  forsaken (99.3%, cap 11.83B), abyss (51 -> 68.6%, cap), cityen_b2 30%, one_day_awesome 27%,
+  downfloors_final 28%, shortbox 26% (caps); sg_impossibru stopped (0.00% for 2B steps under the
+  kill-aware field, though its start is connected: 4,615 u); skids2 refused at launch (the
+  kill-aware graph disconnects its start: staged-like, as ut0pia / sabaka_ebaka); kairo_b2 skipped
+  (stale giant fields, median 31%). Running: hamburglar_love, quicksand, ctm_inferno; queued:
+  journey_cut, raphaello.
