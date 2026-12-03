@@ -53636,3 +53636,22 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   best 36.049 s, median 36.467 s record clock (2 DNFs; the old-field consolidation eval was 18/18).
   A's first evals after the lr re-warm to 3e-4: greedy medians 39.9 -> 38.8 s, ema0 37.7-38.1 s
   (slower than the teacher, as the 0.5B consolidation's own lr-3e-4 weights were: its "orig").
+
+## 2026-12-03 22:05 UTC: NOTE - record ablation: arm B restarted with the polishing loop settings (B2)
+
+* B1 (the farm's stage-2 loop flags, as planned in 86ea8960): round 0's planner found lines 0.6-1.1 s
+  faster than the greedy from each wave's spawn (best 36.563 s spawn clock vs greedy 37.14-37.74 s),
+  but the trained policy fell from the teacher's 27/27 (expected 37.60 s) to 17/27, best 47.83 s,
+  mean 52.00 s (expected 99.41 s, DNF 180 s): gate rejected - latebra's wreck again (2026-11-27). The
+  training itself looked healthy (kl 0.02-0.04, ev 0.98) and the BC fit reached head-acc 0.999 /
+  joint-acc 0.997 on the round's 57 lines. Two settings of that flag set came from za_loop's loop
+  (zlEXIT1), whose seed was an un-polished lr-3e-4 policy: --lr 3e-4 (here 1.3e-4 -> 3e-5, through the
+  teacher's inherited anneal) and --bc-coef-final 0.5 (the BC term never decays). The loop that
+  polished princessburglar (pbEXIT2, 9/9 at 62.89 s, search line 60.07 s) ran --lr 3e-5 with BC
+  0.5 -> 0 over each round, and skate_laby's loop was accepted again only at lr 5e-5 / 2.5e-5.
+* B1 stopped at 21:58 UTC in round 1 (box B, 28 min used). B2 = wrb_loop2_jive, the same command
+  with --lr 3e-5 (no --lr-halve-after) and no --bc-coef-final override (BC 0.5 -> 0), from the same
+  teacher. Budget: box B trains at 303k steps/s against box A's 396k (Core Ultra 7 265 vs Ultra 9
+  285), so B2 gets --deadline-h 4.6 (--round-h 0.45) = A's ~3.5 h of training in equal compute.
+  The verdict rule is unchanged. A deviation from the plan, made after one round, recorded as such;
+  B1's round 0 is reported with the result.
