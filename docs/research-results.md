@@ -53595,3 +53595,44 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   flat from 1B to 10.1B so far.
 * Scoreboard: 62 of 80 (pool 83 - ut0pia, sabaka_ebaka, looping_tutorial); skids2 refused at
   launch under the kill-aware field (staged-like), not excluded.
+
+## 2026-12-03 21:35 UTC: PLAN - record attempts on solved maps: long consolidation vs the expert loop (surf_src_jive)
+
+* The user (2026-12-03, after the 13.54B stop of hamburglar_love): "I think we stop here. Next, we
+  want to try to break world record on the maps that are done. We have 2 options: consolidation run
+  (reduce lr etc) and expert loop. I want you to ablate one vs another on some map." The solve phase
+  ends at 62 of 80. hamburglar_love's 20B run from scratch (mmz41) stopped at 13.54B: flat at ~9.5%
+  from 1B on, best 10.02%, 0 finishes (ckpt md5 d378356c, ~/ar_m2/runs/experts/mmz41_x_hamburglar_love).
+* Map: surf_src_jive - a touch-trigger finish (times comparable to the record), record 33.55 s
+  (49 records on speedrun.eu); no ladders, water or breakables. Seed of BOTH arms: the consolidation
+  teacher mmd2_c_jive/teacher.pt (raw weights, md5 f7c0e237, step 1,272,971,264; its consolidation
+  eval 18/18, best 36.26 s, median 36.49 s on the record clock = 1.081x / 1.088x the record).
+* Arm A, LONG CONSOLIDATION (mmz41_cons_jive; RTX 5080 + Core Ultra 9 285, $0.23/h): the
+  consolidation pass's recipe stretched from 0.5B to 5B steps - a resume with the v14 tokens plus
+  --lr 3e-4 --lr-final 3e-5 --ent 0.005 --ent-final 0.001 --anneal-start 1272971264 --eval-ema 1.5e8
+  --auto-spine-delay 1e15 (no search); the trainer's greedy + ema0 evals every 75M steps. ~355k
+  steps/s, so ~3.9 h.
+* Arm B, EXPERT LOOP (wrb_loop_jive; RTX 5080 + Core Ultra 7 265K, $0.269/h): tools/exit_local.py
+  from the same teacher with the farm's stage-2 loop flags (latebra's, 2026-11-27) except --rounds
+  20 --deadline-h 4: per round 4 beam_tas waves of 4096 envs (keep 16 fastest, own spawn per wave),
+  plan_to_bc, 3e8 steps of PPO + BC (coef 0.5) with spawns along the planner's lines, 3 x 9 gate
+  episodes per side on shared spawns, gate rule expected (DNF 180 s), lr 3e-4 halving after 3
+  rejections. NOTE: the training rounds inherit the teacher's own anneal from its config (lr_final
+  3e-5, anneal_start 772.8M), so round 0 trains at lr ~1.3e-4 -> 3e-5 and ent ~0.0025 -> 0.001, not
+  at a constant 3e-4 (latebra's seed had no anneal in its config).
+* Budget: ~4 h wall-clock per arm on one RTX 5080 each (same card; the CPUs differ: throughput
+  reported). Watchdog with harvest specs on both boxes.
+* Verdict, fixed before any result: wr_eval.py on one box - the teacher, A's final raw and ema0
+  weights and B's best_mean.pt (its last accepted policy; the teacher if none) flown greedily on
+  their exact weights, 36 episodes each (spawn seeds 1-4 x 9, the same for all), graded by score.py
+  (finish hull, record clock). A's deliverable = the better of raw / ema0 (more finishes, then the
+  lower median). PRIMARY: median record-clock time of the finishers, with the finish count.
+  Secondary: the best record-clock time (under 33.55 s = the record beaten IN SIM only - a game
+  replay comes before any claim), the time course (A's evals; B's gate evals), and B's fastest
+  search lines (open-loop, tool-assisted: reported apart, never as the policy's time).
+* Started: A's trainer 21:19 UTC (the record gates rebaked jive's goal fields for seed rule 2: the
+  pack's were older; the new goal_32 c097c23a / goalc_32 82846be8 went to box B and maps100/pack);
+  B's driver 21:30 UTC. The teacher's baseline on the current code (box B, wr_eval): 34/36 finish,
+  best 36.049 s, median 36.467 s record clock (2 DNFs; the old-field consolidation eval was 18/18).
+  A's first evals after the lr re-warm to 3e-4: greedy medians 39.9 -> 38.8 s, ema0 37.7-38.1 s
+  (slower than the teacher, as the 0.5B consolidation's own lr-3e-4 weights were: its "orig").
