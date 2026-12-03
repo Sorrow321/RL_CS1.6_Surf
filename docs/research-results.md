@@ -53655,3 +53655,26 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   285), so B2 gets --deadline-h 4.6 (--round-h 0.45) = A's ~3.5 h of training in equal compute.
   The verdict rule is unchanged. A deviation from the plan, made after one round, recorded as such;
   B1's round 0 is reported with the result.
+
+## 2026-12-03 22:30 UTC: NOTE - why the expert loop wrecks v14 experts: its training step drops the novelty schedule (B3)
+
+* B2 (polishing settings: lr 3e-5, BC 0.5 -> 0) round 0, same planner lines as B1 (36.563 s): the
+  trained policy finished 0/27 (gate rejected, expected 180.0 vs 37.6 s). Inside the round the
+  training episodes' win rate fell 89% -> 11% and the stall-kill share rose 1% -> 29%: the policy
+  learned to stop making progress. A lower learning rate made it WORSE than B1 (17/27), so the
+  step size was not the cause.
+* ROOT CAUSE: tools/exit_local.py trains each round with a bare resume (the loop's own flags plus
+  --extra). The recipe v14 tokens --int-coef-progress 2.5:0.25:0.1 and --int-share-max 0.25 are
+  launch-only: they are not in the checkpoint's config, so the round restored --int-coef 2.5 and
+  paid novelty at the raw 2.5 (x1.5 under --unstuck, whose count decays kept refreshing it): 80-850
+  novelty per episode against arm A's 9-10 (A runs the full v14 line: coefficient 0.25, share cap
+  m <= 1). A config diff of A's trainer and the loop's round (run.json) shows no other reward
+  difference besides the loop's intended ones (BC, spine spawns, respawn machinery off, demo
+  success bonus 0, lr) and --demo-rehearse 0.25 (a spine-curriculum term the loop replaces).
+  This also explains latebra's loop (2026-11-27, a v14 expert: 12/27 -> 0/27) and likely mmx_E1's;
+  the loop's successful runs (skate_laby, pbEXIT2, zlEXIT1) predate v14's novelty schedule.
+* B3 = wrb_loop3_jive (22:22 UTC): B2 + "--int-coef-progress 2.5:0.25:0.1 --int-share-max 0.25" in
+  --extra (the trainer restores the coefficient 0.25 from the checkpoint; the loop's training has no
+  greedy evals to move it). Budget 4.6 h (equal compute), verdict rule unchanged. Generic fix for
+  later: exit_local should pass the seed run's own launch tokens (minus the loop's overrides), not a
+  bare resume.
