@@ -53562,3 +53562,16 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   kill-aware graph disconnects its start: staged-like, as ut0pia / sabaka_ebaka); kairo_b2 skipped
   (stale giant fields, median 31%). Running: hamburglar_love, quicksand, ctm_inferno; queued:
   journey_cut, raphaello.
+
+## 2026-12-03 10:45 UTC: RESULT - surf_journey_cut SOLVED by a recovery ladder (62 of 80)
+
+* surf_journey_cut (mmz28, from the farm checkpoint mmy2_journey_cut at 4.0B, round 3's switch
+  set): 41% (previous best) -> 55% -> DONE 1.72 h after the launch, first finish 6.11B, 8/9 three
+  evals in a row, best 28.08 s (record 14.43 s). The audit had it arriving ~260 u under an opening;
+  the finishing runs now climb the map's ladder (index 0, 87-100 ticks, +258-291 u) at that point
+  and reach the end button (the record, 16.6 s in its demo file, never touches the ladder: it
+  arrives high enough). Route otherwise within ~100 u (median) of the record's. The second solve
+  the game's movement pitch delivered (after snow), here as a recovery from the arrives-too-low
+  failure.
+* Also capped since: hamburglar_love (6.5%), quicksand (19.6%). Running: ctm_inferno (~72%
+  plateau), raphaello (launching). The queue is empty; the round ends with these two.
