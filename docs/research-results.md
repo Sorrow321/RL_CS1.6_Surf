@@ -53501,3 +53501,30 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   looping_tutorial, ph_restyle, journey_cut, ...), then the held maps; one uniform switch set
   (kill-aware, wall-edges, ladder glow, the game's movement pitch, death charge window 2 s) except
   maps that already finish, which keep the settings they finish with (krs_bigman, yellow).
+
+## 2026-12-03 00:45 UTC: RESULT - src_yellow and ph_restyle SOLVED (59 of 81); the stale goal-field caches; dup's open-air trap under its button
+
+* surf_src_yellow (mmz30_x_yellow, yellowR3 at 9.99B, its own plain-field settings): DONE 0.91 h
+  after the relaunch (three evals >= 7/9), best 58.79 s (record 50.44 s).
+* surf_ph_restyle (mmz30_x_ph_restyle, ph_restyleR3 at 9.99B, round 3's switch set): DONE 1.26 h
+  after the relaunch, first finish 11.35B, 8/9, best 26.97 s (record 24.84 s); the finishing runs
+  follow the record's route at 45 u median. Neither the record nor the agent uses the map's 10
+  ladders: this solve came from the death charge / death-aware / thin-wall fields and the steps.
+* seasons (mmz25, + death charge): CAP at 7.91B, 79%, never reached ladder *50 (route reached
+  30.5-30.9 s of the record's 83 s; the no-death-charge runs reached 31.3-33.6 s); requeued without
+  the death charge (mmz28, launched 00:14 UTC).
+* surf_dup (mmz28, round 3 switches): CAP at 13.91B, 84% -> 98.3% of d0, no finish. The runs arrive
+  directly UNDER the end button (x 668-749, y 1099-1218, z -635; the button's use box z -229..-163,
+  the record presses it at z -192) and wander there until the episode ends: the field reads the
+  open air between that floor and the button as a 430 u path. A ladder (x -160..-64, y 2244, z
+  -648..-288) climbs from that floor; the agent passes it at ~230 u and never touches it (its glow
+  value 1024 > the ~430 the field gives the floor under the button). The open-air class again; the
+  death charge cannot act (no death).
+* STALE CACHES: every goal_32 / goalc_32 in maps100/pack predates seed rule 2 (2026-12-01; the
+  cache signature now ends in "_s2"), so the first recording on a fresh box rebakes them. Small maps
+  pass; big ones do not fit any launch limit: src_yellow 25 min for both fields on a 9950X3D + 5080;
+  src_inferno_b1's corner-cut field alone 2,506 s on a 9700X + 5090. Fresh _s2 caches baked on the
+  boxes were copied back into the pack (yellow, inferno_b1; forsaken baking). The big maps (giants
+  inferno_b1 / kairo_b2 on the approved RTX 5090, forsaken, raphaello) run round 3 WITHOUT
+  --race-kill-aware / --race-wall-edges (a kill-aware + thin-wall bake of a giant outlasts every
+  limit): death charge + the game's movement pitch + ladder glow on their own fields.
