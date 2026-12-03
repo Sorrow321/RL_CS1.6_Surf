@@ -53528,3 +53528,20 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   inferno_b1 / kairo_b2 on the approved RTX 5090, forsaken, raphaello) run round 3 WITHOUT
   --race-kill-aware / --race-wall-edges (a kill-aware + thin-wall bake of a giant outlasts every
   limit): death charge + the game's movement pitch + ladder glow on their own fields.
+
+## 2026-12-03 04:15 UTC: RESULT - surf_enterprise SOLVED: 60 of 80 (the user's goal "at least 60 maps solved")
+
+* surf_enterprise (mmz30, enterpriseR3 at 9.99B, round 3's switch set: kill-aware, wall-edges,
+  ladder glow, the game's movement pitch, death charge window 2 s): DONE 1.36 h after the relaunch
+  (39% -> finishing), first finish 11.43B, 7-9 of 9 per eval, best 47.02 s (record 42.27 s). The
+  finishing runs follow the record's route (56-63 u median, ~270 u 90th pct); neither the record
+  nor the agent uses its 4 ladders.
+* The pool is 80 counted maps since the user dropped surf_looping_tutorial (2026-12-03: "the same
+  type of map as za_loop, which didn't work with our recipe"); ut0pia and sabaka_ebaka stay excluded.
+* Round 3 so far (since 2026-12-02 20:40 UTC): krs_bigman, vrx, yellow, ph_restyle, enterprise
+  solved (55 -> 60 with grayway earlier that evening). Not solved this round: seasons (twice;
+  reaches ladder *50 in 18% of runs without the death charge, never climbs: look-up + W + no jump
+  never coincide), dup (98.3%: the open-air trap under its end button), ctm_inferno and
+  ctm_guater-ran (worse under the round-3 settings), looping_tutorial (dropped), journey_cut
+  (stopped), quicksand (stopped). Running: forsaken (approaches ~500 u higher than before, still
+  ~800 u under the curtain), inferno_b1 (RTX 4090), abyss (51 -> 68%), one_day_awesome.
