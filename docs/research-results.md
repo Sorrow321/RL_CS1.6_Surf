@@ -53575,3 +53575,23 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   failure.
 * Also capped since: hamburglar_love (6.5%), quicksand (19.6%). Running: ctm_inferno (~72%
   plateau), raphaello (launching). The queue is empty; the round ends with these two.
+
+## 2026-12-03 19:15 UTC: NOTE - round 3 winds down; hamburglar_love on a 20B run from scratch (the user's request)
+
+* surf_src_raphaello: 37% (v14 best) -> mmz32 (round 3, its own fields + death charge + pitch +
+  glow) 65.1% at 7.90B, still climbing -> continued +4e9 on an RTX 5090 (mmz42, $0.589/h; no 5080
+  passed for 2.5 h): best 69.71% at 9.25B, then regressed to ~37% and capped at 11.89B, no finish.
+* Capped without a finish since 10:45: ctm_inferno (the 72% plateau of the kill-aware field again),
+  quicksand 19.6%, hamburglar_love (round 3 resume) 6.5%.
+* surf_hamburglar_love, the user (2026-12-03): "one of the hardest maps ... put it on train for long
+  time (like princessburglar, like 20B)". Diagnosis first: the record crosses the opening half-pipe
+  north (y ~2,800 -> 3,500 in ~1.5 s) and exits; every earlier run (to 13.9B) dropped into the
+  half-pipe's south end and surfed across it at y ~2,700 for 15 s, or died within 3.4 s. In the plain
+  field the record's route then climbs a ~1,000 u barrier after its first drop (d 20,893 -> 21,883),
+  and the kill-aware field puts the start 4,195 u further away (27,193 vs 22,998: the plain field's
+  death shortcut). Run mmz41_x_hamburglar_love: FROM SCRATCH, TARGET 20e9, round 3's switch set,
+  RTX 5080 $0.23/h, launched 11:19 UTC. By 5.2B it crosses the half-pipe like the record (max y
+  ~3,580 at 5.5 s) and dies 15-19 s in, much deeper (z ~1,060); best 10.02% of the kill-aware d0,
+  flat from 1B to 10.1B so far.
+* Scoreboard: 62 of 80 (pool 83 - ut0pia, sabaka_ebaka, looping_tutorial); skids2 refused at
+  launch under the kill-aware field (staged-like), not excluded.
