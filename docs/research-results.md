@@ -53816,3 +53816,23 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   per map = one eval of all 48 maps per 3e8 fleet steps (mmds_1 used 37.5e6 x 7 maps = 2.6e8). The
   unstuck patience is counted in steps, so it is unchanged; it gets more readings. Throughput after
   the first launch's gate: ~122k steps/s, so 1e10 is ~23 h.
+
+## 2026-12-04 19:00 UTC: NOTE - gen1_s1 at 0.9B: the same-size student does not fit 41 teachers on 48 maps (distillation gap plateaus ~12x above the 7-map run)
+
+* Evals (one greedy eval of all 48 maps per 3e8 steps, 9 episodes each): 0.30B 1 map finishes
+  (excessus 5/9), 0.60B 2 maps (excessus 8/9, ph_ramp 1/9), 0.90B 2 maps; 9 of 432 episodes against
+  the teachers' 408. Held out: 0/81 at 0.30B and 0.61B (best field share 5-49%).
+* The distillation terms, gen1_s1 vs mmds_1 (7 maps, ONE teacher, the same network, n_steps 128,
+  16 minibatches, 4 epochs, lr 3e-4) at the same TOTAL steps: kl_cat 0.51 vs 0.04, kl_view 1.58 vs
+  0.08, agree 0.70 vs 0.85 at 0.9B; gen1_s1's kl_cat went 0.56 / 0.52 / 0.51 at 0.3 / 0.6 / 0.9B (a
+  plateau). Per map steps do not explain it: mmds_1 reached kl_cat 0.10 at 0.1B (~49k gradient
+  steps, 14M steps per map); gen1_s1 has had ~293k gradient steps and 19M steps per map.
+* Most of kl_view is a structural floor, not a mean error: the student's view sigma is ONE global
+  parameter (log_std yaw -2.24, pitch -0.95) while the 41 teachers' range from -3.29 to -2.10 (yaw)
+  and -2.99 to -0.69 (pitch); for a typical teacher the sigma mismatch alone is ~1.2 nats with the
+  means exactly matched. kl_cat has no such floor, and it is ~12x the 7-map level.
+* Reading: one network of the teachers' size interferes across 41 different teachers (the 6 maps
+  taught by mmg_S1c, as in mmds_1, are several times worse than there too). Not a verdict yet: the
+  teachers stopped driving at 1e9, and finishes are what decide. The obvious next arm is a WIDER
+  student, which needs the teachers built in their own networks (--distill strict-loads them into
+  the student's) - code work, not built.
