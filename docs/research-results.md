@@ -53718,3 +53718,45 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
 * Files: ~/ar_m2/runs/wrab/mmz41 (A_final.pt md5 05b9e14a, A_end.tgz with every eval), ~/ar_m2/
   runs/wrab/wrb (B_best_mean.pt md5 3b562ee6, B_best.pt 1d2a314f, B_end.tgz: loop logs, summary,
   gate evals, best lines, wr_eval files); operator files in the session scratchpad wrab/.
+
+## 2026-12-04 04:30 UTC: PLAN - generalisation, step 1+2: one student distilled from the per-map teachers, 9 maps held out (mm/gen)
+
+* The user (2026-12-04), after the record ablation: "let's move to generalization problem ... train
+  one policy that covers all the maps in supervised manner ... using the dagger method ... see how it
+  performs on the maps on which it is trained. Next step would be to leave a few maps ... easy maps,
+  maybe even blue 200 or blue 100 ... the map that I created ... left turn ... and see how the agent ...
+  performs on the maps that it's never seen. If the performance is not good, try search ... If search
+  doesn't work ... shape the observation space and the action space, given that we are no longer in
+  the reinforcement learning paradigm". Steps 1 and 2 share ONE run: train on every map with a teacher
+  except the held-out set; the held-out maps are evaluated at every eval and never trained on.
+* Teachers (76 maps have one): 59 consolidation teachers (cons pass 1: 12, cons2: 47) + 17 later
+  solves (raw RL checkpoints) + mmg_S1c's weight average for the dev maps. All share one network
+  (emb 512, hidden 448, SimBa, keys-hold, absolute velocity view, potential channel norm, 7.63 ms,
+  act_every 4, 64x32). The student trains on the CLASSIC v14 field (no kill-aware, no wall-edge cut,
+  no ladder glow, no movement pitch): 65 teachers trained on it; the 11 trained on the kill-aware field
+  (enterprise, grayway, journey_cut, krs_bigman, lastdrop, ph_nostalgija, ph_restyle, pyk_yougi,
+  skyscrapers_final, snow, vrx) are SET ASIDE (one field kind per run; per-map field settings do not
+  exist yet), with src_utopia (giant grid) and the flagged ut0pia / fl_wierd2 / desert_city /
+  floatstation_nosc. Training maps: 57 farm/expert maps + 6 dev maps (cannonball, celestial,
+  sidistic, petrus_lite, princessburglar_b26, unitfarmer2; teacher mmg_S1c ema0) = 63.
+* Held out (never trained): the user's surf_left_turn, _wall, _wall_sym, _curve; surf_edgeflow_blue100
+  and surf_edgeflow_blue200; surf_one_wave, surf_zinho, surf_bom (easy farm maps with teachers and a
+  known RL cost: first finish 0.23-0.38B, DONE <= 0.6B from scratch).
+* Teacher qualification on the run's own code before the launch (current mm/experts code: seed rule
+  2 fields and zone rule 3 rebuild every cache): each teacher flown on its map, 9 greedy episodes on
+  its exact weights (raw RL checkpoints also on their weight average 0; the better is the teacher); a
+  map trains only if its teacher finishes >= 6/9 - the rule fixed here. This is also each map's
+  reference for the student's retention.
+* Student: train_fast --maps (box.py launch --multimap, recipe v14, 32 envs per map) from scratch with
+  --distill <map>=<teacher> for every map (pure distillation, --distill-rl 0), --distill-drive 0.5 ->
+  0 over 1e9 steps (the teachers fly half of each map's envs at first), --auto-spine-delay 1e15 (no
+  search), --eval-ema 3e8, --eval-greedy-only, --heldout-maps (the 9), per-map --maxvel (3500; the dev
+  maps mmg_S1c's own, blue100/blue200 4000). Budget: up to 1e10 steps on one RTX 5090 (the user OK'd
+  up to $0.70/h for this run), stopped earlier when the training maps plateau.
+* Read-out: (1) retention = training maps the student finishes (>= 2 of its last 3 evals, and a
+  final 18-episode exact-weight test per map) against each teacher's qualification score;
+  (2) zero-shot = finishes and best progress on the 9 held-out maps, against mmg_S1c's zero-shot
+  where measured (blue100 9/9 near transfer; the left-turn maps 0) and against RL from scratch on
+  one_wave / zinho / bom. Then step 3 (test-time search on the held-out maps) per the user.
+* Code: branch mm/gen (local; = mm/experts 9f13a927 + the config 9722b1f1), deployed by bundle;
+  maps tarball gen_maps.tar.gz (72 maps, 640 MB); scripts in the session scratchpad gen/.
