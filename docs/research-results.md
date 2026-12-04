@@ -53836,3 +53836,19 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   teachers stopped driving at 1e9, and finishes are what decide. The obvious next arm is a WIDER
   student, which needs the teachers built in their own networks (--distill strict-loads them into
   the student's) - code work, not built.
+
+## 2026-12-04 20:10 UTC: PLAN - gen1 fit series (the user: "try wider student or experiment with input encoding... experiment autonomously until it works"): arm 1 = a 2x-wide student
+
+* Baseline (control): gen1_s1, stopped at ~1.25B and kept as runs/gen1_base (box) / ~/ar_m2/runs/
+  gen/gen1_base: training-map finishes 5 / 9 / 9 / 20 of 432 and kl_cat 0.564 / 0.521 / 0.514 /
+  0.497, agree 0.679 / 0.695 / 0.704 / 0.715 at 0.3 / 0.6 / 0.9 / 1.2B; held out 0/81 at every pass.
+* "Works" (fixed here): the student finishes >= 80% of its training maps (>= 39 of 48) in >= 2 of
+  its last 3 greedy evals. Then step 2 (zero-shot) is read on that student.
+* Arm 1, gen1_w2: the gen1_s1 line unchanged plus --emb 1024 --hidden 896 --conv-mult 2 (mmw_W2's
+  2x-wide net, x3.98 weights); the teachers are built in their own (default-size) networks (mm/gen
+  583ebd41 + test fix 4f3ef36d; trainer smokes on the box). Same box, same 48 maps, same teachers,
+  RECORD_EVERY 6.25e6 per map, the same zero-shot loop. Read at matched steps against the baseline
+  (0.3 / 0.6 / 0.9 / 1.2B): training-map finishes first, kl_cat / agree as the diagnostic.
+  Cut early if it is no better than the baseline at 0.9-1.2B.
+* Queue after it, by what arm 1 shows: wider or deeper still, a learning-rate decay, the view
+  sigma (one global sigma against 41 teachers' own), then input encodings.
