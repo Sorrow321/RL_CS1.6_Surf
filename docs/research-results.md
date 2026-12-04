@@ -53852,3 +53852,23 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   Cut early if it is no better than the baseline at 0.9-1.2B.
 * Queue after it, by what arm 1 shows: wider or deeper still, a learning-rate decay, the view
   sigma (one global sigma against 41 teachers' own), then input encodings.
+
+## 2026-12-04 23:40 UTC: RESULT (arm 1, matched to 1.2B) + PLAN (arm 2) - gen1 fit series
+
+* Arm 1 gen1_w2 (2x wide: --emb 1024 --hidden 896 --conv-mult 2; teachers in their own networks,
+  mm/gen 583ebd41), same box, same line as the baseline. Training-map finishes of 432 at 0.3 / 0.6 /
+  0.9 / 1.2B: 27 / 55 / 67 / 85 (baseline 5 / 9 / 9 / 20); maps finished in >= 2 of the last 3
+  evals at 1.2B: 16 (baseline 5); kl_cat 0.381 / 0.366 / 0.354 / 0.338 (baseline 0.564 / 0.521 /
+  0.514 / 0.497), agree 0.732 / 0.739 / 0.754 / 0.759. Speed ~0.87-0.90x (106-109k steps/s, the GPU
+  now at 100%). Held out: 0/81 at every pass (0.30, 0.62, 0.93, 1.00 raw and ema0, 1.23B); best
+  field share 9-53%. Width is a clear gain on fitting the training maps; far from ">= 39 of 48"
+  and nothing on the held-out maps yet. Arm 1 KEEPS RUNNING (still improving).
+* The value term is the largest part of the student's loss: 0.5 x v_mse = 0.5 x 7.15 = 3.58 against
+  kl_cat + kl_view = 1.57 at 0.9B (mmds_1: 0.30 against 0.12, but its v_mse was 0.61). Each of the
+  41 teachers carries its own value scale; pure distillation never uses the student's V, yet its
+  regression shapes the shared trunk. The six mmg-taught maps fit no better than the rest (per-map
+  KL median 1.485 vs 1.490), so teacher-to-teacher inconsistency is not the explanation.
+* Arm 2, gen1_w2v0, on a SECOND box (agent gen2; the gen1 box's built maps and teachers streamed
+  over, restamped, md5-checked; no re-bake): arm 1's line + --distill-vcoef 0 (the trunk fits the
+  teachers' policies only). Read at matched steps against arm 1 (0.3 / 0.6 / 0.9 / 1.2B). The value
+  head is then untrained; nothing in a --distill-rl 0 run reads it.
