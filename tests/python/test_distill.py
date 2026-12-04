@@ -378,9 +378,18 @@ def test_the_refusals(teacher):
         shutil.rmtree(V.ROOT / "runs" / name, ignore_errors=True)
         assert r.returncode != 0 and needle in out, out[-3000:]
 
-    # another network: the strict load is the architecture check
-    fails("ds_x1", ["--distill", str(teacher), "--hidden", "32"],
-          "the teacher is not this run's architecture (strict load)")
+    # the strict load is the architecture check, into the network the teacher's OWN config names
+    # (a student of another size is allowed: test_a_wider_student_distils_its_teacher): a
+    # checkpoint whose config misstates its size is refused
+    bad = Path(str(teacher) + ".lies.pt")
+    ck = torch.load(teacher, map_location="cpu", weights_only=False)
+    ck["config"] = dict(ck["config"], hidden=32)
+    torch.save(ck, bad)
+    try:
+        fails("ds_x1", ["--distill", str(bad)],
+              "the teacher is not the network its own config names (strict load)")
+    finally:
+        bad.unlink(missing_ok=True)
     # other physics / action timing: the semantic check names the key
     fails("ds_x2", ["--distill", str(teacher), "--act-every", "3"], "act_every: teacher 4")
     # a driven rollout under a PPO share
