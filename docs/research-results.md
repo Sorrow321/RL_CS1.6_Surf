@@ -53760,3 +53760,46 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   one_wave / zinho / bom. Then step 3 (test-time search on the held-out maps) per the user.
 * Code: branch mm/gen (local; = mm/experts 9f13a927 + the config 9722b1f1), deployed by bundle;
   maps tarball gen_maps.tar.gz (72 maps, 640 MB); scripts in the session scratchpad gen/.
+
+## 2026-12-04 16:30 UTC: LAUNCH - gen1_s1 (generalisation step 1+2): 48 training maps after the teacher check; deviations from the PLAN
+
+* Box: vast 64073955, one RTX 5090 + Ryzen 9 9950X (16 cores), 60 GB RAM, $0.676/h (the user's cap
+  for this run $0.70), Ukraine. The first offer (machine 9910, Japan, $0.617/h) was still pulling
+  the image at 330 s: blocklisted and destroyed by box.py.
+* Artifacts: the 72 maps' caches rebuilt on the run's code (seed rule 2, zone rule 3). Eight bakes
+  at once ran the 32 GB card out of memory on 9 big maps (cannonball, celestial, sidistic,
+  petrus_lite, princessburglar_b26, src_petrus, volcanic, saturday, unitfarmer1); rebaked 2 at a
+  time (100 min, all built). The pack lacked the hand-labelled zones.json of surf_left_turn_wall,
+  _wall_sym and _curve (held out); pushed from the paytest stage (md5 equal, bsp md5 equal).
+* Teacher check (the PLAN's rule, fixed in advance: a map trains only if its teacher finishes >= 6
+  of 9 greedy episodes on this code; seed 1): 48 of 63 kept, 30 of them 9/9. None of the 12 raw RL
+  teachers carries a weight average (record_ckpt --ema 0 refused), so every teacher is its raw
+  weights. DROPPED (15): airstyle, budna, d, excav_final, floatstation, gordonsway, hopee_v2,
+  lastway, mini, ph_18, ph_xd, sandhog, very_nice (0/9 each), nightway and src_yellow (1/9).
+  Cause, measured on the recordings with the map's own no-corner-cut field: the teachers still fly
+  the map and stop at its end - airstyle 9/9 die after ~23 s at 98.5-98.8% of the spawn's geodesic
+  distance, surf_d 9/9 run out the 230 s clock at 99.4% - and every one of the five maps inspected
+  has its finish rebuilt under zone rule 3 (a func_button box padded 192 u). The teachers predate
+  the rule and miss the new finish; a map whose finish moved is not a student question.
+* Deviation 1 - held-out maps: --heldout-maps is refused beside the recipe's --eval-parallel 1 (a
+  held-out map's eval core is 1 env wide). The 9 held-out maps are scored apart, as mmds_1 did:
+  zs_box.sh on the box, record_ckpt, 9 greedy episodes from the map start, seed 1, the map's own
+  --maxvel (blue100/blue200 4000, the rest 3500); a ckpt_latest snapshot every 3e8 steps (raw) and
+  every numbered checkpoint (--ckpt-every 1e9) and the final one (raw and ema0); 2 recorders x 2
+  threads while the trainer runs. Finish = the run's finish box (as the trainer and the teacher
+  check count it); progress = the share of the spawn's geodesic distance covered (diagnostic).
+* Deviation 2 - a false refusal fixed: --distill's semantic check refused 46 of the 48 teachers on
+  obs_potential_d0 (the re-baked fields moved each map's start distance by 0.03-4%), a value the
+  --obs-potential norm channel does not use (vision.LidarPotential.from_cfg: norm and rel carry no
+  scale). mm/gen 7abdd9b0: the check skips obs_potential_d0 under norm / rel (abs / logabs still
+  compare it; a mode change is still named); tests/python/test_distill.py extended, 4 passed
+  locally; 0 mismatches on all 48 teachers afterwards. Nothing the network sees changed.
+* Launch: gen1_s1, trainer up 16:13 UTC, record gate passed 16:27 UTC. box.py launch --multimap
+  (recipe v14, 48 maps, 1536 envs, --adv-norm-per-map 1, --ckpt-every 1e9) --steps 1e10
+  --record-every 3e8 -- --distill <48 map=teacher pairs> --distill-drive 0.5 --distill-drive-steps
+  1e9 --auto-spine-delay 1e15 --eval-ema 3e8 --eval-greedy-only (defaults: --distill-rl 0 = pure
+  distillation, --distill-vcoef 0.5). Watchdog: daemon registration with harvest spec; a keeper
+  extends the deadline 2 h at a time while the trainer lives and credit > $13.
+* First numbers (78M steps): 90-92k steps/s with the GPU at ~20% (the 48 map slots are stepped one
+  after another on the CPU), so 1e10 steps would take ~31 h; distill/agree 0.60, distill/kl 0.81,
+  teacher drive 0.47. Credit $37.65 at 16:28 UTC.
