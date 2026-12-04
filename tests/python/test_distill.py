@@ -408,9 +408,11 @@ def test_the_refusals(teacher):
 
 @needs_two
 def test_a_wider_student_distils_its_teacher(teacher):
-    """a 2x-wide student (emb 1024, hidden 896, conv x2) and a teacher of the default size: the
-    teacher is built in its own network, the run says so, and the student closes on it"""
+    """a 2x-wide student (emb 1024, hidden 896, conv x2) and the smoke teacher (the smoke line's
+    small network): the teacher is built in its own network, the run says so, and the student
+    closes on it"""
     name = "ds_wide"
+    tc = torch.load(teacher, map_location="cpu", weights_only=False)["config"]
     try:
         r, d = V.run_line(V.ROOT, name, _maps(), steps=IT * 12,
                           extra=SM + ["--seed", "1", "--lr", "1e-3", "--epochs", "4",
@@ -418,7 +420,9 @@ def test_a_wider_student_distils_its_teacher(teacher):
                                       "--distill", str(teacher), "--distill-ema", "0"])
         out = r.stdout + r.stderr
         assert r.returncode == 0, out[-5000:]
-        assert "its own network (emb 512, hidden 448, tower depth 2, conv x1)" in out, out[-3000:]
+        own = (f"its own network (emb {tc['emb']}, hidden {tc['hidden']}, tower depth "
+               f"{tc['tower_depth']}, conv x{tc['conv_mult']})")
+        assert own in out, [ln for ln in out.splitlines() if "--distill" in ln][:3]
         cfg = json.loads((d / "run.json").read_text(encoding="utf-8"))["config"]
         assert cfg["emb"] == 1024 and cfg["hidden"] == 896 and cfg["conv_mult"] == 2
         head, rows = _csv(d / "progress.csv")
