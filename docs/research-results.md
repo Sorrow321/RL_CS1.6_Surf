@@ -53678,3 +53678,43 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   greedy evals to move it). Budget 4.6 h (equal compute), verdict rule unchanged. Generic fix for
   later: exit_local should pass the seed run's own launch tokens (minus the loop's overrides), not a
   bare resume.
+
+## 2026-12-04 03:00 UTC: RESULT - record attempts, long consolidation vs the expert loop on surf_src_jive: the (fixed) expert loop wins; the record is not broken
+
+* Final shared evaluation (wr_eval.py on box B: 36 exact-weight greedy episodes each, spawn seeds
+  1-4 x 9, score.py on the finish hull, RECORD clock; the teacher's and A's rows are identical on
+  box A, so the two boxes evaluate alike). Record 33.55 s.
+
+  | policy                                       | finishes | best s | median s | mean s |
+  | teacher (consolidated, mmd2_c_jive)          | 34/36    | 36.049 | 36.467   | 36.432 |
+  | A long consolidation, final raw (deliverable)| 35/36    | 35.213 | 35.512   | 35.531 |
+  | A long consolidation, final ema0             | 35/36    | 35.550 | 35.888   | 35.900 |
+  | B expert loop, best_mean = round 8 (deliv.)  | 36/36    | 34.922 | 35.194   | 35.242 |
+  | B best.pt (round 6's challenger, rejected)   | 36/36    | 34.569 | 35.171   | 35.148 |
+  | B round 1 (accepted)                         | 33/36    | 35.359 | 35.903   | 35.888 |
+  | B round 3 (accepted)                         | 36/36    | 35.060 | 35.562   | 35.650 |
+
+* VERDICT (the rule of 86ea8960): B, the expert loop - more finishes (36 vs 35 of 36) and a
+  0.32 s lower median (35.194 vs 35.512). Against the teacher: B -1.27 s median (-3.5%), A -0.96 s
+  (-2.6%). The record is NOT broken: the best policy run is 34.569 s (B best.pt, +1.02 s), the
+  best search line 34.216 s (open-loop, rounds 10-11, +0.67 s; tool-assisted, not the policy's).
+* Time course (36-episode medians): A raw/ema0 at +1B (0.7 h) 38.46/37.44, +2B 37.75/36.61, +3B
+  35.90 (33/36)/35.78, +4B 36.04/35.98, +5B (3.4 h) 35.51/35.89 - the lr re-warm to 3e-4 cost
+  ~2 s first and the gain came below lr ~1e-4. B: accepted rounds 1 (0.67 h) 35.90 (33/36), 3
+  (1.3 h) 35.56 (36/36), 8 (2.6 h) 35.19 (36/36); rounds 9-12 rejected (plateau); planner best
+  per round 36.56, 36.62, 35.97, 35.97, 35.59, 35.70, 35.58, 35.67, 35.64, 35.43, 35.36, 35.36,
+  35.38 s spawn clock (record clock 35.43 -> 34.22).
+* Budget: A 5.0e9 steps in 3.4 h (411.7k steps/s, RTX 5080 + Core Ultra 9 285, $0.23/h); B3 13
+  rounds in 4.24 h (RTX 5080 + Core Ultra 7 265, 303-315k steps/s, $0.269/h): per round 4 planner
+  waves (~2.1 min), 3e8 PPO+BC steps (~14.7 min), 6 x 9 gate episodes (~2.5 min); compute within
+  ~5% of A's. Whole ablation incl. B1/B2 (0.9 h of box B), a France box that failed readiness and
+  the evaluations: credit $17.15 -> $14.84 ($2.31). Both boxes released 00:53 / 02:46 UTC.
+* The gate is the loop's weak point: 10 of 13 rounds rejected, 8 of them on 1-3 DNFs in 27 episodes
+  (DNF = 180 s), while round 6's rejected challenger (24/27 at its gate) finishes 36/36 here with
+  the fastest single run. Small samples of rare DNFs decide the gate.
+* Caveats: one map, one run per arm (the rule), times in sim only (a game replay comes before any
+  record claim). B ran only after the fix of 00ea3bb6 (the loop's training step dropped v14's
+  novelty schedule; B1/B2 wrecked the policy for that reason).
+* Files: ~/ar_m2/runs/wrab/mmz41 (A_final.pt md5 05b9e14a, A_end.tgz with every eval), ~/ar_m2/
+  runs/wrab/wrb (B_best_mean.pt md5 3b562ee6, B_best.pt 1d2a314f, B_end.tgz: loop logs, summary,
+  gate evals, best lines, wr_eval files); operator files in the session scratchpad wrab/.
