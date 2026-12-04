@@ -46,6 +46,11 @@ SEMANTIC = (
 # the network keys newer than some checkpoints: an absent key is the network the code built
 # before the flag existed
 ARCH_DEFAULTS = {"conv_norm": 0, "final_ln_affine": 1, "mlp_act": "relu", "split_trunk": 0}
+# the keys that size and shape the NETWORK only (not what it sees or what an action means): every
+# teacher is built from its own (teacher_arch), so a student of another width or depth distils it;
+# its strict load into that network checks them
+ARCH_KEYS = ("emb", "hidden", "trunk", "simba", "tower_depth", "conv_mult", "split_trunk",
+             "conv_norm", "final_ln_affine", "mlp_act")
 # per-map blocks: compared on the maps both runs have
 PER_MAP = ("maxvel_maps", "goal_cells", "map_cells", "obs_potential_d0")
 
@@ -58,11 +63,27 @@ def _norm(k, v):
     return v
 
 
-def semantic_mismatch(teacher_cfg: dict, cfg: dict) -> list:
+def teacher_arch(teacher_cfg: dict) -> dict:
+    """The teacher's own network keys -> {key: value} for train_fast's _new_policy(arch): every
+    ARCH_KEYS entry its config carries, ARCH_DEFAULTS for the newer ones it predates; a key it
+    lacks with no default is left out (the run's own value builds it, as before this existed)."""
+    out = {}
+    for k in ARCH_KEYS:
+        if teacher_cfg.get(k) is not None:
+            out[k] = teacher_cfg[k]
+        elif k in ARCH_DEFAULTS:
+            out[k] = ARCH_DEFAULTS[k]
+    return out
+
+
+def semantic_mismatch(teacher_cfg: dict, cfg: dict, own_arch: bool = False) -> list:
     """[(key, teacher value, this run's value)] for every SEMANTIC key both configs carry (or
-    that ARCH_DEFAULTS fills) and every PER_MAP entry on a map both have, where they differ."""
+    that ARCH_DEFAULTS fills) and every PER_MAP entry on a map both have, where they differ.
+    ``own_arch``: the teacher is built in its own network (teacher_arch), so ARCH_KEYS may differ."""
     out = []
     for k in SEMANTIC:
+        if own_arch and k in ARCH_KEYS:
+            continue
         if k not in teacher_cfg and k not in cfg:
             continue
         if (k not in teacher_cfg or k not in cfg) and k not in ARCH_DEFAULTS:

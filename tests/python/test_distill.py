@@ -155,7 +155,27 @@ def test_the_semantic_check_names_what_differs():
     tp = dict(t, obs_potential="abs", obs_potential_d0={"a": 1.0})
     got = {k for k, _, _ in D.semantic_mismatch(tp, dict(tp, obs_potential="norm"))}
     assert got == {"obs_potential"}
+    # a teacher built in its own network: the network keys may differ, nothing else may
+    tn = dict(t, emb=512, conv_mult=1, tower_depth=2)
+    wide = dict(tn, hidden=896, emb=1024, conv_mult=2, tower_depth=3)
+    assert {k for k, _, _ in D.semantic_mismatch(tn, wide)} == {"hidden", "emb", "conv_mult",
+                                                                 "tower_depth"}
+    assert D.semantic_mismatch(tn, wide, own_arch=True) == []
+    assert {k for k, _, _ in D.semantic_mismatch(tn, dict(wide, act_every=3),
+                                                  own_arch=True)} == {"act_every"}
     assert D.unseen_maps(t, ["a", "b", "c"]) == ["c"]
+
+
+def test_a_teacher_is_built_from_its_own_network_keys():
+    cfg = {"emb": 512, "hidden": 448, "trunk": "plain", "simba": True, "tower_depth": 2,
+           "conv_mult": 1, "act_every": 4}
+    # the newer keys it predates come from ARCH_DEFAULTS; nothing but network keys is returned
+    assert D.teacher_arch(cfg) == {"emb": 512, "hidden": 448, "trunk": "plain", "simba": True,
+                                   "tower_depth": 2, "conv_mult": 1, "split_trunk": 0,
+                                   "conv_norm": 0, "final_ln_affine": 1, "mlp_act": "relu"}
+    assert D.teacher_arch({"mlp_act": "leaky", "conv_norm": 1}) == {
+        "split_trunk": 0, "conv_norm": 1, "final_ln_affine": 1, "mlp_act": "leaky"}
+    assert set(D.ARCH_KEYS) <= set(D.SEMANTIC)
     assert D.unseen_maps({}, ["a"]) == []
 
 
@@ -375,6 +395,33 @@ def test_the_refusals(teacher):
     fails("ds_x7", ["--distill", str(teacher), "--maxvel", "3500"], "speed cap on")
     # one teacher per map: every map of the run needs one
     fails("ds_x8", ["--distill", f"{_tag(MAPS[0])}={teacher}"], "no teacher for")
+
+
+@needs_two
+def test_a_wider_student_distils_its_teacher(teacher):
+    """a 2x-wide student (emb 1024, hidden 896, conv x2) and a teacher of the default size: the
+    teacher is built in its own network, the run says so, and the student closes on it"""
+    name = "ds_wide"
+    try:
+        r, d = V.run_line(V.ROOT, name, _maps(), steps=IT * 12,
+                          extra=SM + ["--seed", "1", "--lr", "1e-3", "--epochs", "4",
+                                      "--emb", "1024", "--hidden", "896", "--conv-mult", "2",
+                                      "--distill", str(teacher), "--distill-ema", "0"])
+        out = r.stdout + r.stderr
+        assert r.returncode == 0, out[-5000:]
+        assert "its own network (emb 512, hidden 448, tower depth 2, conv x1)" in out, out[-3000:]
+        cfg = json.loads((d / "run.json").read_text(encoding="utf-8"))["config"]
+        assert cfg["emb"] == 1024 and cfg["hidden"] == 896 and cfg["conv_mult"] == 2
+        head, rows = _csv(d / "progress.csv")
+        kl = _col(head, rows, "distill/kl")
+        assert len(kl) >= 10 and all(np.isfinite(kl)), kl
+        assert kl[0] > 1e-3 and np.mean(kl[-3:]) < 0.7 * kl[0], kl
+        sd = torch.load(d / "ckpt_final.pt", map_location="cpu", weights_only=False)["policy"]
+        st = torch.load(teacher, map_location="cpu", weights_only=False)["policy"]
+        assert sum(v.numel() for v in sd.values()) > 3 * sum(v.numel() for v in st.values())
+    finally:
+        if not os.environ.get("DISTILL_KEEP"):
+            shutil.rmtree(V.ROOT / "runs" / name, ignore_errors=True)
 
 
 @needs_two

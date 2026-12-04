@@ -16366,16 +16366,20 @@ def main() -> None:
 
     # one constructor for the run's network and, under --distill, its teacher (built the same
     # way, so the strict load of the teacher's weights below IS the architecture check)
-    def _new_policy():
+    def _new_policy(arch=None):
+        # arch: a --distill teacher's own network keys (distill.teacher_arch), so a student of
+        # another width or depth can distil it; None = this run's network
+        a = arch or {}
         return Policy(obs_dim, args.lidar_w, args.lidar_h,
                     extra_feat=(REWARD_SLOT,) if args.obs_reward else (),
-                    emb=args.emb, hidden=args.hidden, gps=args.gps,
+                    emb=a.get("emb", args.emb), hidden=a.get("hidden", args.hidden),
+                    gps=args.gps,
                     in_ch=img_ch, n_codes=NCODES, chunk=H,
-                    route_dim=N_ROUTE, trunk=args.trunk,
+                    route_dim=N_ROUTE, trunk=a.get("trunk", args.trunk),
                     route_critic_only=bool(args.route_critic_only),
                     rnn=args.rnn, rnn_size=args.rnn_size,
-                    tower_depth=args.tower_depth,
-                    conv_mult=args.conv_mult,
+                    tower_depth=a.get("tower_depth", args.tower_depth),
+                    conv_mult=a.get("conv_mult", args.conv_mult),
                     fp32_heads=bool(args.fp32_heads),
                     priv_dim=(PRIV_DIM if args.priv_critic else 0),
                     priv_hidden=int(args.priv_hidden),
@@ -16391,12 +16395,12 @@ def main() -> None:
                     views=int(args.obs_views),
                     views_scale=int(args.obs_views_scale),
                     drop_depth=bool(args.obs_no_depth),
-                    simba=bool(args.simba),
-                    split_trunk=bool(args.split_trunk),
-                    conv_norm=bool(args.conv_norm),
+                    simba=bool(a.get("simba", args.simba)),
+                    split_trunk=bool(a.get("split_trunk", args.split_trunk)),
+                    conv_norm=bool(a.get("conv_norm", args.conv_norm)),
                     fp32_trunk=bool(args.fp32_trunk),
-                    final_ln_affine=bool(args.final_ln_affine),
-                    mlp_act=str(args.mlp_act),
+                    final_ln_affine=bool(a.get("final_ln_affine", args.final_ln_affine)),
+                    mlp_act=str(a.get("mlp_act", args.mlp_act)),
                     pay_split=PAY_SPLIT, dae=DAE)
     policy = _new_policy().to(device)
     R = policy.rnn_size                    # 0 without --rnn
@@ -16462,13 +16466,22 @@ def main() -> None:
                        f"{float(_tem[int(args.distill_ema)]['half']):,.0f} steps)")
             # a teacher's own init must not move this run's RNG streams (the student's draw above
             # is the one a run without --distill makes; everything after it stays that run's)
+            # built in its OWN network (its config's width, depth, trunk), so the student may be
+            # wider or deeper; what the network sees and does is compared below (SEMANTIC)
+            _tarch = distillmod.teacher_arch(_tcfg)
             with torch.random.fork_rng(devices=[]):
-                _tnet = _new_policy()
+                _tnet = _new_policy(_tarch)
             try:
                 _tnet.load_state_dict(_tsd)
             except RuntimeError as exc:
-                raise SystemExit(f"--distill {_tp}: the teacher is not this run's "
-                                 f"architecture (strict load): {exc}")
+                raise SystemExit(f"--distill {_tp}: the teacher is not the network its own "
+                                 f"config names (strict load): {exc}")
+            _tw += ("" if all(_tarch.get(_k, getattr(args, _k, None)) == getattr(args, _k, None)
+                              for _k in ("emb", "hidden", "tower_depth", "conv_mult"))
+                    else f", its own network (emb {_tarch.get('emb', args.emb)}, hidden "
+                         f"{_tarch.get('hidden', args.hidden)}, tower depth "
+                         f"{_tarch.get('tower_depth', args.tower_depth)}, conv x"
+                         f"{_tarch.get('conv_mult', args.conv_mult)})")
             DIST_T[_tp] = {"net": _tnet.to(device).eval().requires_grad_(False),
                            "md5": _h.hexdigest(), "step": int(_tck.get("global_step") or 0),
                            "cfg": _tcfg, "weights": _tw}
@@ -23898,10 +23911,10 @@ def main() -> None:
     floor_next = None                 # --map-floor: the split to re-execute with, once decided
     if DISTILL:
         # --distill: the same rows go into both networks, so what an observation holds, what an
-        # action means and the physics must be the teacher's (its strict load already checked
-        # the architecture); compared on the run's final config
+        # action means and the physics must be the teacher's (its strict load into the network
+        # its own config names already checked that network); compared on the run's final config
         for _tp, _ti in DIST_T.items():
-            _mis = distillmod.semantic_mismatch(_ti["cfg"], meta["config"])
+            _mis = distillmod.semantic_mismatch(_ti["cfg"], meta["config"], own_arch=True)
             if _mis:
                 raise SystemExit(f"--distill: the teacher {_tp} was trained under other "
                                  "observation / action / physics settings than this run, so its "
