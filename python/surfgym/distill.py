@@ -77,6 +77,12 @@ def semantic_mismatch(teacher_cfg: dict, cfg: dict) -> list:
         if a != b:
             out.append((k, teacher_cfg.get(k), cfg.get(k)))
     for k in PER_MAP:
+        if k == "obs_potential_d0" and str(cfg.get("obs_potential") or "") in ("norm", "rel"):
+            # the recorded start distance scales the abs / logabs channel only: norm and rel
+            # carry no scale (vision.LidarPotential.from_cfg: "the recorded value rides along
+            # unused"), so a re-baked field's new d0 changes nothing the teacher sees; the mode
+            # itself is a SEMANTIC key above
+            continue
         ta, tb = teacher_cfg.get(k) or {}, cfg.get(k) or {}
         if not isinstance(ta, dict) or not isinstance(tb, dict):
             continue

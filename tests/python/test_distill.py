@@ -145,6 +145,16 @@ def test_the_semantic_check_names_what_differs():
     s2 = dict(s, act_every=3, maxvel_maps={"a": 3500.0, "b": 3500.0}, mlp_act="leaky")
     got = {k for k, _, _ in D.semantic_mismatch(t, s2)}
     assert got == {"act_every", "maxvel_maps[b]", "mlp_act"}
+    # the potential channel's recorded start distance: unused by norm / rel (a re-baked field
+    # moves it), the scale of abs / logabs; a mode change is named either way
+    for mode, named in (("norm", False), ("rel", False), ("abs", True), ("logabs", True)):
+        tp = dict(t, obs_potential=mode, obs_potential_d0={"a": 21174.7, "b": 9000.0})
+        sp = dict(tp, obs_potential_d0={"a": 21416.3, "b": 9000.0})
+        got = {k for k, _, _ in D.semantic_mismatch(tp, sp)}
+        assert got == ({"obs_potential_d0[a]"} if named else set()), mode
+    tp = dict(t, obs_potential="abs", obs_potential_d0={"a": 1.0})
+    got = {k for k, _, _ in D.semantic_mismatch(tp, dict(tp, obs_potential="norm"))}
+    assert got == {"obs_potential"}
     assert D.unseen_maps(t, ["a", "b", "c"]) == ["c"]
     assert D.unseen_maps({}, ["a"]) == []
 
