@@ -53803,3 +53803,16 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
 * First numbers (78M steps): 90-92k steps/s with the GPU at ~20% (the 48 map slots are stepped one
   after another on the CPU), so 1e10 steps would take ~31 h; distill/agree 0.60, distill/kl 0.81,
   teacher drive 0.47. Credit $37.65 at 16:28 UTC.
+
+## 2026-12-04 17:20 UTC: CORRECTION - gen1_s1 restarted: --record-every is per map on a --maps run
+
+* The 16:27 launch passed --record-every 3e8 meaning one eval per 3e8 fleet steps, but a --maps run
+  evaluates every map at that rate in its OWN steps (train_fast REC_EVERY_G = --record-every x the
+  map count): 3e8 x 48 = 1.44e10 fleet steps, i.e. no greedy eval of the training maps in the whole
+  1e10 run - and the recipe's eval-fed parts (the greedy-line spawn pool, the unstuck detector's
+  readings) would never refresh. Seen at 345M steps (no second traj file); stopped and set aside
+  (box runs/gen1_s1_rec48, zs_rec48; its one zero-shot pass at 302M: 0/81, best field share 7-41%).
+* Relaunched 17:03 UTC (record gate passed 17:17), everything else identical, RECORD_EVERY=6.25e6
+  per map = one eval of all 48 maps per 3e8 fleet steps (mmds_1 used 37.5e6 x 7 maps = 2.6e8). The
+  unstuck patience is counted in steps, so it is unchanged; it gets more readings. Throughput after
+  the first launch's gate: ~122k steps/s, so 1e10 is ~23 h.
