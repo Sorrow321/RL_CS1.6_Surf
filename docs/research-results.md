@@ -53983,3 +53983,26 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   56% (blue200, 1.24B). No finish on any held-out map by any model so far.
 * Replicate (arm 6, same line to 0.6B on the other box): 162 vs 175 of 432 at 0.6B (7%), 94 vs 99 at
   0.3B (5%).
+
+## 2026-12-05 11:00 UTC: RESULT - the fit goal is MET: one 4x-wide distilled student finishes 40 of its 48 training maps (gen1 fit series)
+
+* Goal (fixed in PLAN 191c7e7d): >= 39 of 48 training maps finished in >= 2 of the last 3 greedy
+  evals. MET by arm 5 gen2_w4v0 at 1.5B (40 maps; 29 at >= 6/9; 260 of 432 runs; kl_cat 0.126) and
+  by arm 6 gen1_w4v0lr at 1.2B (40 maps; 29 at >= 6/9; 275 of 432; kl_cat 0.118; its lr already
+  down to 1.2e-4 of 3e-4). Arm 5 at 1.2B: 36 maps, 255 runs. The teachers: 48 maps, 408 runs.
+* The recipe (generic, the same on every map): per-map teachers checked on the run's own code
+  (>= 6/9); a student 4x the teachers' width (emb 2048, hidden 1792, conv x4; ~76M parameters vs
+  4.8M), the teachers built in their own networks; pure distillation with NO value term
+  (--distill-vcoef 0); DAgger drive 0.5 -> 0 over 1e9; v14's line otherwise. Gains, matched steps:
+  width 1x -> 2x 3.4x the runs at 0.9B (20 -> 67), no value term 2.3x again (67 -> 152 at 0.9B),
+  2x -> 4x 2.2x at 0.3B (45 -> 99); the view-fit flag no gain; the lr decay +8% at 1.2B (inside
+  the ~5-7% replicate noise, every measure the same way) - its 1.5B end is pending.
+* Still never finished at 1.5B (arm 5, 8): arcs, gi_zelda_final, hollow_lite, lostgarden_big,
+  volcanic, unitfarmer1, princessburglar_b26, sidistic.
+* GENERALISATION (step 2): 0 finishes on the 9 held-out maps in EVERY pass of EVERY model
+  (baseline, 2x, 3x, 4x, raw and ema0; ~2,000 held-out episodes). Best field share per pass mostly
+  20-50%, single episodes up to 72% (zinho) and 65% (left_turn_wall_sym); no trend with fit.
+  Fitting 48 maps does not by itself transfer to these 9.
+* Arm 5 stopped at 1.61B; its ckpt_latest pulled to ~/ar_m2/runs/gen/gen2_w4v0 (md5 a65fcbb3) with
+  its zero-shot recordings; also pulled: gen1_base, gen1_w2v0, gen1_w3v0 ckpt_latest. Arm 6 runs to
+  its 1.5B end (lr 3e-5) on the gen1 box. Credit ~$18 at 10:40 UTC.
