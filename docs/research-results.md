@@ -53872,3 +53872,20 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   over, restamped, md5-checked; no re-bake): arm 1's line + --distill-vcoef 0 (the trunk fits the
   teachers' policies only). Read at matched steps against arm 1 (0.3 / 0.6 / 0.9 / 1.2B). The value
   head is then untrained; nothing in a --distill-rl 0 run reads it.
+
+## 2026-12-05 00:45 UTC: arm 1 stopped at its plateau; arms 2 and 3 launched (gen1 fit series)
+
+* Arm 1 gen1_w2 (2x wide) stopped at 1.72B: training-map finishes 27 / 55 / 67 / 85 / 79 of 432 at
+  0.3 / 0.6 / 0.9 / 1.2 / 1.5B (17-18 maps), kl_cat 0.381 / 0.366 / 0.354 / 0.338 / 0.335; held out
+  0/81 at every pass (raw and ema0). A plateau near 80 of 432, far from ">= 39 of 48 maps".
+  Kept on the gen1 box (runs/gen1_w2, zs_w2).
+* Second-box incidents: a capped 5090 (166 vs 234 TFLOPS, blocklisted by deploy), then 64157256
+  went offline during the trainer's liveness check (machine 143672 blocklisted as unreliable by
+  hand: the instance was gone). A fresh box's bundle must be based on origin/mm/experts 94fad2da
+  (the local mm/experts 9f13a927 was never pushed).
+* Arm 2 = arm 1 + --distill-vcoef 0, now on the gen1 box as gen1_w2v0 (mm/gen 5d8b5800).
+* Arm 3 = arm 1 + --distill-view-fit teacher (mm/gen 5d8b5800: the view-mean error of each row
+  weighed by ITS teacher's sigma instead of the student's one global sigma; the logged kl_view is
+  still the KL; unit tests + trainer smoke passed on the gen1 box), on a new box 2 as gen2_w2vf.
+* Both read at matched steps against arm 1 (0.3 / 0.6 / 0.9 / 1.2B); the better one(s) combined
+  next. Credit $31.61 at 00:41 UTC.
