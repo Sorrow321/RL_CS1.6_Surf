@@ -53889,3 +53889,14 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   still the KL; unit tests + trainer smoke passed on the gen1 box), on a new box 2 as gen2_w2vf.
 * Both read at matched steps against arm 1 (0.3 / 0.6 / 0.9 / 1.2B); the better one(s) combined
   next. Credit $31.61 at 00:41 UTC.
+
+## 2026-12-05 02:10 UTC: CORRECTION - gen1 baseline eval numbers were read one eval late
+
+* The per-map eval cells are carried forward on every progress row and an eval records map by map
+  over a few minutes, so a row read right at an eval's start still holds the previous eval. Read
+  20M steps after each eval's start, the baseline gen1_s1 (gen1_base) is: 0.30B 1 map / 5 of 432,
+  0.60B 2 maps / 9, 0.90B 5 maps / 20; its 1.2B eval never completed (stopped at 1.2025B). The
+  entries cfb049de, 191c7e7d and a1f863c4 gave "5 / 9 / 9 / 20 at 0.3 / 0.6 / 0.9 / 1.2B"; the right
+  matched comparison is arm 1 (2x wide) 27 / 55 / 67 vs baseline 5 / 9 / 20 at 0.3 / 0.6 / 0.9B
+  (3.4x at 0.9B, not 7x). Arm 1's own numbers were read late enough and stand (27 / 55 / 67 / 85 /
+  79); arm 2 at 0.3B: 10 maps / 45 of 432. kl_cat readings are unaffected (not eval cells).
