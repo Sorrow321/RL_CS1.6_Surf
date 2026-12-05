@@ -54063,3 +54063,33 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   bom falls to the search with any of the three policies.
 * Running: mmg_S1c's search on the 5 maps the 4x student's search did not finish (left_turn,
   left_turn_wall, left_turn_wall_sym, edgeflow_blue100 - near its own blue200 -, one_wave).
+
+## 2026-12-05 13:45 UTC: RESULT (step 3, complete) + END of the generalisation series' fit + search phase; NO box up
+
+* Step 3, one field-scored auto_spine search per held-out map (v14 flags; each policy's own greedy
+  frontier; one draw each; seconds when finished, else the line's end d from the goal):
+    map                 4x student (48 maps)   mmg_S1c ema0 (7 maps)       teacher-size student
+    left_turn_curve     FIN 13 s               FIN 68 s                    FIN 256 s
+    zinho               FIN 31 s               FIN 16 s                    NO, 15,887
+    bom                 FIN 12 s               FIN 5 s                     FIN 5 s
+    left_turn           3,880                  24 (beam + 2 GE stages)     -
+    left_turn_wall      4,048                  5,470                       -
+    left_turn_wall_sym  2,847                  3,333                       -
+    one_wave            18,289                 19,353                      -
+    edgeflow_blue200    86                     FIN 4 s (ITS training map)  142
+    edgeflow_blue100    1,757                  FIN 3 s (greedy finishes)   -
+  On the 7 maps unseen by both: each finishes the same 3; of the other 4 the 4x student's line ends
+  nearer on 3, mmg's on 1 (left_turn, 24 u) - one draw each, no ranking.
+* Reading for the user's program: (1) one distilled policy CAN hold most of its training maps once
+  it is wide enough and fits only the teachers' actions (36 of 48 at >= 6/9); (2) it does NOT fly
+  unseen maps zero-shot (0 finishes in ~2,000 held-out episodes, every model); (3) test-time search
+  with a competent policy as the proposal finishes 3 of 9 unseen maps in about a minute each, but the
+  48-map student is no better a proposal than the 7-map RL agent; a weak student is worse. The
+  search, not the breadth of distillation, carries the held-out finishes. Step 4 (reshape the
+  observation / action spaces for the supervised setting) is the user's next call.
+* Ops: boxes released (gen1 64073955 at 13:41 UTC after pulling step3.tgz, md5 bab1dbfe, to
+  ~/ar_m2/runs/gen/step3; gen2 boxes earlier); the RTX_5090 cap back at 0.60 in the daemon policy
+  and wt/gen's config, the fleet daemon restarted (one, pid 3157464). Kept on the droplet:
+  ~/ar_m2/runs/gen/{gen1_w4v0lr/ckpt_final.pt (eb8b3b11), gen2_w4v0, gen1_w3v0, gen1_w2v0,
+  gen1_base}/ckpt_latest.pt, the synced progress / zero-shot files, step3/. Code: mm/gen (local, not
+  pushed) 7abdd9b0, 583ebd41, 4f3ef36d, 2ac1f872, 5d8b5800, 37c10f9a.
