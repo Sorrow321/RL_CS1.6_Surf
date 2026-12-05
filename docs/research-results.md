@@ -53914,3 +53914,21 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
 * Arm 3 re-based: arm 2 + --distill-view-fit teacher (run gen2_w2v0vf, a new box 2; hybrid P/E
   Intel CPUs excluded from the rent filter after the i7-14700K box ran this line at 0.58x).
   Read against arm 2 at matched steps. Credit $29.72 at 02:20 UTC.
+
+## 2026-12-05 04:00 UTC: RESULT arm 2 (stopped at its plateau) + arm 3 interim + PLAN arm 4 (3x wide)
+
+* Arm 2 gen1_w2v0 (2x wide + --distill-vcoef 0), evals read 2e7 steps after their start:
+  0.3B 10 maps / 45 of 432, 0.6B 22 / 99, 0.9B 30 / 152 (16 at >= 6/9, 22 in >= 2 of the last 3),
+  1.2B 29 / 155 (14 at >= 6/9, 27 in >= 2 of the last 3); kl_cat 0.342 / 0.278 / 0.259 / 0.247.
+  The BEST student so far (kept: runs/gen1_w2v0 ckpt_1000341504.pt + ckpt_latest.pt at ~1.26B);
+  stopped at 1.26B, the runs plateaued (152 -> 155). Never finished at 1.2B (19): princessburglar_b26,
+  saturday, sidistic, sabuleum, cannonball, lostgarden_big, volcanic, chess, unitfarmer1, quickfizz,
+  arcs, celestial, latebra, ing, unitfarmer2, jive, century_final, gi_zelda_final, rapira - mostly
+  the long maps. Held out: 0/81 at 0.30, 0.61, 0.91, 1.0 (raw and ema0), 1.23B; best field share
+  up to 54% (blue100), flat.
+* Arm 3 gen2_w2v0vf (arm 2 + --distill-view-fit teacher), box 2 (Threadripper PRO 99xx, ~104k
+  steps/s): 0.3B 8 maps / 36 of 432 (arm 2: 10 / 45); kl_cat 0.438 (arm 2: 0.342), agree 0.714 (arm
+  2: 0.742) - the precision-weighted view term takes more of the trunk. Read again at 0.6 / 0.9B.
+* Arm 4 gen1_w3v0 = 3x wide (--emb 1536 --hidden 1344 --conv-mult 3; ~43M parameters vs the
+  2x student's 19.1M and a teacher's 4.8M) + --distill-vcoef 0, on the gen1 box (its GPU ran the
+  2x student at 28%). Read against arm 2 at matched steps. Credit $27.76 at 03:53 UTC.
