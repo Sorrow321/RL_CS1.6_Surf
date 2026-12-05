@@ -54044,3 +54044,22 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
 * Running: the control - the same search with the teacher-size student (gen1_base) and with
   mmg_S1c's weight average on curve, zinho, bom and blue200 - to tell the student's share of these
   finishes from the search's own.
+
+## 2026-12-05 13:10 UTC: RESULT (step 3, control) - the search does most of the work; the 48-map student is not better than the 7-map agent on these maps
+
+* The same single search (ttsearch.sh, same flags, each policy's own greedy frontier from its own 9
+  greedy episodes) with two other proposal policies, on the maps the 4x student's search finished
+  plus blue200 (one draw each; search seconds, or the end d when not finished):
+    map               4x student      teacher-size student   mmg_S1c ema0 (7-map RL agent)
+    left_turn_curve   13 s            256 s                  68 s (70 s on 2026-11-22)
+    zinho             31 s            NO (15,887 u, 372 s)   16 s
+    bom               12 s            5 s                    5 s
+    edgeflow_blue200  NO (86 u)       NO (142 u)             4 s - one of ITS training maps
+  Greedy alone, none of the three finishes any of curve / zinho / bom (0/9 each).
+* Reading: with a competent proposal policy the field-scored search finishes these unseen maps in
+  about a minute; a weak policy (the teacher-size student, 5 of 48 training maps) fails zinho and is
+  20x slower on curve; the 48-map 4x student is NOT clearly better than the 7-map agent (faster on
+  curve, slower on zinho, the same on bom - one draw each, so no ranking between those two).
+  bom falls to the search with any of the three policies.
+* Running: mmg_S1c's search on the 5 maps the 4x student's search did not finish (left_turn,
+  left_turn_wall, left_turn_wall_sym, edgeflow_blue100 - near its own blue200 -, one_wave).
