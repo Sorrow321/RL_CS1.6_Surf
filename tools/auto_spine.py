@@ -163,6 +163,10 @@ def beam(a, out: Path, branch_tick: int = 0, tag: str = None):
            "--greedy-envs", a.greedy_envs, "--allow-nonfinisher", "--save-frontier",
            "--skip-gate", "--route-file", "none", "--max-ticks", a.beam_ticks,
            "--torch-seed", a.seed, "--log-every", 5, "--out-dir", bd]
+    if a.maxvel:
+        # the searched map's own cap (a held-out map is not in the checkpoint's maxvel_maps; on a
+        # training map it is that entry's value, so the physics is the same)
+        cmd += ["--maxvel", a.maxvel]
     if getattr(a, "explorer", "beam") == "mcts":
         # --explorer mcts: the same beam_tas call (checkpoint-faithful core, --save-frontier's
         # exact replay) with the population beam replaced by the MCTS
@@ -212,6 +216,8 @@ def mc(a, out: Path, tag: str = "mc"):
            "--skip-gate", "--route-file", "none", "--max-ticks", ticks,
            "--torch-seed", a.seed, "--log-every", 5, "--out-dir", bd,
            "--elite-frac", "1.0", "--keys-temp", f"{float(a.mc_keys_temp):g}"]
+    if a.maxvel:
+        cmd += ["--maxvel", a.maxvel]
     rc = run(cmd, out / f"{tag}.log", a.timeout)
     f = bd / "beam_frontier.npz"
     if not f.exists():

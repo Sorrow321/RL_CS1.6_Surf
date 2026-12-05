@@ -2321,6 +2321,10 @@ def main():
                          "actual return's horizon; the critic's own is ~20 s)")
     ap.add_argument("--az-minutes", type=float, default=20.0)
     ap.add_argument("--az-log-every", type=int, default=20)
+    ap.add_argument("--maxvel", type=float, default=None,
+                    help="the searched map's sv_maxvelocity, for a map the checkpoint never "
+                         "trained on (its maxvel_maps has no entry for it: a held-out map); every "
+                         "core this run builds uses it. Default: the checkpoint's own value")
     ap.add_argument("--mcts", action="store_true",
                     help="PUCT over macro-actions rooted on the policy's own greedy line "
                          "(tools/mcts_search.py); --save-frontier writes its best line. "
@@ -2422,6 +2426,13 @@ def main():
 
     ck = torch.load(args.ckpt, map_location="cpu", weights_only=False)
     cfg = ck.get("config") or {}
+    if args.maxvel is not None:
+        # --maxvel: build_sim reads cfg_maxvel, which falls back to the run-wide value
+        # without the per-map table
+        cfg = dict(cfg, maxvel=float(args.maxvel))
+        cfg.pop("maxvel_maps", None)
+        print(f"--maxvel {args.maxvel:g}: every core of this run steps sv_maxvelocity "
+              f"{args.maxvel:g}", flush=True)
     step = int(ck.get("global_step", 0))
     if cfg.get("reward") != "race":
         raise SystemExit("beam_tas needs a race checkpoint (goal-box "
