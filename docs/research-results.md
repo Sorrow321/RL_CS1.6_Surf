@@ -54006,3 +54006,19 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
 * Arm 5 stopped at 1.61B; its ckpt_latest pulled to ~/ar_m2/runs/gen/gen2_w4v0 (md5 a65fcbb3) with
   its zero-shot recordings; also pulled: gen1_base, gen1_w2v0, gen1_w3v0 ckpt_latest. Arm 6 runs to
   its 1.5B end (lr 3e-5) on the gen1 box. Credit ~$18 at 10:40 UTC.
+
+## 2026-12-05 12:10 UTC: RESULT - the final distilled student (4x wide, lr decayed): 36 of 48 training maps at >= 6/9, 318 of 432 runs
+
+* gen1_w4v0lr ckpt_final (1.5B; 4x wide, --distill-vcoef 0, lr 3e-4 -> 3e-5 from 0.6B to 1.5B; md5
+  eb8b3b11, kept at ~/ar_m2/runs/gen/gen1_w4v0lr/ckpt_final.pt), recorded on all 48 training maps
+  with the teacher check's own protocol (record_ckpt, 9 greedy episodes, seed 1, each map's maxvel):
+  42 maps finished at least once, 36 at >= 6/9 (75%), 318 of 432 runs (73.6%) - the teachers: 48,
+  48, 408 (94.4%). Never finished (6): arcs, gi_zelda_final, lostgarden_big, princessburglar_b26,
+  src_cannonball, src_sidistic.
+* The lr decay at its end: arm 5 (constant lr) at its 1.5B eval had 40 maps, 29 at >= 6/9, 260 runs
+  - the decay adds ~22% of the runs and 7 reliable maps, well above the ~5-7% replicate noise.
+* The recipe, step 1 of the user's program done: one network distilled from 41 per-map teachers
+  reliably flies 36 of their 48 maps. Step 2 (zero-shot) stays at 0 finishes on all 9 held-out maps
+  for every model, this one included (ckpt_final raw and ema0: 0/81 each). Step 3 (test-time search
+  with this student as the proposal policy) runs next on the gen1 box: tools/auto_spine.py with the
+  training loop's v14 search flags, one search per held-out map from the true start.
