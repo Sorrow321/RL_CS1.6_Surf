@@ -53958,3 +53958,15 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   to 0.6B, then the learning rate falls linearly to 3e-5 at 1.5B. Arm 2 plateaued while its kl_cat
   still fell slowly - a constant lr over 48 conflicting targets is the suspected floor. Read against
   arm 5 at 0.9 / 1.2 / 1.5B. Held out: 0/81 at every pass so far (arm 5 at 0.32B included).
+
+## 2026-12-05 07:40 UTC: NOTE - a matched replicate (run-to-run noise ~5%) and arm 5 at 0.6B
+
+* Arms 5 (gen2_w4v0, box 2) and 6 (gen1_w4v0lr, box 1) run the SAME line until 0.6B (arm 6's lr
+  decay starts there), on two boxes: at 0.3B 99 vs 94 of 432 runs, 19 vs 20 maps, 9 vs 9 at >= 6/9,
+  kl_cat 0.259 vs 0.243. Run-to-run noise at a matched point is ~5% on the run count - far below the
+  width steps (2x / 3x / 4x: 45 / 75 / 99 at 0.3B), which stand.
+* Arm 5 (4x wide + --distill-vcoef 0) at 0.6B: 32 maps (66.7%), 16 at >= 6/9, 175 of 432 runs;
+  kl_cat 0.169, agree 0.816 (3x at 0.6B: 149; 2x: 99, its plateau 155). Never finished at 0.6B
+  (16): quickfizz, sidistic, princessburglar_b26, lostgarden_big, sabuleum, cannonball, arcs, ing,
+  latebra, unitfarmer1, gi_zelda_final, freeland, celestial, unitfarmer2, century_final,
+  hollow_lite. Held out: 0/81 at 0.32 and 0.62B.
