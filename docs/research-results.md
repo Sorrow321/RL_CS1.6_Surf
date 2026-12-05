@@ -53970,3 +53970,16 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   (16): quickfizz, sidistic, princessburglar_b26, lostgarden_big, sabuleum, cannonball, arcs, ing,
   latebra, unitfarmer1, gi_zelda_final, freeland, celestial, unitfarmer2, century_final,
   hollow_lite. Held out: 0/81 at 0.32 and 0.62B.
+
+## 2026-12-05 09:25 UTC: arm 5 (4x wide) at 1.2B - 36 of 48 maps in >= 2 of the last 3 evals, the goal (39) within reach
+
+* gen2_w4v0 (4x wide + --distill-vcoef 0, constant lr): 0.3B 99 / 0.6B 175 / 0.9B 239 / 1.2B 255 of 432
+  runs; maps finished at the eval 19 / 32 / 37 / 41; at >= 6/9 9 / 16 / 28 / 26; in >= 2 of the
+  last 3 evals - / 19 / 32 / 36 (goal 39); kl_cat 0.259 / 0.169 / 0.147 / 0.128, agree 0.779 / 0.816
+  / 0.831 / 0.842. Never finished at 1.2B (7): sidistic, cannonball, lostgarden_big,
+  princessburglar_b26, unitfarmer1, gi_zelda_final, hollow_lite (celestial now 6/9).
+* Held out: 0/81 at 0.32, 0.62, 0.92, 1.0 (raw and ema0), 1.24B. Best field share per pass mostly
+  in the same 20-50% band as every smaller student; single episodes at 72% (zinho, 1.0B raw) and
+  56% (blue200, 1.24B). No finish on any held-out map by any model so far.
+* Replicate (arm 6, same line to 0.6B on the other box): 162 vs 175 of 432 at 0.6B (7%), 94 vs 99 at
+  0.3B (5%).
