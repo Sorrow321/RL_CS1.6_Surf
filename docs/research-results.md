@@ -53932,3 +53932,16 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
 * Arm 4 gen1_w3v0 = 3x wide (--emb 1536 --hidden 1344 --conv-mult 3; ~43M parameters vs the
   2x student's 19.1M and a teacher's 4.8M) + --distill-vcoef 0, on the gen1 box (its GPU ran the
   2x student at 28%). Read against arm 2 at matched steps. Credit $27.76 at 03:53 UTC.
+
+## 2026-12-05 05:10 UTC: RESULT arm 3 (no gain, stopped), arm 4 interim (3x wide wins again), PLAN arm 5 (4x wide)
+
+* Arm 3 gen2_w2v0vf (arm 2 + --distill-view-fit teacher): 0.3B 8 maps / 36 of 432 (arm 2: 10 / 45),
+  0.6B 20 / 96, 7 at >= 6/9 (arm 2: 22 / 99, 10); kl_cat 0.327 vs 0.301 at 0.6B. No gain at matched
+  steps - stopped at ~0.7B (kept on box 2: runs/gen2_w2v0vf, zs_w2v0vf). Weighing each view-mean
+  error by its own teacher's precision is not what limits the fit; the flag stays (default off).
+* Arm 4 gen1_w3v0 (3x wide + --distill-vcoef 0) at 0.3B: 18 maps (5 at >= 6/9), 75 of 432 runs -
+  arm 2 (2x) at 0.3B: 10 maps, 45 runs; kl_cat 0.280 vs 0.342, agree 0.766 vs 0.742; 91k vs 108k
+  steps/s (0.85x). Capacity is still the main limit: teacher size -> 2x -> 3x keeps paying.
+  Held out 0/81 at 0.33B.
+* Arm 5 gen2_w4v0 = 4x wide (--emb 2048 --hidden 1792 --conv-mult 4, ~76M parameters) +
+  --distill-vcoef 0 on box 2: does the width trend go on. Read against arms 4 and 2 at matched steps.
