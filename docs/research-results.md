@@ -54022,3 +54022,25 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   for every model, this one included (ckpt_final raw and ema0: 0/81 each). Step 3 (test-time search
   with this student as the proposal policy) runs next on the gen1 box: tools/auto_spine.py with the
   training loop's v14 search flags, one search per held-out map from the true start.
+
+## 2026-12-05 12:50 UTC: RESULT (step 3, first pass) - test-time search with the distilled student finishes 3 of the 9 held-out maps in seconds
+
+* Protocol (gen/ttsearch.sh, mm/gen 37c10f9a): per held-out map, ONE tools/auto_spine.py search with
+  the training loop's own v14 flags (explorer mcts 6 min, Monte Carlo 4096 envs, Go-Explore fallback 5
+  min, gain 200, energy 150, the run's --auto-spine-args), from the TRUE start, the frozen final student
+  (gen1_w4v0lr ckpt_final) as the proposal policy, scored by the map's own goal field; --greedy-d =
+  the student's own greedy frontier from its zero-shot recordings. No training, no demo; the
+  student's untrained critic is never read (beam / tree / MC score by the field). A search returns at
+  the first stage whose line beats the greedy frontier by 200 u (one step of the training loop's
+  search -> curriculum cycle, not a search to the finish).
+* FINISHED: surf_left_turn_curve in 13 s (a 10.82 s line; tree stage, 26 waves, 53k nodes; the
+  seven-map agent's search needed 70 s for a 16.64 s line on 2026-11-22), surf_zinho in 31 s (26.59 s
+  line), surf_bom in 12 s (8.55 s line) - each replayed exactly (replay_ok), the next tick's hull
+  overlaps the zone's finish box (zinho and bom: func_button boxes padded 192 u). The student's
+  greedy frontier there: 5,152 / 17,252 / 7,705 u from the goal.
+* NOT finished (end d vs the greedy frontier): edgeflow_blue200 86 vs 1,597 (beam + GE, 516 s),
+  edgeflow_blue100 1,757 vs 2,043 (369 s), left_turn_wall_sym 2,847 vs 5,449 (369 s), left_turn
+  3,880 vs 4,232 (696 s), left_turn_wall 4,048 vs 5,746 (707 s), one_wave 18,289 vs 23,364 (369 s).
+* Running: the control - the same search with the teacher-size student (gen1_base) and with
+  mmg_S1c's weight average on curve, zinho, bom and blue200 - to tell the student's share of these
+  finishes from the search's own.
