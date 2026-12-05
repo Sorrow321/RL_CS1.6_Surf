@@ -54146,3 +54146,24 @@ beat more records if the record were measured with our start and finish?); analy
   box (~1 h) would put every map on today's rule.
 * For the paper: compare with records on trigger maps (our clock = the game's clock); on button maps
   compare with the record line timed on our clock, never with the official time.
+
+2026-12-05 17:55 UTC: NOTE - video: AI vs the record on the 10 maps where the agent is faster on our
+clock (the user: agent POV, human POV, bird's-eye view, camera smoothing on); render box up for review
+
+* Clips, ordered by margin: freeland, sabuleum, lostgarden_big, whatever, floatstation, src_sidistic,
+  petrus_lite, sg_guater, ph_xd, prechasm; 9 min 14 s; 1080p60 (md5 e6eb2f2a), 720p (bc1a8a14) and a
+  480p preview (b6db31cf) in ~/ar_m2/render10/video/. Each map: the AI's fastest recorded finish in
+  table.json vs the record demo at its own frames (display only, CLAUDE.md section 0). prep_render.py
+  fixes both clocks in the recordings' headers (last touch of our start zone -> our finish, one rule for
+  both runs), so the video shows exactly the table's times. Live gap by geodesic progress
+  (gap_field.py: the record's first arrival at the AI's best goal-field distance); projecting the AI on
+  the record's path fails where the routes differ - on sabuleum the AI takes a different, shorter
+  corridor (worth an in-game check). Display smoothing of the AI camera only (yaw sigma 0.10 s, pitch
+  0.25 s, pitch eased up to 20 deg toward the record's at the same spot); positions as recorded,
+  interpolated between ticks; stated in every frame's footer. Five of the ten (freeland,
+  lostgarden_big, whatever, floatstation, ph_xd) use the old 192 u button box their runs ended on (the
+  footer says so); under today's rule floatstation and ph_xd do not finish.
+* Render: kit ~/ar_m2/render10 (vs_wr.py = the za_loop renderer + clocks fixed by the recordings,
+  render10.py, setup_r10.sh); box 64272062 (agent wrv-render, RTX 5080, $0.241/h, rented on a one-off
+  relaxed copy of wt/experts' rental filters, restored right after; native NVIDIA EGL); 10 maps in
+  ~15 min. Kept up until the user approves the video, deadline 20:25 UTC.
