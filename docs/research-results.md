@@ -53945,3 +53945,16 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   Held out 0/81 at 0.33B.
 * Arm 5 gen2_w4v0 = 4x wide (--emb 2048 --hidden 1792 --conv-mult 4, ~76M parameters) +
   --distill-vcoef 0 on box 2: does the width trend go on. Read against arms 4 and 2 at matched steps.
+
+## 2026-12-05 06:25 UTC: RESULT arm 5 interim (4x wide), arm 4 stopped, PLAN arm 6 (4x wide + lr decay)
+
+* Width at matched steps (all --distill-vcoef 0, the same 48 maps and teachers), 0.3B:
+  2x 45 / 3x 75 / 4x 99 of 432 runs; maps at >= 6/9: 4 / 5 / 9; kl_cat 0.342 / 0.280 / 0.259;
+  steps/s 108k / 91k / 79k. 4x is ahead per wall-clock too (0.73x the speed, 2.2x the runs).
+  GPU memory: 23.4 / 24.6 / 26.4 GiB of 31.35 - wider still (6x) would likely run out.
+* Arm 4 (3x) stopped at ~0.82B: 0.3B 75, 0.6B 149 of 432 (27 maps, 14 at >= 6/9; arm 2 at 0.6B:
+  99). Dominated by arm 5. Kept on the gen1 box (runs/gen1_w3v0, zs_w3v0).
+* Arm 6 gen1_w4v0lr = arm 5 + --lr-final 3e-5 --anneal-start 6e8, --steps 1.5e9: identical to arm 5
+  to 0.6B, then the learning rate falls linearly to 3e-5 at 1.5B. Arm 2 plateaued while its kl_cat
+  still fell slowly - a constant lr over 48 conflicting targets is the suspected floor. Read against
+  arm 5 at 0.9 / 1.2 / 1.5B. Held out: 0/81 at every pass so far (arm 5 at 0.32B included).
