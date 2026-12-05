@@ -54093,3 +54093,56 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   ~/ar_m2/runs/gen/{gen1_w4v0lr/ckpt_final.pt (eb8b3b11), gen2_w4v0, gen1_w3v0, gen1_w2v0,
   gen1_base}/ckpt_latest.pt, the synced progress / zero-shot files, step3/. Code: mm/gen (local, not
   pushed) 7abdd9b0, 583ebd41, 4f3ef36d, 2ac1f872, 5d8b5800, 37c10f9a.
+
+2026-12-05 17:10 UTC: RESULT - the human record lines timed on OUR clock (the user's question: would we
+beat more records if the record were measured with our start and finish?); analysis only, NO box
+
+* The user (2026-12-05): download the record demo of every map we finish, run the record line
+  through our simulator's start and finish, and compare our best with THAT number instead of the
+  official time. Demos are measurement only (CLAUDE.md section 0): nothing trained on them.
+* Method (scratchpad wrclock/, copied to ~/ar_m2/runs/wrclock/: fetch.py, clock.py, wr_time.py,
+  ours*.py, table.py, the *.jsonl results, table.json, table.txt): speedrun.eu's fastest demo per map
+  (row 1 = the record itself on every map), parsed by tools/demo/parse_hldemo.py under python -I. The
+  demo's origin at the end of each move goes through ONE timing rule shared with our agent's
+  recordings: from the LAST touch of our start zone (surfgym.wrclock.StartZone) to the FIRST move
+  that completes our finish (the core's goal test: button = origin within 64 u of the button box;
+  trigger = its clip hull, or the swept hull-grown box). The record's time base is the summed
+  usercmd msec of its moves (movement time, what our clock counts). Our side: every greedy
+  evaluation each map's runs recorded (training evals, consolidation exact-weight tests, jive's
+  record ablation, mmg_S1c's evals for the benchmark maps), re-scored on today's zone files. 81 maps:
+  63 farm, 12 expert stage, 6 benchmark (blue200 is the user's own map: no record).
+* Validation: on the 34 maps with a trigger start and a trigger finish, the record line on our clock
+  is 0.00-0.16 s under the official time (median 0.05 s); on the 3 with a trigger start and a button
+  finish, 0.02-0.07 s. Our clock IS the game's clock on trigger maps, and the demos and the time
+  base are read right. Every demo ends ~2.0 s after our finish fires, button maps included
+  (presumably the recorder's fixed post-roll): our button finish lands about where the human presses.
+* Button start + button finish (42 maps): the record line is 0.19-1.72 s FASTER on our clock (median
+  0.69 s). Our clock starts when the runner leaves the 192 u padded box around the start button,
+  about a second after his press. (d, lastdrop, pyk_yougi: the route passes back through that box,
+  so the clock restarts mid-run, 3.4-8.1 s later; not comparable.)
+* Answer to the user: NO - timing the record on our clock gives FEWER records, not more. Of 61 maps
+  where the agent and the record line are timed the same way (no flag), our best run is under the
+  OFFICIAL time on 18 and under the record line ON OUR CLOCK on 10. The 8 that drop out are all button
+  maps: budna, excessus, gordonsway, hard, hopee_v2, od, quickfizz, skyscrapers_final.
+* Under the record line with the game's own zones and the servers' physics settings (7.67 ms tick,
+  airaccelerate 100, maxvelocity 3500 or never reached): sabuleum 41.01 vs 45.14 s (that eval's
+  median 44.28), src_sidistic 110.77 vs 115.92 (all 9 runs of the eval under), petrus_lite 26.52 vs
+  27.73 (all 8 under), sg_guater 22.39 vs 23.33 (all 9 under), prechasm 15.20 vs 15.54 (best only,
+  median 16.05). Button maps on the OLD 192 u finish box their runs were recorded under (rule 1, both
+  sides): freeland 34.03 vs 37.81, lostgarden_big 146.27 vs 159.00, whatever 22.09 vs 23.93,
+  floatstation 8.08 vs 8.70, ph_xd 26.11 vs 27.10. Under TODAY's rule floatstation and ph_xd do not
+  finish (gen check 2026-12-04: 0/9); freeland, lostgarden_big and whatever likely stay under (gen
+  check spawn-clock bests 36.90 / 148.70 / 22.00 vs record lines 37.94 / 159.18 / 24.07; estimate,
+  trajectories not kept). Simulation only: a record claim needs an in-game replay.
+* Defects found, NOT fixed: (1) surf_src_celestial has TWO stop triggers (*142, *143); our zones list
+  only *142, and the record finishes through *143 (34.67 s on our clock) while our agent trained
+  toward *142 (40.25 s); (2) mmg_S1c ran cannonball, celestial, petrus_lite and sidistic at maxvel
+  4000 (servers: 3500); it binds only on cannonball (axis speeds up to 4000 on 7,798 ticks of its
+  best run); (3) surf_princessburglar_b26: the agent's runs never touch the start trigger (spawn
+  clock 67.12 vs the record line 75.18), so our spawn may lie past the start zone - check before any
+  comparison; (4) on 9 button maps our runs never touch our start box (spawn away from the start
+  button): no like-for-like time; (5) most button-map recordings predate ZONE_RULE 3 (2026-12-02) and
+  are compared on the rule they were recorded under (both sides); re-recording the teachers on one
+  box (~1 h) would put every map on today's rule.
+* For the paper: compare with records on trigger maps (our clock = the game's clock); on button maps
+  compare with the record line timed on our clock, never with the official time.
