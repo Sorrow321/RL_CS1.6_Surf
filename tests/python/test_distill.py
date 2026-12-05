@@ -166,6 +166,55 @@ def test_the_semantic_check_names_what_differs():
     assert D.unseen_maps(t, ["a", "b", "c"]) == ["c"]
 
 
+def test_view_fit_teacher_weighs_each_mean_by_its_teachers_sigma():
+    torch.manual_seed(0)
+    B, Z = 6, 2
+    pad_t = torch.randn(B, 3, 4)
+    pad_s = torch.randn(B, 3, 4)
+    v = torch.zeros(B)
+    mu_t = torch.randn(B, Z)
+    ls_t = torch.log(torch.tensor([0.04, 0.3])).expand(B, Z).clone()
+    ls_t[:3] = torch.log(torch.tensor([0.12, 0.05]))          # two teachers, two precisions
+    out = {}
+    for fit in ("kl", "teacher"):
+        mu_s = (mu_t + 0.1 * torch.randn(B, Z, generator=torch.Generator().manual_seed(1))
+                ).requires_grad_(True)
+        ls_s = torch.log(torch.tensor([0.1, 0.4])).requires_grad_(True)
+        kl, kv, vm, ag, rows = D.terms(pad_t, pad_s, v, v, mu_t, mu_s, ls_t, ls_s,
+                                       per_row=True, view_fit=fit)
+        kv.backward()
+        out[fit] = (float(kv), rows.clone(), mu_s.grad.clone(), ls_s.grad.clone(), mu_s.detach())
+    # the logged value (and the per-map rows) is the KL either way
+    assert abs(out["kl"][0] - out["teacher"][0]) < 1e-6
+    assert torch.allclose(out["kl"][1], out["teacher"][1])
+    # teacher: d/dmu_s = (mu_s - mu_t) / s_t^2 / B, each row by ITS teacher's sigma
+    mu_s = out["teacher"][4]
+    want = (mu_s - mu_t) / (2.0 * ls_t).exp() / B
+    assert torch.allclose(out["teacher"][2], want, rtol=1e-4, atol=1e-6)
+    # ... and the student's sigma by log(s_s/s_t) + s_t^2 / (2 s_s^2) - 1/2 alone
+    ls_s = torch.log(torch.tensor([0.1, 0.4]))
+    want_ls = (1.0 - (2.0 * ls_t).exp() / (2.0 * ls_s).exp()).mean(0)
+    assert torch.allclose(out["teacher"][3], want_ls, rtol=1e-4, atol=1e-6)
+    # kl: the mean error weighed by the student's one sigma instead
+    want_kl = (mu_s - mu_t) / (2.0 * ls_s).exp() / B
+    assert torch.allclose(out["kl"][2], want_kl, rtol=1e-4, atol=1e-6)
+    # the student's sigma IS the teacher's: the same mean gradient; the split leaves the sigma
+    # where it is (0), while the KL widens it by the mean error: d/dls_s = -(mu_t - mu_s)^2 / s^2
+    one = torch.log(torch.tensor([0.1, 0.4]))
+    g = {}
+    for fit in ("kl", "teacher"):
+        mu_s = mu_t.clone().add_(0.05).requires_grad_(True)
+        ls_s = one.clone().requires_grad_(True)
+        D.terms(pad_t, pad_s, v, v, mu_t, mu_s, one.expand(B, Z), ls_s,
+                view_fit=fit)[1].backward()
+        g[fit] = (mu_s.grad, ls_s.grad)
+    assert torch.allclose(g["kl"][0], g["teacher"][0])
+    assert torch.allclose(g["teacher"][1], torch.zeros(Z), atol=1e-6)
+    assert torch.allclose(g["kl"][1], -(0.05 ** 2) / (2.0 * one).exp(), rtol=1e-3)
+    with pytest.raises(ValueError):
+        D.terms(pad_t, pad_s, v, v, mu_t, mu_t, ls_t, one, view_fit="mse")
+
+
 def test_a_teacher_is_built_from_its_own_network_keys():
     cfg = {"emb": 512, "hidden": 448, "trunk": "plain", "simba": True, "tower_depth": 2,
            "conv_mult": 1, "act_every": 4}
@@ -404,6 +453,31 @@ def test_the_refusals(teacher):
     fails("ds_x7", ["--distill", str(teacher), "--maxvel", "3500"], "speed cap on")
     # one teacher per map: every map of the run needs one
     fails("ds_x8", ["--distill", f"{_tag(MAPS[0])}={teacher}"], "no teacher for")
+    # the view-fit knob without a teacher
+    fails("ds_x9", ["--distill-view-fit", "teacher"], "--distill-* without --distill")
+
+
+@needs_two
+def test_view_fit_teacher_runs(teacher):
+    """--distill-view-fit teacher: the run says so, writes the key, the recorder accepts the
+    config, and the logged view KL stays finite"""
+    name = "ds_vfit"
+    try:
+        r, d = V.run_line(V.ROOT, name, _maps(), steps=IT * 4,
+                          extra=SM + ["--distill", str(teacher), "--distill-view-fit", "teacher"])
+        out = r.stdout + r.stderr
+        assert r.returncode == 0, out[-5000:]
+        assert "--distill-view-fit teacher" in out
+        cfg = json.loads((d / "run.json").read_text(encoding="utf-8"))["config"]
+        assert cfg["distill_view_fit"] == "teacher"
+        import record_ckpt
+        record_ckpt.audit_cfg(cfg)
+        head, rows = _csv(d / "progress.csv")
+        kv = _col(head, rows, "distill/kl_view")
+        assert kv and all(np.isfinite(kv)), kv
+    finally:
+        if not os.environ.get("DISTILL_KEEP"):
+            shutil.rmtree(V.ROOT / "runs" / name, ignore_errors=True)
 
 
 @needs_two

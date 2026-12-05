@@ -5814,6 +5814,13 @@ def main() -> None:
                     help="--distill: this run's own PPO loss (pg + vf x value + ent) times this, "
                          "beside the distillation terms (default 0: pure distillation, no "
                          "reward gradient)")
+    ap.add_argument("--distill-view-fit", default=None, choices=("kl", "teacher"),
+                    help="--distill, --view-continuous: what the view term's GRADIENT fits. kl "
+                         "(default) = the Gaussian KL, every mean error weighed by the "
+                         "student's ONE sigma; teacher = each row's mean error weighed by its "
+                         "own teacher's sigma, the student's sigma fitted apart (per-map "
+                         "teachers of different precision; surfgym/distill.terms). The logged "
+                         "kl_view is the KL either way")
     ap.add_argument("--distill-drive", type=float, default=None, metavar="BETA",
                     help="--distill: DAgger's beta - the share of every map's training envs "
                          "whose actions the TEACHER draws (its own untempered sampled policy) "
@@ -10211,7 +10218,8 @@ def main() -> None:
         # restored so a plain crash-resume goes on distilling from the same teacher
         for _k, _ty in (("distill", str), ("distill_ema", int), ("distill_coef", float),
                         ("distill_vcoef", float), ("distill_rl", float),
-                        ("distill_drive", float), ("distill_drive_steps", float)):
+                        ("distill_drive", float), ("distill_drive_steps", float),
+                        ("distill_view_fit", str)):
             if getattr(args, _k) is None and ck_cfg.get(_k) is not None:
                 setattr(args, _k, _ty(ck_cfg[_k]))
                 restored.append(f"{_k}={getattr(args, _k)}")
@@ -11191,15 +11199,18 @@ def main() -> None:
     if float(args.aug_noise) < 0.0 or int(args.aug_shift) < 0 or float(args.aug_coef) < 0.0:
         raise SystemExit("--aug-noise / --aug-shift / --aug-coef must be >= 0")
     _dk = ("distill_ema", "distill_coef", "distill_vcoef", "distill_rl", "distill_drive",
-           "distill_drive_steps")
+           "distill_drive_steps", "distill_view_fit")
     if not args.distill:
         if any(getattr(args, _k) is not None for _k in _dk):
             raise SystemExit("--distill-* without --distill (the teacher checkpoint)")
     else:
         for _k, _v in (("distill_coef", 1.0), ("distill_vcoef", 0.5), ("distill_rl", 0.0),
-                       ("distill_drive", 0.0)):
+                       ("distill_drive", 0.0), ("distill_view_fit", "kl")):
             if getattr(args, _k) is None:
                 setattr(args, _k, _v)
+        if args.distill_view_fit != "kl" and not args.view_continuous:
+            raise SystemExit("--distill-view-fit weighs the continuous view heads' means: it "
+                             "needs --view-continuous")
         if float(args.distill_coef) <= 0.0:
             raise SystemExit(f"--distill-coef {args.distill_coef:g}: the KL term is the "
                              "distillation, it needs a weight > 0")
@@ -16410,6 +16421,7 @@ def main() -> None:
     DIST_COEF = float(args.distill_coef) if DISTILL else 0.0
     DIST_VCOEF = float(args.distill_vcoef) if DISTILL else 0.0
     DIST_RL = float(args.distill_rl) if DISTILL else 0.0
+    DIST_VFIT = str(args.distill_view_fit) if DISTILL else "kl"
     distillmod = None                     # bound either way: mb_step closes over it
     # TEACH_SLOT: every slot's teacher network, in slot order; TEACH_ONE: the one network when a
     # single checkpoint teaches every map (the rollout then asks it once for the whole fleet)
@@ -16492,6 +16504,8 @@ def main() -> None:
                 f"(V - V_teacher)^2"
                 + (f" + {DIST_RL:g} x this run's PPO loss" if DIST_RL > 0.0
                    else " (pure distillation: no reward gradient)")
+                + ("; the view means fitted under each row's TEACHER sigma "
+                   "(--distill-view-fit teacher)" if DIST_VFIT == "teacher" else "")
                 + (f"; the teacher draws the actions of {float(args.distill_drive):.0%} of every "
                    "map's envs" + (f", falling to 0 at {float(args.distill_drive_steps):,.0f} "
                                    "steps" if args.distill_drive_steps else "")
@@ -18389,6 +18403,9 @@ def main() -> None:
         meta["config"]["distill_drive"] = float(args.distill_drive)
         if args.distill_drive_steps is not None:
             meta["config"]["distill_drive_steps"] = float(args.distill_drive_steps)
+        if args.distill_view_fit != "kl":
+            # written ONLY off the default: a kl run's config dump is the pre-flag one
+            meta["config"]["distill_view_fit"] = str(args.distill_view_fit)
     if args.goal_field_file:
         meta["config"]["goal_field_file"] = str(args.goal_field_file)
     if args.race_no_corner_cut:
@@ -22637,7 +22654,8 @@ def main() -> None:
                     _ct, _mt = split_view(t_logits)
                     d_kl, d_kv, d_vm, d_ag, d_rows = distillmod.terms(
                         packer.pad(_ct)[:, N_VIEW:], packer.pad(_cs)[:, N_VIEW:],
-                        t_value, value, _mt, _ms, b_tls[idx], policy.log_std(), per_row=True)
+                        t_value, value, _mt, _ms, b_tls[idx], policy.log_std(), per_row=True,
+                        view_fit=DIST_VFIT)
                 else:
                     d_kl, d_kv, d_vm, d_ag, d_rows = distillmod.terms(
                         packer.pad(t_logits), packer.pad(logits.float()), t_value, value,

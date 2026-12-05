@@ -141,7 +141,8 @@ def unseen_maps(teacher_cfg: dict, tags) -> list:
     return [t for t in tags if t not in seen]
 
 
-def terms(pad_t, pad_s, v_t, v_s, mu_t=None, mu_s=None, ls_t=None, ls_s=None, per_row=False):
+def terms(pad_t, pad_s, v_t, v_s, mu_t=None, mu_s=None, ls_t=None, ls_s=None, per_row=False,
+          view_fit="kl"):
     """The distillation terms on one minibatch -> (kl_cat, kl_view, v_mse, agree), scalars.
 
     ``pad_*`` (B, heads, bins) categorical logits padded with HeadPacker.pad's -1e30 slots (the
@@ -156,6 +157,14 @@ def terms(pad_t, pad_s, v_t, v_s, mu_t=None, mu_s=None, ls_t=None, ls_s=None, pe
     (row, categorical head) pairs whose argmax agrees (a diagnostic, never the verdict).
     ``ls_t`` may also be (B, n_z): each row's own teacher's sigma (one teacher per map).
     ``per_row``: a fifth output, (B,) each row's KL_cat + KL_view, detached (the per-map log).
+    ``view_fit="teacher"`` (--distill-view-fit teacher): the view term's GRADIENT is that of
+    (mu_t - mu_s)^2 / (2 s_t^2) for the mean - each row's error weighed by ITS teacher's
+    precision - plus log(s_s / s_t) + s_t^2 / (2 s_s^2) - 1/2 for the student's sigma, instead of
+    the KL's, which weighs every mean error by the student's ONE sigma (one global parameter
+    fitted to many teachers' sigmas, so a precise teacher's errors count little); the mean's
+    gradient is the KL's when s_s = s_t, and the student's sigma is fitted to the teachers'
+    sigmas alone (the KL also widens it to cover the student's own mean errors). Its value is
+    still the KL (the logged kl_view and the per-map log stay comparable).
     """
     lt = F.log_softmax(pad_t.detach().float(), dim=-1)
     ls = F.log_softmax(pad_s.float(), dim=-1)
@@ -166,6 +175,13 @@ def terms(pad_t, pad_s, v_t, v_s, mu_t=None, mu_s=None, ls_t=None, ls_s=None, pe
         lst, lss = ls_t.detach().float(), ls_s.float()
         kv_r = (lss - lst + ((2.0 * lst).exp() + (mu_t.detach().float() - mu_s.float()).pow(2))
                 / (2.0 * (2.0 * lss).exp()) - 0.5).sum(-1)
+        if view_fit == "teacher":
+            fit_r = ((mu_t.detach().float() - mu_s.float()).pow(2)
+                     / (2.0 * (2.0 * lst).exp())
+                     + lss - lst + (2.0 * lst).exp() / (2.0 * (2.0 * lss).exp()) - 0.5).sum(-1)
+            kv_r = kv_r.detach() + fit_r - fit_r.detach()
+        elif view_fit != "kl":
+            raise ValueError(f"view_fit {view_fit!r}: 'kl' or 'teacher'")
         kv = kv_r.mean()
     else:
         kv_r = kv = torch.zeros((), device=kl.device)
