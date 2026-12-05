@@ -53900,3 +53900,17 @@ Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's 
   matched comparison is arm 1 (2x wide) 27 / 55 / 67 vs baseline 5 / 9 / 20 at 0.3 / 0.6 / 0.9B
   (3.4x at 0.9B, not 7x). Arm 1's own numbers were read late enough and stand (27 / 55 / 67 / 85 /
   79); arm 2 at 0.3B: 10 maps / 45 of 432. kl_cat readings are unaffected (not eval cells).
+
+## 2026-12-05 02:25 UTC: RESULT (arm 2, interim) - dropping the value term roughly doubles the wide student's fit; arm 3 re-based on arm 2
+
+* Arm 2 gen1_w2v0 = arm 1 + --distill-vcoef 0 (gen1 box, same line otherwise). At 0.3B: 10 maps
+  finished (>= 1 of 9), 4 at >= 6/9, 45 of 432 runs; at 0.6B: 22 maps (45.8%), 10 at >= 6/9
+  (20.8%), 99 of 432 - already above arm 1's BEST eval (1.2-1.5B: 18 maps, 7 at >= 6/9, 85 runs);
+  arm 1 at 0.6B: 11 / 5 / 55. kl_cat 0.278 at 0.65B (arm 1: 0.366 at 0.6B, 0.335 at its end).
+  Held out: 0/81 at 0.30 and 0.61B (best field share 5-50%, as every other model).
+* Reading: the value regression onto 41 teachers' own value scales (0.5 x v_mse ~3.6, twice the
+  policy terms) was taking the shared trunk away from the policy. The student's value head is now
+  untrained (v_mse ~2,900), which a --distill-rl 0 run never reads.
+* Arm 3 re-based: arm 2 + --distill-view-fit teacher (run gen2_w2v0vf, a new box 2; hybrid P/E
+  Intel CPUs excluded from the rent filter after the i7-14700K box ran this line at 0.58x).
+  Read against arm 2 at matched steps. Credit $29.72 at 02:20 UTC.
