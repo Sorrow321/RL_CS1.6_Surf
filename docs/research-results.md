@@ -42493,3 +42493,11706 @@ when it is handed one is still not measured.
   it), inside the $10-15 the user set; the $10 reserve stands. Nothing more is rented under
   step 2: the cap was three tries. A fresh run of all seven maps on one frozen command
   line, the multi-map pilots (step 3) and the long run (step 4) need the user's order.
+
+## 2026-11-13 01:55 UTC: ablation round wave 1 PRE-LAUNCH - the all-in (the fix-round recipe + every training piece of October's unitfarmer2 pit-exit lineage + the try-3 yaw cap) on unitfarmer2 and princessburglar
+
+Written BEFORE the launch. A new round on the user's order of 2026-11-13, after the question
+whether October's finishes of unitfarmer2 and princessburglar came from a real difference or a
+lucky seed: "go over these things one by one, ablate them on every map, see which thing
+actually does the job, and then ... merge it into our recipe. See, do we have regressions or
+we're good? ... first solve the map ... with our recipe, plus some things that are not in our
+recipe but which were in the recipe that actually beat the map. And after that ... try things
+one by one ... start with unit farmer map." On the tick: "30% acceleration is good. Let's do
+it. Let's fix it for all maps. If this doesn't slow down the training." On respawn speed: "up
+to maybe 30 50% more speed". On heading turns: taken only if automatic, never placed by hand.
+
+### What the recipe lacks against October's unitfarmer2 lineage
+
+Read from run.json of the fix round's `fxuf2_t1` against October's one lineage from scratch
+(`uf2r1b1_dcw` -> `gsp` -> `turn` -> `tick` -> `cur`, ~/ar_uf2/runs/uf2r1b1), the runs that
+dived into the pit (dcw) and took the greedy out of it (cur). Each row is ONE ablation group.
+
+| group | October (dcw .. cur) | recipe (fx try 1) | acts on | generic? |
+|---|---|---|---|---|
+| death | `--death-charge 1 --death-charge-window 2` | none | reward | yes: objective fix (0b) |
+| novelty | int-coef 2.5, int-view 0, int-speed 8, speed weight 3 up | 0.25, view 8, speed 3 | intrinsic reward | mechanism yes; values set once |
+| energy | `--energy-pot 12` | 3 | reward | quantity yes; one value |
+| greedy | own greedy-eval failure states, x1.0-1.3, heading U(-180, 180), hot keys 1 s | none | spawns | own states, no map constant |
+| front | own reservoir frontier rows, x1.0-1.3, heading U(-90, 90) | none | spawns | own states, no map constant |
+| keytemp | unstuck max 0.5, patience and period 2e7, reach res | 0.2, 2e8 and 1e8, eval | key temperature when stuck | yes |
+| yaw | `--yaw-entropy 0` (+ try 3's `--yaw-sigma-max 0.5`) | none | view noise | yes |
+| tick | 7.63 ms (October ramped 10 -> 7.63) | 10 ms | physics | a player frame rate, not a map |
+
+* The two spawn groups are what program 6's one-pool design switched off (October's
+  `--respawn-*` sources); they are the "respawned with bigger speed" the user remembers.
+* The novelty values (2.5, 8 speed bins) and energy K 12 were set on unitfarmer2 in
+  September and October; under 0b they are allowed only as ONE value carried unchanged to
+  every map, which is what the regression stage tests.
+* NOT carried: `--respawn-novel` and `--respawn-backward-mix` (October's base before its
+  curriculum; the trainer refuses both beside the curriculum's `--demo-file`, and October's
+  pit-exit run `cur` had neither), and `--int-real-only` (needs `--respawn-novel`).
+* NOT in this wave, search side: October's first pit-exit line came from a Monte Carlo search
+  (4,096 independent policy rollouts, no culling: `beam_tas --elite-frac 1.0 --keys-temp
+  1.5`). Our search loop cannot pass beam flags today (a small build), and a search setting
+  can be benched on a saved checkpoint without retraining. It is the next item if wave 1
+  dives into the pit and does not climb out.
+* What the fix round added and October did not have stays in (the archive stage that
+  finished blue200, its bookkeeping flags, MCTS with the sibling rule).
+
+### October's clock on this map (one lineage, pieces added by hand on the way)
+
+Dive into the pit 0.227B steps; first exit in a TRAINING episode 1.13B; GREEDY out of the pit
+2.94B; first 9/9 under the old box rule 8.16B; first REAL 9/9 15.018B (meta-analysis report
+unitfarmer2_agents.md, sections 4 and 10a). The frozen and fix-round recipes never entered the
+pit: no greedy episode below z 180 in 3.42B and 3.06B steps.
+
+### Wave 1: the all-in, two runs
+
+`abuf2_all` (unitfarmer2) and `abpb_all` (princessburglar), from scratch at the true start,
+one seed each, the SAME 137 tokens (the 89 try-1 tokens + the eight groups; energy replaces
+`--energy-pot 3`, keytemp replaces `--unstuck-max 0.2` and `--unstuck-reach eval`) and the
+unchanged launch extra (`--auto-spine-mcts-args '--mcts-mix-rule sib --mcts-mix-floor 0.05
+--mcts-mix-horizon 256 --mcts-mix-warm 2'`); `--maxvel 3500` on both (server physics).
+Branches ab/uf2 and ab/pb = fx/sib (code b2a5259b) + config. Nothing of October's runs is
+used: no checkpoint, line or state; their run.json files are read for flag values only.
+
+* **unitfarmer2 read-outs:** (1) the step of the first greedy episode INTO the pit (min z
+  below 0; the pit floor is at z -860..-1000 in October's own dives); (2) the first greedy
+  episode OUT of it (back above z 500 after the floor); (3) finishes, from the grader. The
+  grader's percent alone is not read: the frozen run's 10.2% was a death dive.
+* **princessburglar read-outs:** (1) greedy out of the start room (frozen 2.94B, try 3
+  1.36B); (2) greedy over the pit onto the east ledge; (3) finishes.
+* **Cuts:** unitfarmer2 3.5B, earlier at 1.0B if no greedy episode has entered the pit
+  (October 0.227B). princessburglar 5B, earlier at 2.0B if the greedy has not left the start
+  room.
+* **Expectations, before the run.** unitfarmer2 dives well before 1B (every dive piece of
+  October's is in). Whether it climbs out depends on whether our search loop finds the exit
+  line that October's Monte Carlo found: if it dives and stays in, the search item is next.
+  princessburglar: open; try 3's cap took it out of the room at 1.36B and the archive stage
+  crossed the pit in try 1, but the two never met in one run.
+* **After:** if unitfarmer2 passes the pit, leave-one-out arms (one group off each, same
+  map) find which groups are needed; the needed ones are merged into the recipe and the
+  merged recipe runs on all seven maps from scratch against the fix-round scoreboard (five of
+  seven; steps to first finish). A group that is not needed is not merged.
+* **The tick and training speed.** One tick costs the same compute at 7.63 ms as at 10 ms,
+  but one second of game time is 1.304x the ticks, so with decisions every 4 ticks (30.7 ms)
+  a run needs up to 1.3x the steps for the same game time unless it learns faster. The
+  regression stage measures steps to first finish with and without it; decisions every 5
+  ticks (38.3 ms, today's 40 ms) is the variant that keeps decisions per game second.
+
+### Local checks (CPU)
+
+* A CPU smoke of the COMPLETE command line on each map (the launcher's 92 scratch tokens, the
+  recipe tokens, the launch extra; shrunk only by overrides appended at the end, 40,960 steps).
+* Pass 1 caught `--respawn-novel is not wired with --demo-file` (the curriculum's spine is a
+  demo file from step 0); `--respawn-backward-mix` has the same refusal. Both dropped (October's
+  pit-exit run `cur` had neither). Pass 2 caught `--int-real-only 1 needs --respawn-novel`:
+  dropped. Pass 3 (the 137 tokens): rc 0 on both maps, no refusal, no traceback.
+* What pass 3 shows: the trainer prints the tick (pattern [8,8,7] = 7.667 ms, 130.4 Hz, gamma
+  0.99961664 per tick for the same 20 s horizon, decisions every 30.7 ms), the death charge
+  and its 2 s window (261 calls), the FRONT-PERTURB and GREEDY spawn sources at 25% each;
+  `greedyhot` in the step line; run.json carries tick_ms 7.63, death_charge 1, window 2,
+  int_coef 2.5, int_view 0, int_speed 8, energy_pot 12, respawn_greedy 0.25,
+  respawn_front_perturb 0.25, unstuck_max 0.5, yaw_entropy 0, yaw_sigma_max 0.5.
+* Searches ran beside the training (three on unitfarmer2, two on princessburglar): the
+  tree at the checkpoint's tick ("the beam runs it (physics parity), the explorer 8 ms"), both archive kinds (exit 1 = the
+  budget stop, as in the fix round's real runs), no line handed back (nothing beats the
+  reference on a 40k-step policy).
+
+### Budget and box
+
+Credit $42.44 at 01:30 UTC on 2026-11-13 (the user topped up), $10 reserve. Two boxes of the
+RTX 5080 class under the config's caps (about $0.30-0.42/h; the fix round measured about 1.2-1.3B
+steps/h on this recipe): unitfarmer2 to 3.5B is about 3 h, princessburglar to 5B about 4.5 h;
+about $3 for the wave if both run to their cuts. Each box: a watchdog entry with the harvest
+spec and the pid file, a dashboard on the box and a tunnel here. No other box is up.
+
+## 2026-11-13 02:30 UTC: ablation round wave 1 interim - the all-in DIVES INTO THE UNITFARMER2 PIT (from 151.5M, 9/9 at 227M; October 227M), not out yet; princessburglar holds a pit-crossing search line, greedy still in the start room
+
+Interim read at 02:28 UTC, against the read-outs fixed in the 01:5x entry (56617a2d).
+
+* **unitfarmer2 (`abuf2_all`, 527M steps, RTX 4080 SUPER, 297k steps/s): the greedy DIVES
+  INTO THE PIT.** First episodes below z 0 at the eval of 151.5M (3 of 9 at the pit floor, z
+  -976..-991), 9 of 9 at 227.0M (z -978..-996), and every eval since (302.5M, 378.0M, 453.5M).
+  October's lineage: 9 of 9 at 227M. The frozen and fix-round recipes never went below z 180
+  in 3.42B and 3.06B. The early cut (no pit entry by 1.0B) is passed.
+* **Not out yet.** Episodes lap the bowl and end on its floor (11-27 s) or part way up its
+  walls at about 32 s (end z -696..+72, never above 500). Grader 1.8-2.2%.
+* Search 1 (on the 0.5M weights) was ADOPTED at 101.2M: 1,735 states, end d 29,374, a walk
+  round the platform that drops to the ledge at z ~550 and ends falling at z 296; NOT in the
+  pit. Its curriculum is at starts [1344..1734]. No second search yet.
+* **princessburglar (`abpb_all`, 667M steps, RTX 5080, 371k steps/s): still in the start
+  room** (every episode of the evals 453.5M-604.5M ends at (729, -2856, z 3655) at 32-34 s).
+  Search 1 was ADOPTED at 229.6M "from beam+ge": 6,383 states, end d 55,107, which CROSSES THE
+  PIT (launch off the upper floor at state ~4,095, the pit bottom z 3,319, the east ledge at z
+  3,471-3,525, end on it at z 3,452). Its curriculum is at starts [5272..6382]. Yaw sigma
+  0.03-0.09 (cap 0.5, entropy 0); the key temperature T sits at its 0.5 cap (520M steps
+  without a 500 u gain).
+* **The tick does not cost steps per second**: 297k on the 4080 SUPER and 371k on the 5080,
+  against the fix round's 282k (4080) and 368k (5080) on the 10 ms recipe. What it costs in
+  steps per game second is read at the regression stage.
+
+## 2026-11-13 03:45 UTC: ablation round wave 1 - princessburglar FINAL: the all-in is NULL at the 2.0B early cut (the greedy never leaves the start room; try 3 left it at 1.36B); the curriculum reaches the east ledge, never the crossing; yaw sigma collapses to 0.01-0.05
+
+Princessburglar's half of wave 1 (pre-launch entry 56617a2d, interim 3c8ea814). Run `abpb_all`,
+the all-in (137 tokens), from scratch, seed 0, RTX 5080 (box 60434479, $0.309/h).
+
+### Result: NULL at the early cut (2.0B, the greedy never left the start room)
+
+* The cut fixed before the launch: "princessburglar 5B; earlier at 2.0B if the greedy has not
+  left the start room". Every greedy episode of all 28 evals to 2,038,956,032 ends in the start
+  room; from 0.45B on all nine end at (729, -2856, z 3652..3677) at 32-34 s, hopping in one
+  spot (grader 0.2-0.4%, 0 finishes). The trainer and its fourth search (started at the same
+  eval) were stopped by pid at step 2,056,257,536 (03:29 UTC).
+* Against the earlier runs on this map: the frozen recipe left the room at 2.94B, the fix
+  round's try 3 (`--yaw-sigma-max 0.5` alone) at 1.36B; the all-in not by 2.04B.
+
+### What happened
+
+| read-out | value |
+|---|---|
+| search 1 (0.5M weights) | ADOPTED 229.6M "from beam+ge": 6,383 states, end d 55,107, CROSSES the pit |
+| searches 2, 3 (1,021.3M, 1,699.2M) | no new spine (974 s each); search 4 stopped at the cut |
+| curriculum on line 1 | deepest start 4,987 (on the east ledge, after the crossing); then backed off to 5,542 |
+| the line at the crossing | launch off the upper floor about state 4,095, pit bottom 4,410 (z 3,319, 715 u/s), up the far side 4,500 (z 3,495), east ledge from about 4,600 |
+| yaw sigma | 0.30 at the start, 0.10 at 0.4B, 0.03-0.05 from 0.6B, 0.009-0.05 at the cut |
+| update kl | 0.03-0.15 (0.01-0.03 on the maps that finish) |
+| key temperature T | at its 0.5 cap from about 0.1B to the cut (no 500 u gain for 1.9B steps) |
+| steps per second | 371-376k on the RTX 5080 (the fix round: 368k at 10 ms) |
+
+* **The curriculum never reached the crossing.** It walked line 1 back from 6,382 to 4,987
+  (about 1,400 states, all on the east ledge) and never into 4,095-4,600, the drop, the pit
+  bottom and the climb onto the ledge. Try 1 stalled one decision before the launch; this run
+  stalled earlier on the walk-back, on the far side.
+* **The yaw sigma collapsed** (`--yaw-entropy 0` takes the bonus off; the cap 0.5 never
+  bound): 0.01-0.05 from 0.6B, the trace October's pbr1b1_bcur5 showed with the same flag
+  (0.011 at 800M). Try 3 kept it at 0.24-0.50 and left the room at 1.36B. One seed: not
+  separated from the other groups.
+
+### Reading
+
+The all-in does not help princessburglar by 2B steps; it is behind try 3 (the cap alone) on
+the one read-out both reached. The groups were taken from unitfarmer2's lineage; nothing here
+says which of them hurts. princessburglar is NOT used to separate them in this round:
+unitfarmer2 decides which groups are needed, and the regression stage (all seven maps, the
+merged recipe) is where princessburglar is run again.
+
+### Box, cost, bundle
+
+* Box 60434479 released at 03:45 UTC after the bundle; 1 h 48 min at $0.309/h, about $0.56.
+* Bundle in /home/steam/ar_m2/runs/abpb: `abpb_all/` (28 eval trajectories, run.json,
+  progress.csv, launch log), `ckpts_all/` (ckpt_1000341504, ckpt_2000683008, ckpt_latest),
+  `auto_all/` (k01-k04 logs and lines, spine0); md5 equal to the box (box_md5_all.txt,
+  local_md5_all.txt). Tunnel :8602 stopped.
+
+## 2026-11-13 04:03 UTC: ablation round wave 2 PRE-LAUNCH - unitfarmer2: three leave-one-out arms for the dive (death, novelty, yaw) and a diagnostic arm without the search loop for the exit
+
+Written BEFORE the launch. Wave 2 of the ablation round, on unitfarmer2 only, while the all-in
+`abuf2_all` runs on to its 3.5B cut. Two questions, both from what wave 1 has shown so far.
+
+### Why these arms
+
+* **The dive.** The all-in takes the greedy INTO the pit from 151.5M (9 of 9 at 227.0M,
+  ledger 3c8ea814); no recipe of this series had done it. Which groups are needed for it is
+  the first thing to separate, and it reads early and cheaply. October's dive run (`dcw`) had
+  the death charge, the speed novelty, `--yaw-entropy 0` and the key temperature, with energy
+  K 3, no tick change and no boosted or turned rows; those four are tested first.
+* **The exit.** At 1.68B the greedy laps the pit with October's energy (E 1,183-1,210 at the
+  bottom, up to 1,351; October's `turn` run at 2.21B: 1,200-1,227, about 1,320), but nothing
+  climbs out: the greedy's highest point after entering is z 49-57, and four Monte Carlo
+  benches of October's exact search (`beam_tas --elite-frac 1.0 --keys-temp 1.5`, 4,096
+  rollouts of 46 s from the true start; frozen copies at 0.96B, 1.33B, 1.68B x 2 seeds) find
+  0 of 16,384 rollouts out of the pit (October: 1 of 4,096 at 2.28B). The searches of the
+  loop hand back lines ranked on the field: line 2 (689.4M) goes ROUND the pit through the
+  trough (October's dead end), line 3 (1,567.1M) is a 301-state platform line (the shallow
+  fallback, the fix round's open item 4). Under the curriculum about half of all training
+  starts sit on those lines (the demo rows replace the reservoir share; greedy and frontier
+  rows take 25% each of the rest), where October's lineage had NO curriculum until after its
+  first training exit (1.13B) and its Monte Carlo line (2.28B).
+
+### The arms (from scratch, seed 0, unitfarmer2, `--maxvel 3500`)
+
+| owner / run | recipe | question | cut |
+|---|---|---|---|
+| `abu2d_1` | all-in without `death` (133 tokens) | is the death charge needed for the dive? | 0.6B |
+| `abu2n_1` | all-in without `novelty` (128 tokens: the recipe's 0.25 / view 8 / speed 3) | is the speed novelty needed? | 0.6B |
+| `abu2y_1` | all-in without `yaw` (133 tokens) | is the yaw group needed? (it collapsed the yaw sigma on princessburglar) | 0.6B |
+| `abu2nl_1` | all-in WITHOUT the search loop and its curriculum (98 tokens; no launch extra) | does the loop's curriculum keep the policy from the exit? DIAGNOSTIC, not a recipe candidate | 2.5B |
+
+* The key-temperature group is the fifth dive candidate; it runs when a box frees (the
+  watchdog's cap is five boxes, the all-in holds one).
+* **Dive read-out** (fixed now): the first eval with a greedy episode below z 0, and the first
+  with 9 of 9 below z 0 (the all-in: 151.5M and 227.0M). A group is called NEEDED for the dive
+  when its arm has no greedy episode below z 0 by 0.6B (four times the all-in's first dive);
+  NOT NEEDED when the arm dives 9 of 9 by 0.6B; anything between is reported as it is.
+* **No-loop read-outs** (fixed now): (1) the greedy's highest point after entering the pit
+  against the all-in's z 49-57; (2) a greedy episode out of the pit (back above z 500 after
+  the floor); (3) the Monte Carlo bench (the same command, seed 0) on frozen copies at about
+  1.5B and 2.2B: does any rollout leave the pit? If the no-loop arm climbs out and the all-in
+  does not, the loop's curriculum is the brake on this map and the next item is a generic
+  rule for what the loop hands back (the fix round's open items 4 and 5), not removing the
+  loop, which finishes the other maps.
+* One seed each: a dive difference of a few evals is noise; a dive versus no dive at 0.6B
+  is the signal this wave can carry.
+
+### Local checks (CPU)
+
+* A CPU smoke of each COMPLETE command line (the launcher's 92 scratch tokens, the arm's recipe,
+  the launch extra; the no-loop arm without the extra and without the search overrides),
+  40,960 steps on unitfarmer2: rc 0 on all four, no refusal, no traceback.
+* run.json of each smoke carries exactly the intended change: abu2d death_charge None; abu2n
+  int_coef 0.25, int_view 8, int_speed 3, int_speed_weight None; abu2y yaw_entropy and
+  yaw_sigma_max None; abu2nl auto_spine None and demo_file None (no curriculum), every group
+  on. The three leave-one-out smokes ran a search beside the training; the no-loop smoke ran
+  none.
+* Configs: branches ab/abu2d, ab/abu2n, ab/abu2y, ab/abu2nl = ab/uf2 + config.json
+  (max_boxes 5), worktrees /home/steam/ar_m2/wt/<owner>.
+
+### Budget and box
+
+Credit $41.22 at 04:01 UTC, $10 reserve; the all-in box is the only one up. Four more boxes of
+the RTX 5080 / 4080 class under the config caps (about $0.31/h each): the three dive arms to
+0.6B are about 40 minutes each with setup (about $0.2 each), the no-loop arm to 2.5B about 2.5
+to 3 h (about $0.9); about $1.6 for the wave. Five boxes is the watchdog's cap; each box gets
+a watchdog entry with the harvest spec and the pid file, a dashboard and a tunnel.
+
+## 2026-11-13 04:39 UTC: ablation wave 2 interim - for the unitfarmer2 dive the yaw group is NEEDED and the death charge is NOT (dives 2x later); keytemp and energy arms launched
+
+Two dive arms of wave 2 are read (rule fixed in the 9f984fb2 entry: NEEDED = no greedy episode
+below z 0 by 0.6B, NOT NEEDED = 9 of 9 by 0.6B), and two more are launched in their boxes.
+
+### Read
+
+| arm | first eval below z 0 | first 9/9 | verdict |
+|---|---|---|---|
+| all-in (`abuf2_all`, reference) | 151.5M (3/9) | 227.0M | - |
+| without `death` (`abu2d_1`) | 453.5M (9/9) | 453.5M | NOT NEEDED for the dive (it comes 2x later) |
+| without `yaw` (`abu2y_1`) | none in 9 evals to 604.5M | - | NEEDED |
+| without `novelty` (`abu2n_1`) | none in 7 evals to 453.5M | - | running to 0.6B |
+| no search loop (`abu2nl_1`, diagnostic) | 529.0M (4/9) | 680.0M | dives; read for the exit |
+
+* **Without the yaw group** the yaw sigma rose to 1.20 by 0.64B (the all-in: 0.03-0.04), and
+  the curriculum walked search line 1 (2,601 states, a line round the platform, end d 29,634)
+  back to state 0 at 99.4% success: the greedy flies the search's line and never dives.
+* **Without the death charge** no search line was adopted (the curriculum stayed on the spawn
+  spine, starts [0, 1]); the greedy dove 9 of 9 at 453.5M and 529.0M (highest after entry z
+  110 and 269).
+* One seed per arm, and each arm's first search hands its curriculum a different line, which
+  pulls the greedy elsewhere: these verdicts say what each run did, not a law.
+* Stopped by pid at 648.0M (`abu2y_1`) and 590.3M (`abu2d_1`); bundles in
+  /home/steam/ar_m2/runs/abu2y and /abu2d (BUNDLE OK: checkpoints, evals, run.json,
+  progress, launch log, search lines); boxes 60446925 and 60446786 released at 04:38-04:39 UTC
+  (about $0.18 and $0.17).
+
+### Launched next (same rule, cut 0.6B, written before the launch)
+
+* `abu2k_1`: the all-in without `keytemp` (133 tokens: back to the recipe's `--unstuck-max 0.2
+  --unstuck-reach eval` and the default patience and period) - the fifth dive candidate named in
+  the 9f984fb2 entry.
+* `abu2e_1`: the all-in without `energy` (137 tokens: back to `--energy-pot 3`) - October's
+  dive run had K 3, so the prediction is NOT NEEDED for the dive; it is run because K 12 is
+  the biggest change the all-in makes to the other six maps' reward.
+* CPU smokes of both complete command lines (40,960 steps): rc 0, no refusal; run.json
+  carries unstuck_max 0.2 / reach eval / patience 2e8 / period 1e8 (abu2k) and energy_pot 3.0
+  (abu2e), every other group on.
+
+## 2026-11-13 05:21 UTC: ablation wave 2 - the unitfarmer2 DIVE needs the speed novelty, the yaw group and the key temperature; the death charge halves the time to it; energy K 12 does not change it
+
+The five dive arms of wave 2 are read (rule of the 9f984fb2 entry: NEEDED = no greedy episode
+below z 0 by 0.6B, NOT NEEDED = 9 of 9 by 0.6B). All five bundled (BUNDLE OK) and released.
+
+| group dropped | run | dive (greedy below z 0) | verdict for the dive |
+|---|---|---|---|
+| none (all-in) | `abuf2_all` | 3/9 at 151.5M, 9/9 at 227.0M | - |
+| `death` | `abu2d_1` | 9/9 at 453.5M | NOT NEEDED (2x later) |
+| `novelty` | `abu2n_1` | none to 604.5M | NEEDED |
+| `yaw` | `abu2y_1` | none to 604.5M | NEEDED |
+| `keytemp` | `abu2k_1` | 5/9 at 302.5M only, then 0/9 to 680.0M | NEEDED to stay in: from 378M the greedy dies on the hidden kill sheet at 4.4-5.0 s (end z 181-200, grader 7.3-7.5%), the frozen recipe's trap |
+| `energy` (K 3) | `abu2e_1` | 9/9 at 227.0M | NOT NEEDED |
+
+* **For the dive, three groups carry it: the speed novelty, the yaw group (`--yaw-entropy 0
+  --yaw-sigma-max 0.5`) and the key temperature.** The death charge halves the time to it;
+  energy K 12 does not change it. October's dive run had the same three plus the death charge,
+  at K 3.
+* The yaw group cuts both ways: on unitfarmer2 it is needed (without it the yaw sigma rises to
+  1.20 and the greedy flies the search's line round the platform); on princessburglar the same
+  group took the sigma to 0.01-0.05 and the all-in never left the start room (64cc18fb). Its
+  two flags are not separated here (`--yaw-entropy 0` alone and the cap alone are the next
+  split if the yaw group is merged).
+* The greedy, frontier and tick groups were not dropped for the dive (October's dive run had
+  none of their boosts or turns and ran at 10 ms); they belong to the exit question.
+* Steps stopped at: abu2k 739.2M, abu2e 482.3M (its verdict was reached at 227.0M); boxes
+  60450152 and 60450242 released 05:20 UTC. Bundles in /home/steam/ar_m2/runs/abu2k, /abu2e.
+
+## 2026-11-13 05:56 UTC: ablation round - unitfarmer2 FINAL for the all-in and the no-loop diagnostic: the greedy dives but never leaves the pit by 3.5B, yet October's Monte Carlo search on the final weights finds the exit in 3 of 3 seeds; the loop handed back a dead-end trough line four times
+
+The all-in on unitfarmer2 (`abuf2_all`, pre-launch 56617a2d) at its 3.5B cut, the no-loop
+diagnostic (`abu2nl_1`, pre-launch 9f984fb2) at its 2.5B cut, and a Monte Carlo bench on the
+all-in's final weights that changes the reading. Every box is released.
+
+### Result: the dive YES, the exit NO, and the exit line EXISTS in the final policy
+
+* **`abuf2_all`** (RTX 4080 SUPER, stopped by pid at step 3,497,525,248 after the eval of
+  3,473,408,000): the greedy is in the pit in every eval from 227.0M to the end (43 of 44 evals
+  9 of 9, one 8 of 9), none out (never back above z 500 after the floor). At 2,944.9M eight of
+  nine climb the pit's south side on the FIRST lap to z 436-521 at about 7.4 s (the record turns
+  north at z 485-587 on its first lap), then fall back; later evals climb to z 279, 110, 476,
+  and the last one (3,473.4M) laps low with E 1,318-1,461 (the record: 1,117). Grader best 3.29%
+  (76.0M, before the dive), 0 finishes.
+* **`abu2nl_1`** (no search loop, no curriculum; RTX 5080, stopped at 2,610,954,240): dives (4/9
+  at 529.0M, 0/9 at 604.5M, 9/9 from 680.0M) and laps to the cut, highest point after entry z
+  196, never out; Monte Carlo on its 1.84B weights (seeds 0, 1): 0 of 8,192 rollouts out.
+  Dropping the loop does NOT open the exit by 2.5B; the all-in climbed higher.
+* **Monte Carlo benches** (October's exact search, `beam_tas --elite-frac 1.0 --keys-temp 1.5
+  --envs 4096 --max-ticks 6000`, from the true start, on frozen copies; measurement only):
+
+| weights | seeds | best frontier | out of the pit? |
+|---|---|---|---|
+| all-in 0.96B, 1.33B, 1.68B | 0; 0; 1, 2 | the platform at 2.3 s, d 30,033-30,093 | no (0 of 16,384) |
+| no-loop 1.84B | 0, 1 | the platform at 2.3 s | no (0 of 8,192) |
+| **all-in 3.50B (final)** | **0, 1, 2** | **d 29,834 / 29,890 / 29,857 at 33.7 / 42.2 / 19.9 s** | **YES, 3 of 3 seeds** |
+
+* On the final weights each seed's frontier lineage laps the pit for 19-42 s (E 1,026-1,331
+  on the laps) and then CLIMBS OUT of its south-east side, ending at (-1,730..-1,802,
+  -2,730..-2,812, z 504-612) with E 1,174-1,262 and a horizontal speed of about 1,020 u/s;
+  frontier d 29,834-29,890, deeper than October's Monte Carlo exit line (d 29,987 at 30.6 s,
+  on the block top at (-2,577, -2,763, 508), one lineage of 4,096 on its 2.28B weights).
+  Lines in /home/steam/ar_m2/runs/abuf2/bench_all/fin_s0..2/beam_frontier.npz.
+
+### Why the run did not take the exit: the loop handed back a dead end, four times
+
+| search | adopted at | line | handed back from |
+|---|---|---|---|
+| 1 | 101.2M | 1,735 states, round the platform to the ledge, end d 29,374 | tree |
+| 2 | 689.4M | 1,585 states, end (-1,979, -1,278, z 311), d 28,599 | archive |
+| 3 | 1,567.1M | 301 states on the platform, d 29,986 (shallow fallback) | tree |
+| 4 | 2,332.6M | 1,350 states, end (-2,373, -1,714, z 310), d 28,937 | archive |
+| 5 | 2,988.4M | 1,248 states, end (-2,369, -1,174, z 317), d 28,714 | archive |
+
+* Lines 2, 4 and 5 go NORTH from the ledge through the trough at z ~300 above the kill sheet
+  (z 160), never into the pit: October's dead end (its b2 stalled there at 10.75%, on bands 2 u
+  above the sheet). The curriculum never learned them (success 3-11% at the newest starts).
+* On the field they are DEEPER (d 28,599-28,937) than the pit exit (d 29,834-29,890), so the
+  hand-back, which ranks on d, prefers them; and with `--auto-spine-current-ref` the next line
+  must beat the HELD line's end (search 5: reference 28,937), which a pit-exit line cannot. The
+  tree (MCTS, ranked on the field) found nothing past the platform (search 5: d 30,100 at 2.4
+  s). This is the fix round's open items 4 and 5 met on the map they were written for: the
+  loop keeps a line the policy cannot learn and its reference blocks the line it could.
+
+### What this says, and what it does not
+
+* The all-in's TRAINING pieces carry unitfarmer2 to the edge of the exit: the dive (novelty,
+  yaw, keytemp; ledger a5a24c58), October-plus energy in the pit, and by 3.5B a policy whose
+  own independent rollouts leave the pit in 3 of 3 seeds. They do not carry the GREEDY out in
+  3.5B.
+* The missing step is on the SEARCH side and is generic: (1) a search that does not cull
+  (independent rollouts of the policy, ranked once at the end), and (2) a hand-back that does
+  not keep or prefer a line the policy has failed to learn. Neither is built; one seed; the
+  Monte Carlo result is three seeds of a search on one checkpoint, not a training result.
+* The no-loop arm says the loop's curriculum is not what keeps the policy in the pit; it says
+  the loop's CHOICE of lines wastes its curriculum here.
+
+### Boxes, cost, bundles
+
+* `abuf2_all`: box 60434370 released 05:54 UTC (3 h 58 min at $0.313/h, about $1.24).
+  `abu2nl_1`: box 60446700 released 05:50 (1 h 45 min at $0.309/h, about $0.54).
+* Bundles (md5 = box): /home/steam/ar_m2/runs/abuf2 (`abuf2_all/` 47 evals, run.json,
+  progress, launch log; `ckpts_all/` 1.0B, 2.0B, 3.0B, latest = md5 60b665bf; `auto_all/`
+  k01-k05 logs and lines; `bench_all/` mc1, mc2, mc3_s1, mc3_s2, fin_s0..2 logs and frontier
+  lines) and /home/steam/ar_m2/runs/abu2nl (`abu2nl_1/` 35 evals, three checkpoints,
+  `bench_1/` nl1_s0, nl1_s1). Credit $38.94 at 05:54 UTC; the round so far cost about $3.50.
+
+## 2026-11-14 04:19 UTC: ablation round wave 3 PRE-LAUNCH - the all-in without --yaw-entropy 0 (cap kept) on unitfarmer2, princessburglar and blue200; two sub-agents build and bench a Monte Carlo search stage and read princessburglar
+
+Written BEFORE the launch. The user (2026-11-14): "keep doing it until you beat the task ...
+we already have all the pieces, we just need to put them together ... experiment more and more
+and more", with two or three sub-agents and the credit left ($38.93 at 04:09 UTC, $10 reserve).
+
+### The plan of wave 3
+
+* **Sub-agent U** builds, generically and default off, a no-cull Monte Carlo stage in
+  `tools/auto_spine.py` (October's `beam_tas --elite-frac 1.0 --keys-temp 1.5`, after the
+  tree, before the archives) and a rule for a line whose curriculum failed (it stops being
+  the reference and is not handed back again), then benches both offline on the all-in's
+  final unitfarmer2 weights (md5 60b665bf), where the Monte Carlo search exits the pit in
+  3 of 3 seeds and the loop handed back trough dead ends (ledger c9a3f657).
+* **Sub-agent P** reads the princessburglar bundles (all-in, fix-round tries 1-3, October's
+  notes) for why the all-in stays in the start room and why the policy cannot learn the
+  launch from a handed crossing line, and benches the no-cull Monte Carlo on pb weights.
+* **The operator** (this entry) runs three arms now, below.
+
+### Wave 3 arms (from scratch, seed 0; the all-in WITHOUT `--yaw-entropy 0`, 135 tokens)
+
+Why this variant: the yaw group cuts both ways. On unitfarmer2 the dive needs it (without it
+the yaw sigma rose to 1.20 and the greedy flew search line 1, ledger a5a24c58); on
+princessburglar the all-in collapsed the yaw sigma to 0.01-0.05 and never left the start room
+(64cc18fb), while the cap alone (fix-round try 3) left it at 1.36B with sigma 0.24-0.48. The
+entropy term set to 0 is the half that lets the sigma collapse; the cap is the half that stops
+the climb to 1.2. So the candidate keeps the cap (`--yaw-sigma-max 0.5`) and the default yaw
+entropy. Every other group of the all-in stays (death, novelty, energy 12, greedy, front,
+keytemp, tick 7.63 ms); the launch extra is unchanged.
+
+| owner / run | map | question | cut |
+|---|---|---|---|
+| `ab3uy_1` | surf_unitfarmer2 | does the cap alone keep the dive? | 0.6B |
+| `ab3py_1` | princessburglar_b26 | does the greedy leave the start room? | 2.0B if not; 4.0B |
+| `ab3b2_1` | edgeflow_blue200 | REGRESSION: does it still finish? | 3.0B |
+
+* Dive read (fixed now, as in 9f984fb2): YES = 9 of 9 greedy episodes below z 0 by 0.6B; NO =
+  none below z 0 by 0.6B (the all-in: first 151.5M, 9/9 at 227.0M).
+* princessburglar read: out of the start room (as fix-round try 3 read it: 1.36B), then where
+  the episodes end (pit floor / east ledge / beyond), searches and lines.
+* blue200 read: the first greedy finish from the grader (`autoresearch/score.py`), against the
+  fix round's try 1 at 1.435B (180 of 180 after); a null to 3.0B is a regression of the groups
+  on this map (the frozen recipe never finished it).
+* One seed each: a difference of a few evals is noise; dive versus no dive, room versus no
+  room and finish versus no finish are what this wave can carry.
+* The same 135 tokens on every map; only --maxvel follows the map (3500 on unitfarmer2 and
+  princessburglar, 4000 on blue200, as in the fix round).
+
+### Local checks (CPU)
+
+* The COMPLETE command lines (the launcher's scratch pins + the 135 tokens + the launch extra,
+  shrunk by smoke overrides at the end) on CPU, 40,960 steps each: unitfarmer2 and
+  princessburglar rc 0, no refusal; the trainer prints the cap ("--yaw-sigma-max 0.5: the yaw
+  head's sigma is capped at 0.5") and no yaw-entropy line; tick [8,8,7] = 7.667 ms; the greedy
+  and front respawn rows are on.
+* blue200 cannot be smoked here: its faceid cache bakes only on a GPU (the fix round baked it on
+  a box; the tarball blue200c_maps.tar.gz carries it). Its 135 tokens are the same as the two
+  smoked lines but --maxvel 4000.
+* Config branches ab/ab3uy (41c81c47), ab/ab3py (7e4a2f53), ab/ab3b2 (c2f6a3f5), each = ab/uf2's
+  code (fx/sib b2a5259b with the yaw cap) + the map's fix-round config with the 135 tokens.
+
+### Budget and boxes
+
+* Credit $38.93 at 04:09 UTC, reserve $10. Three 4080/5080-class boxes at about $0.31/h:
+  unitfarmer2 1.2 h, princessburglar 4.0 h, blue200 3.2 h deadlines, about $2.6 if all run out.
+  The sub-agents may rent one bench box each (at most $3 each, deadline 2 h); the watchdog's cap
+  of five boxes holds all five.
+* Every box: the droplet watchdog with a harvest spec and the trainer's pid file, the dashboard
+  on the box and a tunnel here (http://localhost:8621/ unitfarmer2, :8622 princessburglar,
+  :8623 blue200).
+
+## 2026-11-14 05:01 UTC: ablation wave 3 interim - the all-in without --yaw-entropy 0 FINISHES blue200 (302.5M, 9/9 from 378M) but does NOT dive on unitfarmer2 (sigma at the 0.5 cap); two cap probes launched
+
+Two wave-3 arms are read (rules fixed in ef3da016) and two probes are launched, written before
+their launch.
+
+### Read
+
+| arm | read | verdict |
+|---|---|---|
+| `ab3b2_1` blue200 | first finish 302.5M (5/9, 15.67 s); 9/9 at 378-605M; best 12.96 s | FINISHES |
+| `ab3uy_1` unitfarmer2 | 0 of 9 greedy episodes below z 0 in all 10 evals to 680.0M | NO dive |
+
+* blue200 finishes far earlier than the fix round (1.435B, best 14.18 s); unitfarmer2 does not
+  dive with the cap alone.
+* blue200 (grader `autoresearch/score.py`, finishes counted from the trajectory files): no
+  regression from the all-in's groups on this map; one seed. Stopped by pid at 719.3M (the
+  question was answered; the 3.0B cut was a ceiling), BUNDLE OK, box 60592767 released 04:57.
+* unitfarmer2: the yaw sigma climbed to the 0.5 cap by 105M and stayed there (the all-in with
+  `--yaw-entropy 0`: 0.30 -> 0.17 at its first dive (151.5M) -> 0.05 from 260M). Search 1
+  (117.4M) handed back a beam line round the platform (2,160 states, end d 29,660) and search 2
+  (465.6M) a beam+ge line to d 28,521; the greedy flew the lines, never the dive. Stopped by pid
+  at 743.4M, BUNDLE OK, box 60592590 released 04:57.
+* The yaw sigma on the maps that finish FALLS by itself under the default entropy (fix round:
+  blue200 0.02-0.10, celestial 0.06-0.07, petrus 0.04, cannonball 0.07; this blue200 run 0.09 at
+  650M); on unitfarmer2 and princessburglar it CLIMBS to whatever ceiling it is given (0.5 cap
+  here and in fix-round try 3, the 2.718 clamp without a cap). The unitfarmer2 dive came only
+  with a low sigma; princessburglar left its start room only with a moderate one (try 3,
+  0.24-0.48) and not with a collapsed one (all-in, 0.01-0.05). Whether one ceiling serves both
+  is what the probes below and `ab3py_1` measure.
+
+### Probes launched (unitfarmer2, from scratch, seed 0, dive read at 0.6B as in ef3da016)
+
+| owner / run | recipe | question |
+|---|---|---|
+| `ab3u2_1` | the 135 tokens with `--yaw-sigma-max 0.2` | does a sigma held at 0.2 dive? |
+| `ab3u1_1` | the 135 tokens with `--yaw-sigma-max 0.1` | does a sigma held at 0.1 dive? |
+
+* Only the cap's value differs from the smoked `ab3uy` line (same tokens). A cap is ONE value
+  for every map; if one dives, the same value is then tested on princessburglar and blue200
+  before it is called anything.
+
+## 2026-11-14 05:30 UTC: ablation wave 3 - princessburglar read (sub-agent P, measurement only): the start-room stall is the first search line frozen by the current-line reference, the launch is not learned from a handed line, Monte Carlo does not cross, energy-rooted archives crossed once from the pit
+
+Sub-agent P of wave 3 (measurement only, no training run): why princessburglar fails under the
+all-in and the fix-round tries, read from the bundles (`~/ar_m2/runs/abpb`, `~/ar_m2/runs/fxpb`)
+and benched on one box (owner `abpbm`, branch `ab/pbm` 058bd279 = ab/pb + a bench-only
+`record_ckpt --spawn-keys`, off = byte-identical). Frozen copies, md5 = the bundles; nothing
+here trains. One seed per bench.
+
+### 1. Why the all-in never leaves the start room (fix-round try 3 left it at 1.36B)
+
+It is the first line, not the training groups. In all three runs the first search fires at the
+first eval (524,288 steps, random weights):
+
+| run | first line (search 1) | walk-back | later searches |
+|---|---|---|---|
+| try 3 | tree, 2,997 rows, d 55,897 (room exit) | row 0 by 1.60B | 6 from the pit, none |
+| try 1 | archive, 4,242 rows, 55,353 (pit) | stuck 3,196-3,206 | 2nd: a crossing, stuck at launch |
+| all-in | archive, 6,383 rows, 55,107 (crossing) | min row 5,067 | 2-4: none (current ref) |
+
+* The all-in's line crosses the pit at rows ~4,300-4,600, then spends 1,704 rows (13.1 s) on the
+  east ledge gaining 200 u of record (55,306 -> 55,107; the archive's deepest held cell is at the
+  end of that wander). The walk-back stalled inside that tail for 1.8B steps and never reached the
+  crossing or the start room.
+* `--auto-spine-current-ref` then froze it: searches 2 and 3 (680M, 1.36B) DID find archive lines
+  out of the room into the pit (d 55,345-55,361, ~1,650 u past the greedy frontier 57,004), and
+  both were refused because a new line had to end below 55,107 - 200 = 54,907. The fix round's
+  open items 4/5 again; the failed-line rule sub-agent U builds would have let them in.
+* The greedy at 2.04B stands near the staircase foot (729, -2,856, 3,652), top speed 80 u/s, in
+  all 28 evals: no curriculum spawn ever sat in the room. Yaw sigma 0.298 -> 0.044 (420M) ->
+  0.010 (2.06B); nothing shows the sigma caused the room stall.
+* So the operator's `ab3py_1` (all-in minus `--yaw-entropy 0`) is confounded by the same lottery:
+  its first search, on random weights, decides whether it gets a learnable room line.
+
+### 2. Why the policy cannot learn the launch from a handed crossing line
+
+* Try 1's curriculum on its crossing line oscillated for 2B steps (2.9B-4.8B) between bands
+  [1842,1846] (12-15%, later 33-37%) and [1837,1841] (0.0-0.3% on all 303 visits): rows 1834-41 are
+  the ridge's rising end, the launch (vz 165 -> 338, |vh| 710 -> 597, ducked, strafe right held).
+* Core test (droplet, no policy): restored at row 1838, the player stays ON the ridge (vz held at
+  298-305) only with the strafe key held into the ramp and the view along the velocity; with no
+  strafe, left strafe or the view turning 10 deg/tick it leaves the ridge in one tick and falls at
+  gravity (vz 290 -> 258 in 6 ticks). Duck alone changes nothing over 8 ticks.
+* The recipe's spawns do not restore held keys: `auto_spine.py` writes `spine.keys.npy` for every
+  line, but `train_fast` loads a new spine's keys only when `--demo-keys` was given at launch,
+  which an `--auto-spine-scratch` launch never has (run.json `demo_keys` null in all three runs;
+  `keys_hold_spawn_duck` off). Every curriculum spawn starts neutral.
+* But the keys are not what blocks it. Policy bench (`record_ckpt --spawn-states`, one row, 12 s;
+  success = record d <= the curriculum's success line; cross = far ledge top, x > 850, z > 3,420):
+
+| weights | row | episodes | neutral keys | the line's keys |
+|---|---|---|---|---|
+| try 1 3.0B (yaw sigma 2.65) | 1838 | 128 stoch. | 0 (cross 2.3%) | 0 (cross 5.5%) |
+| same | 1838 | 8 greedy | 0 | 0 |
+| same, yaw sigma x 0.19 | 1838 | 128 stoch. | 0 (cross 1.6%) | 0 (cross 2.3%) |
+| same | 1832 | 128 stoch. | 0 (cross 0%) | 0 (cross 0%) |
+| same | 1844 | 128 stoch. | 1 (cross 96.9%) | 6 (cross 74.2%) |
+| try 3 5.0B (cap, sigma 0.48) | 1838 | 8 greedy | 0 | 0 |
+| same | 1838 | 128 stoch. | 0 (cross 0.8%) | 0 (cross 1.6%) |
+| same | 1844 | 8 greedy | 0 (cross 5/8) | 0 (cross 4/8) |
+| same | 1844 | 128 stoch. | 0 (cross 40.6%) | 0 (cross 33.6%) |
+| all-in 2.0B (sigma 0.010), own line | 5263 / 5269 | 128 stoch. | 94 / 89 | 92 / 81 |
+
+  Both pit-era policies override the held keys at their first decision: try 1's greedy view
+  swings left at the 10 deg/tick ceiling from the spawn (its yaw sigma sat at the 2.718 clamp
+  for 2B steps, so its mean view was never pressed to be precise); try 3's releases strafe and
+  duck. Neither has learned the launch, and from the launch row neither samples it (0 of 768
+  stochastic and 0 of 32 greedy episodes reach the success line; 0.8-5.5% even reach the far
+  ledge; from 6 rows later, past the launch, 34-97% do). The all-in's own ledge band shows no
+  keys effect either. Restoring the keys is a correct bookkeeping fix, not the missing piece.
+* The reward does not prefer the line either: the pit's best floor reads d ~55,300 (benches and
+  Monte Carlo below: 55,300-55,312), deeper on the field than the far ledge (55,386-55,565) until
+  the line has ridden the ledge for 4 s. From the launch row (d 55,822) the line's record is
+  55,386 at +1.4 s, then flat until +5.5 s (55,300), its success line 55,198 at +5.9 s; the pit
+  pays its ~520 u at once and is never taken back. October's lineage needed
+  `--demo-success-bonus 50` for exactly this (its NOTES: "the ratchet alone prefers the pit even
+  for a policy that could fly the line perfectly").
+* October's pit crossing (pbr2b3, old core, warm sidistic lineage; NOTES lines 425-720): a search
+  line plus, on the curriculum, `--keys-hold-spawn-duck`, `--demo-success-bonus 50`, the canonical
+  view (now in auto_spine), `--demo-front-temp 0.5 --demo-front-view 6 --demo-front-ticks 40` (a
+  3.8 deg yaw sigma on band spawns for 0.4 s: what cracked its wall-bounce band after 1.5B steps
+  at 0%), `--demo-cooldown 5 --demo-grow-max 40` (in the recipe), `--demo-rate 0.5`, `--yaw-entropy
+  0` - generic flags; the HAND parts were cutting the run-up off the line (a per-map edit) and
+  picking 64 tunnel-exit roots for the search.
+
+### 3. Does the no-cull Monte Carlo cross? No
+
+`beam_tas --elite-frac 1.0 --keys-temp 1.5 --envs 4096 --max-ticks 6000` from the true start:
+
+| weights | seeds | frontier |
+|---|---|---|
+| try 3 5.0B (pit floor) | 0, 1, 2 | d 55,310-55,312 at 8-9 s, in the pit (808, -3,285, 3,367) |
+| all-in 2.0B (room) | 0, 1 | d 56,913 / 56,906 at 9.2 / 10.7 s, on the doorway slabs |
+
+On this map the pit floor is the field's local optimum and a crossing only reads deeper after
+4 s on the far ledge, so a search ranked on d (this one, the tree, the archive's deepest cell)
+cannot select a crossing unless it also rides the ledge. The mechanism that exits unitfarmer2's
+pit does not transfer here as it stands.
+
+### 4. A crossing line found FROM THE PIT: energy roots (one seed)
+
+`tools/auto_spine.py` with try 3's own search 7 arguments (greedy frontier 55,363, current line
+55,897, held + contact archives of 5 min) on try 3's final weights, seed 1, tree 2 min, with ONE
+change: `--ge-boost E1.0` (roots before the tree line's largest energy losses, an existing stage
+kind) instead of the recipe's `1.0` (roots in the last 4 s before the stall). The first archive
+stage (held) handed back a CROSSING line: 2,664 rows (26.6 s), end d 55,097 (gain 266 over the
+frontier), replayed exactly (32 of 32 links). Roots: 16 in the start room, 32 on the upper level
+before the drop (losses -207 u at tick 471, -68 u at 567). The chain leaves from row 378, (211,
+-3,122, 3,732) at 314 u/s: east along the upper corridor, a run-up west at ~390 u/s, the drop,
+the ridge launch (15.0 s: 530 u/s, vz +197), the far ledge at 16.5 s (55,356), 55,285 at 18.0 s,
+then 7.5 s along the ledge north and west to 55,097. The archive broke the pit plateau only at 3.4
+of its 5 minutes. Try 3's six searches with tail roots (12 archive stages from states in the pit)
+found none. One seed: October's command crossed on 3-4 of 6 seeds, late in the budget each time.
+
+### Ranked generic changes for princessburglar (none tested in training)
+
+1. **The failed-line rule** (sub-agent U's build): a held line whose walk-back stalls is dropped
+   and stops being the reference. Here it would have let the all-in's searches 2-3 hand back
+   room-to-pit lines; try 3 shows such a line is learned (row 0 at 1.60B) and takes the greedy out
+   of the room. Search side only: no effect on unitfarmer2's dive.
+2. **Energy-rooted archive stage**: in the recipe's `--auto-spine-args` string replace
+   `--ge-boost 1.0` by `--ge-boost 1.0;E1.0` (the tail stage first; when it finds nothing, the
+   same archives rooted before the line's largest energy losses). The only change in this wave
+   that produced a crossing from a pit-bound policy (1 of 1 seed, against 0 of 6 tail-rooted
+   searches). Generic (an existing stage kind, no map value); costs up to 10 more minutes per
+   search, beside the training. Its one earlier use (pbr5b2, 56.6% gate) was a null. Unknown on
+   unitfarmer2; search side only.
+3. **Teach the launch** once a line exists (October's curriculum, generic flags):
+   `--demo-front-temp 0.5 --demo-front-view 6 --demo-front-ticks 40` (exploration on the band:
+   no current policy samples the launch, 0 of 768) and a payoff for the line over the pit,
+   `--demo-success-bonus 50`. The bonus pays dead-end lines too (why the sidistic program
+   removed it; on unitfarmer2 it would pay the trough lines): only beside the failed-line rule,
+   and sidistic + unitfarmer2 must be re-run with it. Band temperature acts on curriculum band
+   spawns for 0.4 s; it should not touch unitfarmer2's greedy dive (not measured).
+4. **Keep `--yaw-sigma-max 0.5`**: without it the yaw sigma sits at the 2.718 clamp on this map
+   and the view at the launch swings at the 10 deg/tick ceiling. `--yaw-entropy 0` is not
+   implicated by these bundles (October's sigma-0.01 policy learned its crossing); unitfarmer2's
+   dive needed the yaw group, whose cap-alone half `ab3uy_1` is testing.
+5. **Held keys on spine spawns**: load every auto-spine line's `spine.keys.npy` (today only with a
+   launch-time `--demo-keys`, which `--auto-spine-scratch` never has; a few lines in train_fast)
+   and `--keys-hold-spawn-duck`. Correct and cheap, no measured effect on these policies.
+6. The no-cull Monte Carlo stage: no crossing here (3 of 3 seeds on the pit floor, 2 of 2 in the
+   room); harmless to add for unitfarmer2.
+
+Not recommended: cutting a line at its first state within --gain of its deepest point (it would
+drop the all-in line's 13.1 s ledge tail, but the cut line's success line, 55,406, is met by
+falling to the pit floor, ~55,300, so the curriculum would teach the pit).
+
+### Box, cost, files
+
+* Box 60594985 (RTX 5080, $0.38/h; owner `abpbm`, watchdog registered with harvest spec and pid
+  file, dashboard tunnel :8632) 04:40-05:27 UTC; a first offer (60594194, RTX 4080S) failed
+  readiness after 330 s (still loading), was blocklisted and destroyed by box.py. About $0.33 in
+  all. Released and verified gone (`vastai show instances`); tunnel stopped by PID.
+* Files (tarball md5 = box): `~/ar_m2/runs/abpbm/part1/` (keys benches: `keys_summary*.txt`,
+  logs, gzipped recordings; Monte Carlo `mc_t3_s0..2`, `mc_ab_s0..1` with `beam_frontier.npz`),
+  `~/ar_m2/runs/abpbm/part2/as_t3_E/` (the energy-root search: `spine.npy` md5 in `spine.json`,
+  `spine.keys.npy`, `ge/archive.npz`, `ge/line.npy`, logs). `kt1_1840_neutral` was stopped
+  half way (CPU contention) and is not used. Scripts: scratchpad `abl/pbx/`.
+
+## 2026-11-14 05:47 UTC: ablation wave 3 - unitfarmer2 cap probes: a yaw cap of 0.2 with the default yaw entropy DIVES 9/9 from 151.5M (as early as the all-in); cap 0.1 dives only from 680M, cap 0.5 not by 680M
+
+The two unitfarmer2 cap probes of 2c6ef1e0 are read (dive rule of ef3da016: YES = 9 of 9 greedy
+episodes below z 0 by 0.6B, NO = none by 0.6B, anything else reported as it is).
+
+### Read
+
+| arm | yaw cap | greedy in the pit | verdict at 0.6B |
+|---|---|---|---|
+| `ab3uy_1` (2c6ef1e0) | 0.5 | 0/9 in all evals to 680.0M | NO |
+| `ab3u2_1` | 0.2 | 9/9 in every eval from 151.5M to 680.0M | YES |
+| `ab3u1_1` | 0.1 | 0/9 to 604.5M, then 9/9 at 680.0M, 755.5M, 831.0M | NO (dives later) |
+| all-in (abuf2_all, `--yaw-entropy 0`) | 0.5 | 3/9 at 151.5M, 9/9 from 227.0M | (reference) |
+
+* Every dive is the start dive: the greedy enters the pit 2.8-3.4 s after the spawn at
+  (-1,850..-2,480, -3,260..-3,320), not a fall from the trough.
+* `ab3u2_1` (cap 0.2, default yaw entropy): the yaw sigma sat at the 0.2 cap and then FELL by
+  itself to 0.063-0.067 (405M-669M); search 1 (91.8M) handed back a 9,313-state beam line that
+  the curriculum did not learn (2.1-28% at its end); search 2 (628.1M) a 760-state beam+ge line
+  (0% at its newest starts). Highest point after entering the pit: z 426 (529.0M), 256 (604.5M);
+  never out.
+* `ab3u1_1` (cap 0.1): search 1 (110.6M) handed back a 4,320-state beam line round the platform
+  that the curriculum learned to state 0 (95%); the greedy flew it and the trough beyond it
+  (greedy frontier 28,522 at 264M, search 2 discarded as stale); the start dive appeared
+  between 604.5M and 680.0M with no new line in between (search 3's line came at 715.7M).
+* Read across the four arms (one seed each): the start dive comes with a yaw sigma held near
+  0.2 or falling through it (cap 0.2; the all-in from 0.30 to 0.17 at its first dive), late at
+  0.1 (after the policy had learned a line round the platform), and not by 0.68B at 0.5. A cap
+  of 0.2 with the default yaw entropy does what the all-in's `--yaw-entropy 0` did for the dive,
+  without the collapse to 0.01 that the all-in showed on princessburglar.
+* Both stopped by pid (686.8M, 888.1M), BUNDLE OK (checkpoints, evals, run.json, progress,
+  launch log, search lines), boxes 60597235 and 60597315 released 05:46 UTC, tunnels stopped.
+
+### Next
+
+* The candidate training side is now the 135 tokens with `--yaw-sigma-max 0.2` (no
+  `--yaw-entropy 0`). `ab3bc_1` (blue200, the same tokens with the 0.2 cap) checks it on a map
+  that finishes; princessburglar's stall is the first-line lottery (20a23c95), not the yaw.
+
+## 2026-11-14 05:52 UTC: ablation wave 3 - princessburglar FINAL for the cap-only all-in (ab3py_1): NULL at the 2.0B early cut, the start room again; the loop held a pit line it could not teach
+
+`ab3py_1` (princessburglar, the 135 tokens with the 0.5 cap and the default yaw entropy, from
+scratch, seed 0, RTX 5080 box 60592688) is NULL at its early cut (ef3da016: 2.0B if the greedy
+never left the start room).
+
+* Every greedy episode of all 28 evals to 2,038,956,032 but one (906.5M) ends at the staircase
+  foot (728-730, -2,855, z 3,649-3,674), the all-in's spot (64cc18fb); grader 0.37-0.40%,
+  0 finishes. The yaw sigma sat at the 0.5 cap for most of the run (0.40-0.50), so the
+  all-in's collapse to 0.01 was not what held it (sub-agent P's reading, 20a23c95, confirmed).
+* The searches, the same story P read in the all-in: search 1 (random weights, ended 122.7M)
+  discarded as stale; search 2 (803.2M) adopted a beam+ge2 line of 2,630 states into the pit
+  (end d 55,344); its walk-back stalled at rows 1,899-1,984 (success 3.5-18.9% at the newest
+  starts) and never reached the room; search 3 (1,560.8M) found no line below the held line's
+  end (55,344 - 200), the reference of `--auto-spine-current-ref`.
+* Stopped by pid at 2,062,548,992; BUNDLE OK (ckpts 1.0B, 2.0B, latest; 28 evals; run.json,
+  progress, launch log; search lines k01-k04); box released 05:51 UTC, tunnel :8622 stopped.
+
+The wave's princessburglar reading: the start room is lost to the loop's line choice (a held
+line whose walk-back fails, and the reference it sets), on two runs with different yaw settings.
+The failed-line rule (sub-agent U) and the energy-rooted archive stage (P, 20a23c95) are the
+search-side candidates; whether the curriculum can teach the launch at all is P's instrument,
+running now (`abpbi*`, warm from fix-round try 3's weights with its own crossing line).
+
+## 2026-11-14 05:53 UTC: ablation wave 3 PRE-LAUNCH - celestial regression probe of the cap-0.2 training side (ab3cc_1)
+
+Written BEFORE the launch: a second regression probe of the candidate training side (the 135
+tokens with `--yaw-sigma-max 0.2`, default yaw entropy; 341ed3d2), beside `ab3bc_1` (blue200).
+
+| owner / run | map | read | cut |
+|---|---|---|---|
+| `ab3cc_1` | surf_src_celestial | first greedy finish from the grader | 2.5B, or 2 evals after a 9/9 |
+
+* The fix round's try 1 finished celestial first at 1,284.0M (frozen recipe 1,586.0M); a first
+  finish within twice that (2.57B) is no regression of the training groups on this map, none
+  by 2.5B is one. One seed. The search loop is the fix round's (no new stage yet).
+* Same tokens as the smoked unitfarmer2 and princessburglar lines but `--maxvel 4000` (the
+  fix round's celestial value) and the 0.2 cap; celestial's faceid cache bakes only on a GPU,
+  so the line is not smoked here (it rides in celestialc_maps.tar.gz).
+* Box: one 4080/5080-class card, about $0.39/h, deadline 2.6 h, watchdog with harvest spec and
+  pid file, tunnel http://localhost:8627/. Credit $36.57 at 05:52 UTC.
+
+## 2026-11-14 06:12 UTC: ablation wave 3 - sub-agent U: a no-cull Monte Carlo stage and a bar on failed archive lines (ab/mc 0f73a013); replayed on the saved unitfarmer2 weights the loop hands back the pit exit (or the lip) instead of the trough
+
+Sub-agent U's line of wave 3: two generic pieces for the search loop, built default-off on
+branch ab/mc (0f73a013, from ab/uf2), tested on CPU, and benched offline on the all-in's saved
+unitfarmer2 weights. No training run was launched from this branch.
+
+### What was built (generic; no map constant; both off = byte-identical decisions)
+
+* `tools/auto_spine.py --mc-envs N [--mc-keys-temp 1.5] [--mc-ticks 0]`: a no-cull Monte
+  Carlo stage (October's `beam_tas --elite-frac 1.0 --keys-temp 1.5` from the true start: N
+  rollouts of the policy, keys at logits / 1.5, nothing culled, ranked once at the end). It
+  runs only when the tree's line does not pass the reference, BEFORE the archive stages. Its
+  line passes like the tree's; one that only beats the greedy frontier replaces the tree's
+  fallback when deeper. The archive stages still go first over any fallback, and their roots
+  stay on the tree's line.
+* `train_fast --auto-spine-archive-bar` (+ `auto_spine.py --archive-bar D`): a PATIENCE search
+  (the curriculum held its line for --auto-spine-patience without the greedy passing it)
+  marks the held line failed; if it came from an archive stage (source `beam+ge*`) its end d
+  joins a list, and every later search holds ARCHIVE lines to the deepest failed end (they
+  must end --auto-spine-gain past it). The policy's own lines (tree, Monte Carlo) are judged
+  as before, so the existing fallback hands one of them back when the archive is barred. No
+  route is banned: an archive line that goes 200 u further is accepted.
+* Why this rule and not a ref reset: in the fix round blue200's goal line (fxb200_t1 search 3)
+  and petrus's line (fxpet_t1 search 3) came from the archive in PATIENCE searches after a
+  failed TREE line, with a tree line 252 u past the greedy frontier on blue200; handing the
+  policy's own line back first would have replaced both. Both held lines were tree lines, so
+  the bar does not touch them; princessburglar's crossing (fxpb_t1 search 2) ends 255 u past
+  the failed archive line before it and still passes.
+* The acceptance margin is not a problem at search 5: the greedy frontier there was 30,301
+  (banked), so the Monte Carlo exits (29,834-29,890) beat it by 411-467 u against the gain of
+  200; the tree's platform line beat it by 0.7 u.
+
+### Tests (CPU, droplet)
+
+* `tests/python/test_auto_spine_mc.py`: 12 passed (helpers, wiring order, TRAIN_ONLY, the
+  refusal, the mc() command, and auto_spine's decision replayed with stand-in stages on the
+  real numbers: abuf2_all search 5 -> `mc` fallback 29,834 with the bar, `beam+ge` 28,714
+  without it, the old decision with both off; fxb200_t1 search 3 -> the archive's goal line;
+  fxpb_t1 search 2 -> the archive's crossing).
+* The existing loop suites (test_auto_spine, _async, _energy, _fx, _recheck): 37 passed, 2
+  skipped (no pre-change trainer in the first-parent history, as before).
+* `auto_spine.py --selftest` ok; `record_ckpt.audit_cfg` passes on a run with the flag.
+* CPU smoke of the complete 138-token unitfarmer2 command line (+ the launch extra): rc 0; the
+  Monte Carlo stage ran inside search 1 (elite 64 of 64: nothing culled); search 1 handed back
+  an archive line, the next patience search printed "the held line (beam+ge, end d 29,736)
+  failed its curriculum" and ran with `--archive-bar 29736.4`; run.json carries
+  `auto_spine_archive_bar: 1`.
+* CPU smoke of the WARM instrument's command path (resume a checkpoint the way box.py launch
+  --resume + run_arm.sh ARM_RESUME do, the recipe without --auto-spine-scratch, --obs-normal,
+  --simba, plus --demo-file of a Monte Carlo exit line, SELF_STATES=1): rc 0, "resumed ... at
+  step", the curriculum loads the 2,600-state line; the resumed run.json config differs from
+  the source run's ONLY in auto_spine_scratch, demo_file and steps (298 keys compared).
+
+### Benches (one RTX 4080 SUPER box, 60596937, owner abmc, 04:58-06:08 UTC, about $0.36)
+
+Checkpoints copied from ~/ar_m2/runs/abuf2/ckpts_all, md5 verified on the box (2.0B a962facb,
+3.0B 2693e1de, final 60b665bf). Measurement only; nothing trained.
+
+* (a) When the exit appears (October's Monte Carlo, 4,096 rollouts x 6,000 ticks, seeds 0-2):
+  2.0B: every frontier is the start platform at 2.3 s (d 29,990-30,009, z 864-912), no
+  lineage's best in the pit. 3.0B: the frontier lineages lap the pit (z min -854..-866) and
+  climb its south-east side to the lip, z 467-473 at 19-33 s (d 29,986-30,027), none above
+  z 500. Final 3.5B: 4 of 4 seeds out above z 500 (the earlier three, d 29,834-29,890, and
+  seed 5 below, 29,910).
+* (b) Search 5 replayed (its own inputs: greedy 30,300.6, held trough line 28,936.6, MCTS
+  6 min, archives 5 min each, seed 5; plus --mc-envs 4096 --mc-keys-temp 1.5 and
+  --archive-bar 28,599.4 = the failed archive lines k02 and k04):
+
+  * final weights: tree 30,003 (a fallback); Monte Carlo 29,910, a pit EXIT (2,100 states,
+    16.1 s, z min -878, above z 500 at state 2,080, ends z 512, E 1,183, 1,036 u/s), deeper,
+    the fallback; archives 29,102 and 29,451 (neither past the reference) -> MC exit handed back.
+  * 3.0B weights: tree 30,108 (193 u past the frontier: no fallback); Monte Carlo 30,005, pit
+    to the lip (1,100 states, z 468 rising 175 u/s) -> the fallback; archives 29,321 and
+    28,517 = a TROUGH end (-1,969, -1,089, z 295), past the reference, BARRED -> MC pit line.
+  * final weights with `--ge-boost 1.0;E1.0` (the coordinator's request): tree and Monte Carlo
+    as on the first row (same exit); tail-rooted archives 28,602 and 28,680 (trough ends,
+    z 300-306), energy-rooted 29,462 (lip side, z 530) and 28,430 (trough, z 197): three
+    barred -> MC exit handed back.
+
+* The bar decided the 3.0B replay and the energy run: without it the 3.0B search hands back
+  the trough line ending at (-1,969, -1,089, z 295) and the energy run the trough line at
+  28,430 (the deepest of all) - the k02/k04/k05 dead end again. The energy line was refused
+  by 31 u: a luckier archive past 28,399 would be accepted once more (and then raise the bar).
+* `--ge-boost 1.0;E1.0` on these weights adds trough candidates and no pit exit: the energy
+  roots sit at ticks 9 and 68 of the tree's platform line (losses of 4 u and 0 u).
+* Lines and logs (md5 = box, 118 files, 1.4 GB, mostly archives):
+  ~/ar_m2/runs/abmc/bench_1/{k05r,k05r30,k05rE,mc_*}.
+
+### What this does not cover
+
+* A LEARNED dead end (wave 3's cap-0.1 arm learned its first line to state 0 at 95% and never
+  dove). The bar acts only on a failed ARCHIVE line; a learned tree line is the loop working by
+  the field, and the Monte Carlo stage ranks by the same field (a ledge line at about 29,374
+  outranks any pit line until the policy can exit). Covering it needs a rule on what the
+  curriculum teaches before a dive exists (for instance the existing --auto-spine-delay, so
+  the training's own novelty acts first: the all-in dove at 151.5M-227.0M), untested, and it
+  changes the solved maps' early curriculum, so it would need the regression run.
+* One seed per bench; the Monte Carlo result on 3.0B is a lip line, not an exit; whether the
+  curriculum learns a 2,100-4,400-state pit line is NOT measured (the warm instrument below).
+
+### Proposed next runs (not launched)
+
+* From scratch: the merged candidate's tokens with two edits - ` --mc-envs 4096 --mc-keys-temp
+  1.5` appended to the --auto-spine-args string, and `--auto-spine-archive-bar` - on code ab/mc
+  0f73a013 (or a merge of it); same launch extra; the same tokens on every map.
+* Warm instrument (does the policy learn a handed pit exit?): resume the all-in final (md5
+  60b665bf) with `box.py deploy --branch ab/mc --ckpt .../ckpts_all/ckpt_latest.pt`, copy the
+  exit line (fin_s2's 2,600 states, 19.9 s, saved as abmc_exit_s2.npy, md5 dd455946) to
+  runs/, then `box.py launch --resume --steps 1.5e9 --self-states "<the policy's own Monte
+  Carlo rollout on these weights>" --` the 138 ab/mc tokens without --auto-spine-scratch,
+  --obs-normal 1, --simba 1, plus `--demo-file runs/abmc_exit_s2.npy` and the launch extra.
+  A warm start is the instrument here (the question exists only at the pit), not a result.
+
+## 2026-11-14 06:15 UTC: ablation wave 4 PRE-LAUNCH - recipe v1 (cap 0.2, Monte Carlo stage, energy-rooted archives, failed-archive bar) from scratch on unitfarmer2; blue200 with the 0.2 cap finishes at 378M
+
+Written BEFORE the launch. Wave 4 starts with the first run of the merged candidate.
+
+### Read first: blue200 with the 0.2 cap (`ab3bc_1`, pre-launch 341ed3d2)
+
+* First greedy finish 378.0M (9/9, 15.62 s), 9/9 at 453.5M and 529.0M, best 14.51 s (grader).
+  With the 0.5 cap (`ab3b2_1`): 302.5M (5/9), 9/9 from 378.0M, best 12.96 s; the fix round:
+  1.435B, 14.18 s. No regression from the cap on this map (one seed; one eval apart). Stopped
+  by pid at 582.5M, BUNDLE OK, box 60601641 released 06:14 UTC.
+
+### Recipe v1 (136 tokens, the same on every map; only --maxvel follows the map)
+
+* Training side: the 89 try-1 tokens + the all-in groups (death, novelty, energy 12, greedy,
+  front, keytemp, tick 7.63 ms) WITHOUT `--yaw-entropy 0`, with `--yaw-sigma-max 0.2`
+  (341ed3d2: dives 9/9 from 151.5M; blue200 finishes at 378.0M).
+* Search side, code ab/mc 0f73a013 (a6383c75): `--mc-envs 4096 --mc-keys-temp 1.5` (the no-cull
+  Monte Carlo stage) and `--ge-boost 1.0;E1.0` (the energy-rooted archive stage, 20a23c95)
+  inside the --auto-spine-args string, and `--auto-spine-archive-bar`. Launch extra unchanged.
+
+### The run
+
+| owner / run | map | reads | cut |
+|---|---|---|---|
+| `ab4u_1` | surf_unitfarmer2 | dive, exit, finishes | 8B; 1.0B if no dive; 5B if no exit |
+
+* Reads: the start dive (first eval with 9/9 below z 0); the exit (a greedy episode back above
+  z 500 after the floor, and the first 9/9); every search's stage and line, and the bar;
+  where the greedy goes after the exit; finishes from the grader only.
+* Beside it, sub-agent U's warm instrument (`abmcw`, its own entry) asks the narrower question
+  of whether the policy learns a handed exit line, from the all-in's 3.5B weights.
+* One box (RTX 4080/5080 class, about $0.39/h), deadline 4 h, extended while it earns it;
+  watchdog with harvest spec and pid file; tunnel http://localhost:8628/. Credit $36.1.
+* Local check: the complete 136-token command line + launch extra on CPU on the ab/mc code
+  (worktree ab/ab4u d144ce9c), 40,960 steps: rc 0, no refusal, the 0.2 cap printed, searches
+  ran the tree and then the 4,096-rollout Monte Carlo beam_tas call.
+
+## 2026-11-14 07:07 UTC: ablation wave 3 - princessburglar launch instrument (sub-agent P, warm from try 3 with its own crossing line, search off): the curriculum learns the far side and stalls 0.2 s before the far-wall impact in both arms; the launch is never reached; October band flags hurt
+
+Written BEFORE the launch (sub-agent P). An INSTRUMENT, not a recipe result: does the recipe's
+backward curriculum teach the princessburglar launch when it is handed a crossing line?
+
+### The arms (one seed each, warm resume, princessburglar, RTX 4080/5080 class)
+
+* Weights: fix-round try 3's final checkpoint (`fxpb_t3` ckpt_latest, md5 ac552734, step
+  5,002,756,096; from scratch with the generic 89 tokens + `--yaw-sigma-max 0.5`, 10 ms tick, no
+  demo in its history; its greedy ends on the pit floor). Resumed through `run_arm.sh`
+  ARM_RESUME (`box.py launch --resume`): the checkpoint keeps its tick and every shape flag; no
+  shape flag is passed.
+* Spine: `as_t3_E` (2,664 rows, end d 55,097, md5 e164025a), the crossing line the loop's own
+  search found on THESE weights (ledger 20a23c95: `tools/auto_spine.py` with try 3's search-7
+  arguments, `--ge-boost E1.0`: the policy's tree line to row 378, then a held-archive chain
+  rooted on the policy's own upper-corridor state). Policy- and search-derived, no demo;
+  declared with SELF_STATES=1 (`box.py --self-states`). Launch rows of this line: the drop onto
+  the ridge 1428-1446, the ride and rising end 1446-1470 (vz -111 at 1452 -> +356 at 1470,
+  strafe right held, unducked), far ledge from ~1518; start room rows 0-~180.
+* The search loop is OFF: a resume does not restore `--auto-spine`, and none of its flags is
+  passed, so nothing replaces the spine. Try 3's curriculum flags are passed explicitly (a resume
+  restores window, rate, min-ep, grow, front-frac and success-d but not cooldown, grow-max or
+  match-band): `--demo-success-d 100 --demo-window 5 --demo-grow 5 --demo-grow-max 40
+  --demo-cooldown 5 --demo-rate 0.2 --demo-min-ep 50 --demo-front-frac 0.5 --demo-match-band`.
+  The curriculum starts at the spine's end (row 2663) with fresh tables; success line d 55,197.
+
+| owner / run | arm | flags beyond the above |
+|---|---|---|
+| `abpbi1_1` | (i) the recipe's curriculum as is | none |
+| `abpbi2_1` | (ii) + October's band flags | the four below |
+
+  Arm (ii) adds `--demo-front-temp 0.5 --demo-front-view 6 --demo-front-ticks 40
+  --demo-success-bonus 50`.
+
+* Caveat on arm (ii), stated before the run: `--demo-front-view 6` MULTIPLIES the policy's yaw
+  sigma on band spawns for 40 ticks. October's policy had sigma 0.010 (x6 = a few degrees);
+  these weights have sigma 0.484 (near the 0.5 cap), so x6 = 2.9 in z, close to a uniform view
+  for the first 0.4 s of a band episode. Arm (ii) tests October's flag values literally, not
+  October's effective noise.
+* Both arms keep the restored `--front-temp 1`: spawns deeper than 99% of the reservoir's
+  deepest progress (the pit floor, ~55,300; the line's last ~120 rows) sample every head at 2.
+* Read-outs (fixed now): the walk-back's lowest start row over time (does it pass the launch,
+  rows 1446-1470, i.e. reach tau < 1446?), success at the band there, greedy episodes from the
+  true start that reach the far ledge (x > 850, z > 3,420) or beyond, and finishes from the
+  grader (`autoresearch/score.py`) only.
+* Cuts: each arm stops at 1.0B steps after the resume (`--steps 1e9`, the absolute stop), or
+  earlier when the walk-back reaches the start room (tau <= 180), or when a step count stands
+  still for 10 minutes.
+
+### Local checks (CPU, the fix round's local try-3 smoke checkpoint, same recipe and shrunk shapes)
+
+* Both complete resume lines (run_arm.sh's ARM_RESUME tokens + the arm's flags, shrunk only by
+  overrides at the end) ran to 61,440 steps, rc 0: resumed at the checkpoint's step, tick 10 ms,
+  yaw cap restored, no auto-spine line, "demo curriculum: 2664 states ... starts [2663,2663]",
+  success line 55,197; arm (ii) prints the bonus ("paid 50 once") and the band temperature
+  ("keys at 1.5 and the yaw sigma x 6 for its first 40 ticks").
+
+### Budget and boxes
+
+* At most two boxes, owners `abpbi1` / `abpbi2`, cheapest passing card, deadline 2.5 h,
+  registered with the fleet watchdog (harvest spec + pid file), dashboards tunnelled to
+  localhost:8633 / :8634. Cap $2.5 for both arms; credit floor $15.
+
+### Results (written after the runs)
+
+**Arm (i) `abpbi1_1`** (RTX 5080, $0.43/h; resumed 5,002,756,096, stopped by its budget at
+6,003,097,600, 352k steps/s; box 60601746 05:47-06:40 UTC):
+
+* The walk-back: 2,663 -> 1,558 in 152M steps (the 10 s ledge ride and the wall slide; 51
+  advances at 62% mean band success), 1,548 at +178M, 1,543 at +503M, its lowest 1,538 at
+  +579M, then 1,543 <-> 1,548 to the end. It never reached the launch (rows 1,446-1,470). At the
+  end the curriculum's deciles 60-100% of the spine succeed 93-100% (the line's last 40% is
+  learned), the 50-60% decile 59%.
+* Where it stalls: rows 1,538-1,557 are the last 0.2 s of the flight, descending onto the far
+  side's curved wall (vz -206 -> -278, |vh| 431-435, strafe right + duck held), just before the
+  impact at 1,560 that kills the horizontal speed (437 -> 47 u/s) and leaves the player sliding
+  up the wall. Band [1,543,1,547]: 7.6% mean success over 82 visits; band [1,548,1,552]: 30.0%
+  over 81. The same kind of wall impact held October's curriculum at 0.0-0.4% for 1.5B steps
+  (pbr1b1, band [1230,1239]) until canonical views + band yaw temperature.
+* Greedy from the true start: 0 of 9 on the far ledge in all 14 evals; grader 3.2% (the pit),
+  0 finishes. Yaw sigma 0.475 -> 0.35-0.41.
+
+**Arm (ii) `abpbi2_1`** (RTX 4080S, $0.31/h; resumed 5,002,756,096, stopped by its budget at
+6,003,097,600, 316k steps/s; box 60603755 06:08-07:04 UTC; 361,977 spine-line bonuses paid):
+
+* The walk-back: 2,663 -> 1,753 in 102M steps, held on the ledge at 1,743-1,748 for 160M
+  steps, 1,558 at +275M, 1,548 at +301M, its lowest 1,543 at +548M, then 1,548 <-> 1,553 to the
+  end. It never reached the launch either.
+* The same wall-impact band, and no better there: [1,543,1,547] 0.2% over 13 visits,
+  [1,548,1,552] 9.5% mean over 53 backoffs (21.1% on its 13 advances), against arm (i)'s 7.6% and
+  30.0%. Yaw sigma stayed at 0.46-0.50, so the x6 band factor sampled the view almost uniformly
+  for 0.4 s (the caveat above).
+* The greedy from the true start LOST the start-room exit the weights had: from the eval at
+  5.23B on it stays in the room's east part (x 880-1,110, z 3,652-3,684) or its east half-pipe;
+  grader 3.2% at 5.00B and 5.08B, then 0.0-0.4% in the last 11 evals; 0 finishes. (Two episodes
+  of the 5.76B eval end east of the room below it, z 3,380-3,514, best 0.2%: the half-pipe, not
+  the far ledge.)
+
+### What the instrument says
+
+* Handed a crossing line found on its own weights, the recipe's curriculum learns the line's last
+  41% (the far side) in 152M steps (arm ii: 275M) and then stalls about 0.2 s before the
+  far wall's impact for the rest of 1.0B steps, in both arms. The launch (rows 1,446-1,470) is
+  never reached, so whether the curriculum can teach the launch is still NOT measured: the first
+  wall on this line is the landing, the kind of moment October's curriculum also stalled at for
+  1.5B steps.
+* October's band flags, taken literally, do not crack that band here (worse rates) and the
+  success bonus pulls the greedy from the true start off its route into the room's east part
+  (3.2% -> 0.0-0.4%), a regression on a part of the map the curriculum never touched.
+* The `--demo-front-view` factor multiplies the policy's own yaw sigma: with a capped policy
+  (sigma ~0.48) x6 is a near-uniform view, with October's (0.010) it was a few degrees. A band
+  exploration meant to be one constant on every map needs an absolute yaw noise, not a factor.
+* One seed per arm, warm weights from one run, one line; nothing here is a recipe result.
+
+### Boxes, cost, files
+
+* Arm (i): box 60601746 (RTX 5080, $0.428/h) 05:47:34-06:40:10 UTC, about $0.38 (its first
+  deploy failed on a branch name typo of mine and was redone at once on the same box). Arm (ii):
+  box 60603755 (RTX 4080S, $0.313/h) 06:08:13-07:03:59, about $0.29. Both released and verified
+  gone (`vastai show instances`); watchdog registered with harvest spec and pid file; dashboards
+  were tunnelled to localhost:8633 / :8634 and both tunnels are stopped. About $0.67 in all.
+* Bundles (box.py pull, checkpoint md5 = box): `~/ar_m2/runs/abpbi1/abpbi1_1/` (run.json,
+  progress.csv, launch log, 14 evals, ckpt_latest md5 5290e1a6) and `~/ar_m2/runs/abpbi2/
+  abpbi2_1/` (the same, ckpt_latest md5 fd0fe74c); md5 lists next to them. Config branches
+  ab/pbi1 b5671ead and ab/pbi2 98802e2d (from ab/pbm 058bd279); scripts in scratchpad
+  `abl/pbx/launch/` and `abl/pbx/smoke/`.
+
+## 2026-11-14 08:04 UTC: ablation wave 4/5 - celestial NULL with the cap-0.2 training side (stuck at the fork to 2.87B); wave 5 PRE-LAUNCH: v1-lean (no death charge, energy K 3) on celestial and the unitfarmer2 dive
+
+### Read: celestial with the cap-0.2 training side (`ab3cc_1`, pre-launch 68cf8ed9) - NULL
+
+* No greedy finish by the 2.5B cut (stopped by pid at 2,887,254,016; the cut was overrun by
+  0.39B while I watched the unitfarmer2 run, the verdict is the same at 2.49B). Grader best per
+  eval 25-35% from 151.5M to the end, two evals at 40.6-40.9% (1.284B, 1.435B): the greedy
+  reaches the fork at about 30% and goes no further. The fix round's try 1 (89 tokens, 10 ms)
+  passed the fork at 680M (61.7%) and finished at 1,284.0M.
+* Searches (the fix round's loop): lines at 113.2M (d 59,095), 262.7M (43,418), 414.7M
+  (39,940) and 1,547.7M (4,777 states to d 20,919, about 66% of the map); the curriculum on
+  line 3 oscillated at rows 1,355-1,480 (success 1.4-65.7%) for 1.1B steps and never walked it
+  back through the fork; line 4's walk-back started at its end. BUNDLE OK (ckpts 1.0B, 2.0B,
+  latest, 39 evals, k01-k05); box 60602279 released 07:59 UTC; tunnel stopped.
+* So the candidate training side (the all-in groups without `--yaw-entropy 0`, cap 0.2) does
+  NOT finish celestial in 2.5B on this seed, where the fix-round recipe did in 1.28B. One seed:
+  the fork is passed only by a search line on its mirrored side (m7: "plain recipes never in
+  3B"), so a line lottery cannot be told from a regression by this run alone.
+
+### Wave 5, written BEFORE the launch: v1-lean
+
+* Two of the all-in's groups are not needed for the unitfarmer2 dive (a5a24c58): the death
+  charge (the dive came 2x later without it) and energy K 12 (October's unitfarmer2 value; the
+  recipe's 3 finished five maps). v1-lean = recipe v1 WITHOUT `death` and WITH `--energy-pot 3`
+  (132 tokens; novelty, keytemp, greedy, front, tick, the 0.2 cap and the v1 search loop stay).
+
+| owner / run | map | read | cut |
+|---|---|---|---|
+| `ab5c_1` | surf_src_celestial | first greedy finish (grader); the fork (> 40%) | 2.5B |
+| `ab5u_1` | surf_unitfarmer2 | the start dive (9/9 below z 0) | 0.6B |
+
+* If `ab5c_1` finishes and `ab5u_1` dives, v1-lean replaces v1 as the candidate; if celestial
+  stays at the fork, one of the remaining groups (novelty, keytemp, the respawn rows, the tick)
+  or the line lottery is next, read on the same map.
+* Local check: the 132-token unitfarmer2 line on CPU on the ab/mc code, 40,960 steps: rc 0,
+  no refusal, the 0.2 cap printed, no death-charge line; celestial's
+  line is the same tokens with --maxvel 4000 (its faceid cache bakes only on a GPU).
+* Two 4080/5080-class boxes, about $0.39/h each, deadlines 2.6 h and 1.2 h, watchdog with
+  harvest spec and pid file; tunnels http://localhost:8629/ (celestial) and :8630
+  (unitfarmer2). Credit $33.8 at 08:00 UTC.
+
+## 2026-11-14 08:10 UTC: ablation wave 4 - princessburglar (sub-agent P): the success bonus alone does not pass the far-wall band and costs the start-room exit; a failed-line fallback rule for archive lines (ab/ff 2bdf492f) hands back the room-to-pit lines
+
+Written BEFORE the launch (sub-agent P, wave 4). Two items from the operator: (A) separate the
+reward from the exploration at princessburglar's far-wall band (instrument runs), (B) a rule that
+lets the all-in's room-to-pit archive lines through after a failed held line (code + CPU replay).
+
+### (A) Arm (iii): the success bonus alone
+
+* `abpbi3_1` (owner abpbi3, branch ab/pbi3 127597d1 = ab/pbm + config): wave 3's arm (i) - warm
+  resume of fxpb_t3's final weights (md5 ac552734), fixed spine as_t3_E (md5 e164025a), search
+  loop off, try 3's curriculum flags - plus `--demo-success-bonus 50` and NOTHING else (no
+  `--demo-front-temp/-view/-ticks`). 1.0B steps after the resume (absolute stop
+  6,002,756,096). Arm (ii) of wave 3 had the bonus AND the x6 band view noise: it stalled at
+  the same far-wall band with lower rates and lost the room exit of the greedy; this arm says
+  which half did what.
+* Read-outs (as wave 3): the walk-back's lowest row over time; success at the far-wall band
+  (rows 1,538-1,557; arm (i): 7.6% at [1,543,1,547], 30.0% at [1,548,1,552]) and, if reached,
+  at the launch (1,446-1,470); greedy episodes from the true start (room exit kept? far ledge?);
+  finishes from the grader only. Cut at 1.0B, or at the start room (tau <= 180), or a step
+  count standing still 10 minutes.
+* CPU smoke of the complete resume line (local try-3 smoke checkpoint): rc 0, the curriculum
+  loads the 2,664-state spine at its end, "--demo-success-bonus 50: ... paid 50 once", no band
+  temperature line.
+* Arm (iv) (an ABSOLUTE band yaw noise) is NOT run, decided before any launch: on these weights
+  the yaw sigma is 0.35-0.48 in z, which through the view's offset warp is about +-4-7 deg at
+  the velocity heading - already "a few degrees", the level October's x6 gave its sigma-0.010
+  policy (3.8 deg). An absolute noise of a few degrees would replicate arm (i); a larger one
+  moves toward arm (ii)'s near-uniform view, which did worse. The flag is cheap to build (the
+  --demo-front-temp slots with temperature = S / the yaw sigma, read once per iteration), but
+  the value that would add exploration on a capped policy is not "a few degrees", so the money
+  went to (A) and (B).
+
+### (B) A stepping-stone fallback after a failed held line (code + CPU replay, no box)
+
+* The case: the all-in's princessburglar patience searches 2 and 3 (680M, 1.36B) found
+  room-to-pit ARCHIVE lines (55,354 / 55,345 and 55,361 / 55,347; greedy frontier 57,004 /
+  56,990: ~1,650 u past it) behind the held, failed crossing line (archive, end 55,107). Under
+  recipe v1 they are refused twice: `--auto-spine-current-ref` wants 200 u past 55,107, and
+  ab/mc's `--auto-spine-archive-bar` (bar = the failed archive end 55,107) wants the same; and
+  only the tree / Monte Carlo lines have a fallback path.
+* Why "the deepest line of any stage that beats the greedy frontier" is not enough: on
+  unitfarmer2 (abuf2_all search 5) the barred archive lines are TROUGH lines that beat the
+  greedy frontier by more than the Monte Carlo exit does (28,429-29,451 vs 29,834-29,910);
+  ranked by depth they would beat the exit again. And U's bar alone cannot tell the two maps
+  apart: in both the new archive line ends SHALLOWER than a failed archive end.
+* What does tell them apart: princessburglar's new lines end 238-254 u SHORT of the failed end
+  (a stepping stone toward a line the curriculum could not learn); unitfarmer2's trough lines
+  end 114-170 u from a failed trough end (the same dead end again).
+* The rule (`ab/ff` 2bdf492f, from ab/mc 0f73a013; off = byte-identical):
+  `train_fast --auto-spine-failed-fallback` (needs `--auto-spine-archive-bar`) passes
+  `auto_spine.py --failed-fallback <every failed archive end>` in exactly the searches ab/mc
+  marks a held line failed (patience, no quorum). There, when no line passes and neither the
+  tree nor the Monte Carlo line is a fallback, the deepest ARCHIVE line that beats the greedy
+  frontier by the gain AND ends at least the gain (200 u) away from every failed archive end is
+  handed back (the existing fallback path; source `beam+ge*`, `failed_fallback: 1`). The
+  policy's own fallbacks keep precedence; no route is banned; no new constant (the gain).
+* Tests (`tests/python/test_auto_spine_ff.py`, CPU, U's stand-in replay on the real numbers):
+  12 passed - all-in pb search 2 -> the contact archive's room-to-pit line 55,345 (with or
+  without the Monte Carlo stage; refused without the rule, as before), search 3 -> 55,347;
+  U's three decisions unchanged with the rule on (abuf2_all search 5 -> the Monte Carlo exit
+  29,834; fxb200_t1 search 3 -> the archive's goal line; fxpb_t1 search 2 -> the archive's
+  crossing 55,098); unitfarmer2's trough lines (28,714 / 28,429 beside 28,599 / 28,937) stay
+  refused when no policy line is a fallback; an archive line 514 u short of the nearest failed
+  end IS handed back then (the rule as written). U's ab/mc tests 12 passed; the existing loop
+  suites 37 passed, 2 skipped; `auto_spine.py --selftest` ok.
+* CPU smoke of the complete recipe-v1 command line (the 136 tokens of ab/ab4u's config, the
+  launch extra, + `--auto-spine-failed-fallback`) on princessburglar, ab/ff code, 61,440 steps:
+  rc 0, no refusal; run.json carries `auto_spine_failed_fallback: 1` and `auto_spine_archive_bar:
+  1`; both patience searches ran with `--failed-fallback -` (the held line was the spawn spine,
+  no failed archive end), and search 1 printed "the held line failed: no archive line is a
+  stepping stone" (its archive lines did not beat the greedy frontier by 200 u on CPU budgets).
+  The first search of a real run is a quorum search (9/9 past the spawn spine's success line),
+  so the rule never acts there.
+* Not measured: whether the curriculum learns a ~3,650-row room-to-pit archive line (fix-round
+  try 1's similar 4,242-row line stalled at its crouch tunnel); this rule only stops the loop
+  from refusing such a line for 1.8B steps.
+
+### Results (written after the run)
+
+**Arm (iii) `abpbi3_1`** (RTX 4080S, $0.313/h; resumed 5,002,756,096, stopped by its budget
+at 6,003,097,600, 317k steps/s; box 60611278 07:11:36-08:07:55 UTC; 344,753 spine-line
+bonuses paid; settings in run.json: bonus 50, no band flags, no auto-spine, cap 0.5, 10 ms):
+
+* The walk-back: 2,663 -> 1,558 in 134M steps (arm (i): 152M, arm (ii): 275M), 1,548 at
+  +199M, 1,543 at +587M, its lowest 1,538 once at +619M, then 1,543 <-> 1,548 to the end. The
+  launch (rows 1,446-1,470) is never reached, as in arms (i) and (ii).
+* The far-wall band, band by band (mean success of the curriculum's moves there):
+
+| band | arm (i) no bonus | arm (ii) bonus + x6 view | arm (iii) bonus only |
+|---|---|---|---|
+| [1,543,1,547] | 7.6% (82 visits) | 0.2% (13) | 0.2% (73 visits; one advance at 20.9%) |
+| [1,548,1,552] | 30.0% (81) | 9.5% (53) / 21.1% (13 advances) | 28.9% (73 advances) / 7.7% (9) |
+| [1,553,1,557] | passed at +178M | passed at +301M | 5.9% (66) / 25.0% (9 advances) |
+
+* The greedy from the true start LOST the room exit as in arm (ii): grader 3.2% at 5.00B and
+  5.08B, 1.7% at 5.15B, then 0.3-0.4% in all eleven later evals (the room's east part and its
+  half-pipe; two "far ledge" hits at 5.23B / 5.31B are the half-pipe below the room, best
+  0.4%); 0 finishes.
+
+### What (A) says
+
+* The success bonus alone takes the greedy's room exit away (arm iii as arm ii: 3.2% ->
+  0.3-0.4%); the x6 view noise of arm (ii) is not needed for that. With the bonus the hardest
+  far-wall band [1,543,1,547] went from 7.6% (no bonus) to 0.2% in both bonus arms. The bonus
+  helps neither the walk-back's depth (lowest 1,538 in arms i and iii) nor the band.
+* So on this line, from these weights, neither the reward half nor the exploration half of
+  October's band flags moves the curriculum past the far-wall impact in 1.0B steps; the
+  bonus costs the start room. The launch is still not measured. One seed per arm.
+
+### Boxes, cost, files
+
+* One box this round: 60611278 (RTX 4080S, $0.313/h) 07:11:36-08:07:55 UTC, about $0.29;
+  watchdog registered with harvest spec and pid file (until 09:40:53Z); dashboard tunnelled to
+  http://localhost:8633/ (stopped by PID); released and verified gone (`vastai show
+  instances`). Account credit $33.05 at 08:09 UTC (the whole fleet's).
+* Bundle (box.py pull, checkpoint md5 = box 4857c9a2): `~/ar_m2/runs/abpbi3/abpbi3_1/`
+  (run.json, progress.csv, launch log, 14 evals) + `local_md5_abpbi3_1.txt`. Branch ab/pbi3
+  127597d1. Code for (B): ab/ff 2bdf492f (pushed), smoke log in scratchpad `abl/pbx/ff/`.
+
+## 2026-11-14 08:36 UTC: ablation wave 4 - unitfarmer2 warm instrument (sub-agent U, abmcw_w1): handed its own Monte Carlo pit exit, the curriculum learns the last 0.5 s of the climb and stalls at its bottom; the greedy never leaves the pit in 1.5B steps; the bar is not kept across a resume
+
+Written BEFORE the launch. The warm instrument of wave 3 (sub-agent U, ordered by the operator
+after the ab/mc benches, ledger a6383c75): does the all-in policy LEARN a handed pit exit, and
+what does the loop do after it? An instrument, not a result: the question only exists at the
+pit, so the run starts there; the from-scratch run is the test.
+
+### The run
+
+* Owner `abmcw`, run `abmcw_w1`, branch ab/mcw (bd484e43 = ab/mc 0f73a013 + config), ONE box.
+* Weights: the all-in's final unitfarmer2 checkpoint (abuf2_all, md5 60b665bf, step
+  3,493,855,232; trained from scratch with the 137 all-in tokens), pushed by `box.py deploy
+  --ckpt` (md5 verified on the box). `box.py launch --resume --steps 1.5e9`: the trainer stops
+  1.5e9 steps after the resume.
+* Flags (passed after `--`, a resume passes no recipe itself): the ab/mc 138 tokens (the
+  all-in + ` --mc-envs 4096 --mc-keys-temp 1.5` in --auto-spine-args + --auto-spine-archive-bar)
+  WITHOUT --auto-spine-scratch (the first spine is the exit line, not the spawn) and without
+  --obs-normal 1 / --simba 1 (architecture keys, restored from the checkpoint), plus
+  `--demo-file runs/abmc_exit_s2.npy`; the launch extra `--auto-spine-mcts-args '--mcts-mix-rule
+  sib --mcts-mix-floor 0.05 --mcts-mix-horizon 256 --mcts-mix-warm 2'`. 135 tokens + the extra.
+* The first spine (SELF_STATES=1): the frontier rollout of `beam_tas --elite-frac 1.0
+  --keys-temp 1.5` (seed 2) on these SAME weights - the policy's own Monte Carlo rollout, no
+  demo: 2,600 states, 19.9 s, pit floor z -872, out above z 500 at state 2,595, ends at
+  (-1,730, -2,771, z 504), d 29,857 (the trainer reads 29,862; success line 29,962), md5
+  dd455946 (~/ar_m2/runs/abuf2/bench_all/fin_s2, ledger c9a3f657).
+* Local check (CPU): the same command path resumed a smoke checkpoint, rc 0, the curriculum
+  loaded the 2,600-state line, the resumed run.json config differs from its source only in
+  auto_spine_scratch, demo_file and steps (298 keys compared).
+
+### Reads (fixed before the launch)
+
+* The walk-back: the lowest start row (tau) of the curriculum on the 2,600-state line over
+  time; LEARNED = tau at 0 (or the greedy past the success line, a quorum).
+* The greedy: per eval, episodes OUT of the pit (above z 500 after the pit floor); where they go
+  after the exit (end positions, d).
+* Every search: which stage handed back what (tree, Monte Carlo, archive), the archive bar.
+* Finishes only from the grader (`autoresearch/score.py`).
+* Cut: 1.5e9 steps after the resume (the trainer's own stop), or earlier if the step count
+  stands still for 10 minutes.
+
+### Budget and box
+
+* One box, the cheapest passing card, deadline 2.5 h, watchdog registered with --harvest and
+  --pid-file, dashboard on the box (8600) and the tunnel on local port 8631. At most $1.5;
+  credit floor $15 (credit $35.96 at 06:15 UTC).
+
+### Result (written after the cut)
+
+The run: box 60604702 (RTX 3090, $0.356/h), resumed at 3,493,855,232, stopped by itself at
+4,994,367,488 (230k steps/s), 20 evals; released 08:34:49 UTC (about $0.82, deadline extended
+once to 09:15 so search 2 could finish); bundle ~/ar_m2/runs/abmcw/abmcw_w1 (95 files, md5 =
+box, 1.7 GB with the archives; md5 lists in ~/ar_m2/runs/abmcw/).
+
+* **The handed exit was NOT learned.** The walk-back on the 2,600-state line: 2,594 -> 2,524 in
+  10M steps (95-100%: the last half second of the climb), 2,404 at 3.628B (24%: the bottom of
+  the climb, z -617, 1.4 s before the exit), then 2,404-2,464 at 2-46% until search 1 replaced
+  the line at 4.171B. Not one of the 2,400 lap states before it was reached.
+* **The greedy never left the pit**: in the pit 9 of 9 at all 20 evals; above z 500 after the
+  floor 0 of 9 at 19 evals; at 4.853B one episode touched z 537 on the pit's SOUTH wall
+  (-1,689, -3,564) at 25.1 s and fell back (the exits leave at (-1,730..-1,800,
+  -2,770..-2,900)). Grader: 0 finishes in 180 episodes, best 2.48% (4.098B).
+* **Search 1** (patience, 4.023B; greedy 30,240, held exit line 29,862; NO bar - no archive
+  line had failed in this process): tree 30,038 (fallback); Monte Carlo a pit EXIT (3,200
+  states, 24.5 s, out at state 3,168, z 523, d 29,939; the deeper fallback); archive (held)
+  28,518 = the TROUGH (2,920 states, never in the pit, ends (-1,971, -1,088, z 299)) -> handed
+  back at 4.171B. Its walk-back: 2,919 -> 649 in 0.21B (22-100%), then 389-449 at 0-56% to the
+  cut; the greedy kept diving.
+* **Search 2** (patience, 4.853B): the trainer printed "the held line (beam+ge, end d 28,518)
+  failed its curriculum; archive lines must now end 200 u past 28,518" and ran with
+  `--archive-bar 28518.0`. The trainer reached its cut at 4.994B and killed the search in its
+  second archive stage; the same command completed offline on the box (auto/k02m): tree 29,978
+  (fallback, 254 states, the platform), Monte Carlo 30,101 (the platform at 2.3 s: NO exit on
+  the 4.85B weights, seed 2), archives 28,527 and 28,423 (trough, not past 28,318) -> the
+  tree's platform line would be handed back (the fix round's open item 4, the shallow fallback).
+
+### What it says
+
+* The all-in policy does not learn a handed 2,600-state pit exit in 0.53B steps: the backward
+  curriculum teaches the last 1.4 s of the climb and stalls at its bottom; the 15 s of laps
+  before it are never walked. A Monte Carlo exit is a rare rollout of the policy (about 1 in
+  4,096 on these weights), not yet a habit the curriculum can grow backward from.
+* The bar works as written (armed by the failed trough line at search 2; both trough lines
+  refused there), but it is armed only by a failed ARCHIVE line and lives in the trainer
+  process: after a resume - and once in any run - the first archive line, the trough, is
+  adopted; here it replaced the exit curriculum after 0.53B.
+* The Monte Carlo found an exit at 4.02B (seed 1) and none at 4.85B (seed 2), after 0.68B on the
+  trough curriculum; one seed each, the two causes are not separated.
+* One seed, a warm instrument: no claim about a from-scratch run.
+
+## 2026-11-14 08:40 UTC: ablation wave 5 interim - v1-lean dives on unitfarmer2 (continued for the exit); v1 on unitfarmer2 climbs out on the exit side in 8 of 9 episodes at 3.17B (not stable yet)
+
+* `ab5u_1` (unitfarmer2, v1-lean) passes its dive read (fbd7f1fa): 9/9 below z 0 from 227.0M
+  (0/9 to 151.5M), 9/9 through 604.5M. It is CONTINUED past its 0.6B cut, written now, for a
+  second question: does v1-lean leave the pit (cut 5B if no greedy exit; box extended to 11:40
+  UTC). Its search 2 (578.3M) handed back a TREE line of 2,189 states that ends in the trough
+  north of the pit (-1,755, -1,205, z 196, d 28,315) and the curriculum learns it (87.8% at
+  rows 1,308-2,188): the archive bar does not cover a policy-derived line, so this run measures
+  whether a LEARNED trough line costs the dive.
+* `ab4u_1` (unitfarmer2, v1) at 3.17B: 8 of 9 greedy episodes climb out above z 500 after the
+  floor, at (-1,880..-2,070, -2,700..-2,880, z 518-577), October's exit side; one ends its
+  31-56 s standing there (z 562), two rise to z 919-973 and drift north; grader best 8.2% (the
+  pit laps read 1.9-2.8%); the next eval (3.25B) 0 of 9. Search 4 (2.80B) handed back the
+  Monte Carlo stage's 292-state start-platform line (d 29,980; the shallow fallback, learned at
+  97%), which replaced the trough line in the curriculum. Box extended to 11:40 UTC.
+* `ab5c_1` (celestial, v1-lean) at 0.63B: 29-36% (the fork); search 2 (581.4M) handed back a
+  Monte Carlo line of 3,500 states past the fork (d 39,325).
+
+## 2026-11-14 08:44 UTC: ablation wave 5 - sub-agent P: a path ban on failed archive ends (ab/ban 4289edf1, R 128 u) refuses the unitfarmer2 trough re-entries and keeps the princessburglar, blue200 and petrus lines
+
+Sub-agent P, wave 5 (code + CPU tests, no box). Recipe v1's unitfarmer2 run `ab4u_1` (code ab/mc)
+adopted an archive TROUGH line at search 2 (774.9M; end (-1,969, -1,083, 295), d 28,517); its
+curriculum failed, and search 3 (1,581.3M) adopted a second trough line (end (-1,706, -1,178,
+197), d 28,255) that cleared ab/mc's d-bar (28,317) by 62 u. The d-bar compares depths only.
+
+### What the real lines say (measured on the bundles, not assumed)
+
+Smallest distance from a candidate archive chain (root on) to a failed archive line's END:
+
+| candidate | failed end(s) | chain-to-end | should be |
+|---|---|---|---|
+| ab4u_1 search 3 (28,255) | ab4u_1 search 2 | 112 u | refused |
+| all-in search 5 (28,714) | all-in searches 2, 4 | 3 u (k04's end) | refused |
+| U's search-5 replays, 4 trough lines (28,430-28,680) | all-in 2, 4 | 21-56 u | refused |
+| U's replays, 2 ledge / lip lines (29,102, 29,451) | all-in 2, 4 | 508-1,158 u | open |
+| all-in search 4 (28,937, another trough branch) | all-in search 2 | 581 u | refused (d-bar) |
+| fxpb_t1 search 2 crossing (55,098) | fxpb_t1 search 1 (pit line) | 210 u | open |
+| a room-to-pit line (fxpb_t1 search 1, 55,353)* | the all-in's crossing (55,107) | 163 u | open |
+| fxb200_t1 search 3 goal line; fxpet_t1 search 3 | none (failed lines were tree lines) | - | open |
+
+\* the all-in's own room-to-pit lines (searches 2-3) were not saved; fxpb_t1's first line is the
+same kind of line on the same map (spawn -> room exit -> pit floor, archive chain).
+
+* The "238-254 u" of the stepping-stone rule (ab/ff) are FIELD distances (d), not space: the
+  all-in's room-to-pit lines end 238-254 u shallower on d than its failed crossing, and the pit
+  spot lies 163 u (in space) below that crossing's end, on a ledge.
+* The premise "the end is where the curriculum could not make the line work" does NOT hold in
+  the launch logs at hand (the all-in's two maps and fxpb_t1; ab4u_1's log is not in the bundle):
+  every failed archive line was walked back 7.6-10.7 s from its end. The all-in's trough lines
+  (k02, k04, k05) were learned to rows 252-254, 84-114 rows after their roots - the curriculum
+  stalled at the chain's ENTRANCE (from the ledge into the trough), not at its end;
+  princessburglar's failed lines stalled mid-chain (the crouch tunnel, the ridge launch, the far
+  ledge). The end radius still separates every real case above, by the geometry: trough lines
+  re-enter the same dead end (3-112 u), the lines that must stay open pass 163-210 u away.
+
+### The rule (`ab/ban`, from ab/ff 2bdf492f; off = byte-identical)
+
+* `train_fast --auto-spine-archive-ban R` (needs `--auto-spine-archive-bar`): when ab/mc marks a
+  held ARCHIVE line failed (patience, no quorum), its END POSITION is recorded too; every later
+  search runs `auto_spine.py --archive-ban=X,Y,Z;... --archive-ban-r R`, which refuses an archive
+  line whose chain (from its root on) passes within R of a recorded end - as a pass AND as a
+  `--failed-fallback`. The policy's own lines (tree, Monte Carlo) are not held to it.
+* R = 128 u (two 64 u archive cells), one constant on every map: 16 u above the worst re-entry
+  (112 u, ab4u_1) and 35 u below the nearest line that must stay open (163 u).
+* U's d-bar is KEPT: the all-in's search-4 trough branch ends 581 u from the failed search-2 end,
+  out of any radius that keeps princessburglar open; only the d-bar refuses it (28,937 against
+  28,399).
+
+### Tests (CPU; tests/python/test_auto_spine_ban.py, 22 passed)
+
+* `tests/python/test_auto_spine_ban.py` (22 passed) runs on the REAL lines
+  (`tests/python/data/archive_ban_cases.npz`, 255 KB: every second row of each line, its end and
+  root kept, and its d on the trainer's real field; every end d matches its spine.json):
+  * geometry at R = 128: six re-entries refused (3-112 u), five open lines kept (163-1,158 u,
+    the all-in's search-4 branch at 581 u included), the margins 112 / 163 u pinned;
+  * auto_spine.py decisions replayed on those lines (stages stubbed, a nearest-neighbour field):
+    ab4u_1 search 3 hands back the tree's line (29,738) instead of the second trough line
+    (banned at 112 u; without the ban: the trough line, as ab/mc did); the all-in's search 5
+    hands back the Monte Carlo exit with both trough lines banned; a trough line past the d-bar
+    with no policy fallback gives no line (the d-bar alone takes it); fxpb_t1 search 2 still
+    takes its crossing (210 u); the all-in's princessburglar search 2 still hands back the
+    room-to-pit stepping stone through ab/ff (163 u); blue200's goal line and petrus's search-3
+    line pass as before (no failed archive end).
+* With ab/ff's and ab/mc's files: test_auto_spine_ff 12, _mc 12, _fx 7 passed (the fx wiring test
+  reads the trainer's flag set: the ban token is written so it sees it); the other loop suites
+  (test_auto_spine, _async, _energy, _recheck) 30 passed, 2 skipped; `auto_spine.py --selftest`
+  ok (22 checks). Code: ab/ban 4289edf1 (from ab/ff 2bdf492f, pushed).
+* CPU smoke of the complete recipe-v1 command line + `--auto-spine-failed-fallback
+  --auto-spine-archive-ban 128` on princessburglar (ab/ban code, 61,440 steps): rc 0, run.json
+  `auto_spine_archive_ban: 128.0`; both patience searches ran with `--failed-fallback -` and no
+  ban (no archive line had failed yet).
+
+### Residual risks (not closed by this rule)
+
+* The margin is thin: 112 u (refused) against 163 u (open). One seed of each geometry.
+* A trough branch that ends far from every failed end and >= 200 u shallower on d (the all-in's
+  search-4 line: 581 u, 337 u) is a ab/ff stepping stone when no tree or Monte Carlo line is a
+  fallback; neither rule refuses it then.
+* Hypothetical: if a room-to-pit line failed at its tunnel, its END (the pit spot, LEARNED) would
+  be banned, and a crossing that slides past that spot (as_t3_E: 118 u) would be refused.
+
+### Is a "learned dead end" rule needed now? No, on these files
+
+* ab3u1 (cap 0.1): its own tree line to the lip (search 1, 4,320 states) was walked back to row 0;
+  its greedy reached the trough by itself (frontier 28,522 from 227M); it still dove at 680M
+  (9/9 at 680M, 755M, 831M; ledger 341ed3d2).
+* ab4u_1 (recipe v1, cap 0.2): the same kind of lip line (search 1, end (-1,774, -2,502, 548),
+  29,580) and the greedy dove at 227M (9/9 in every eval since). Its dead ends since are ARCHIVE
+  lines (searches 2, 3), which the d-bar and this ban cover; its tree and Monte Carlo lines
+  stayed on the platform / lip (searches 2-4: 29,738-30,112).
+* Watch item: a TREE or Monte Carlo line ending at a recorded failed end (ab3u1's searches 2-3
+  were tree lines into the trough); none in ab4u_1 so far.
+
+## 2026-11-14 09:07 UTC: ablation wave 5 interim - UNITFARMER2: the v1 greedy LEAVES THE PIT (9/9 at 3.70B, grader 40.4%) from scratch; the exit still alternates eval to eval
+
+**The greedy leaves the unitfarmer2 pit** in `ab4u_1` (recipe v1, from scratch, seed 0, code
+ab/mc 0f73a013; pre-launch 4d16ef9f), the first time in this series and, as far as the ledger
+shows, the first champion-free, single-recipe, no-hand-edit run to do it.
+
+| eval | greedy out of the pit | grader best / median | where they end |
+|---|---|---|---|
+| 3,171.4M | 8/9 above z 500 (1 stands on the exit side at z 562) | 8.2% / 2.6% | pit / exit side |
+| 3,699.9M | 9/9 | **40.4% / 39.9%** | (1,880..3,630, 3,150..3,700, z -360..-860) after 53-88 s |
+| 3,775.4M | 0/9 | 1.8% | the pit |
+| 3,850.9M | 8/9 | 23.1% / 7.3% | north (-2,400..-1,380, -2,420..+1,600) |
+| 3,926.4M | 0/9 | 1.8% | the pit |
+
+* The exit alternates eval to eval (out at 3.70B and 3.85B, in the pit at 3.78B and 3.93B):
+  the policy sits on the edge of the manoeuvre. 0 finishes so far (grader).
+* The loop: search 4 (2.80B) handed back the Monte Carlo stage's 292-state start-platform
+  line (the shallow fallback), which ended the trough curriculum (k03); search 5 (3.28B) a
+  2,123-state tree line to d 29,502; search 6 (3.60B) a Monte Carlo line of 11,100 states
+  (85 s) to d 16,423 (about 46% of the map's start distance) against a greedy frontier of
+  22,020; the curriculum is at its end (rows 10,484-11,099, 43.2%).
+* Run continues (box extended to 11:40 UTC; cut 8B, or a finish).
+
+## 2026-11-14 09:38 UTC: ablation wave 5 - sub-agent P: the loop integrated on ab/v2 6d9b48b0 (bar and ban kept across a resume, a dead-end ban on every stage) and celestial read: the fork stall is the training side (the greedy switches sides; novelty is 71-117% of the return), not the line lottery
+Sub-agent P, wave 6 integration (code + CPU tests, no box). Branch `ab/v2` from ab/ban
+4289edf1 (on ab/ff 2bdf492f, on ab/mc 0f73a013): (a) the failed lines survive a resume; (b) a
+dead end of ANY source is refused, default off. Every number below is from the real lines.
+
+### (a) The failed lines survive a resume (on with --auto-spine-archive-bar, no new flag)
+
+* The defect (sub-agent U): ab/mc's d-bar, ab/ban's end positions and the held line's source
+  lived only in the trainer's AUTO dict. A resumed run started with none of them, handed back the
+  lines it had failed, and could not mark its held archive line failed (source unknown).
+* Now every checkpoint of an `--auto-spine-archive-bar` run carries `auto_spine_failed` (the
+  failed archive end d's, their positions, the dead ends of (b), the held line's source and end
+  position); the resume restores the lists and prints them, and the source only when the resumed
+  spine ends within 1 u of the saved held line's end.
+* CPU check (v1-lean, unitfarmer2): the smoke below failed an archive line at 36,864 steps and its
+  ckpt_final carried it; a resume of that ckpt with `--demo-file` = the held line (the run's own
+  search, SELF_STATES=1) printed "restored from the checkpoint - failed archive ends 29,703, 1
+  banned end position(s), 1 dead end(s); the held line's source beam+ge", and its first search
+  carried `--archive-bar 29702.8 --archive-ban=... --failed-fallback 29702.8 --dead-end-ban=...`.
+  (The ckpt a search reads is written just before that search marks the failure; the next one
+  carries it.)
+
+### (b) The decision: yes - every failed held line's END, every stage, while the greedy is short
+
+* ab5u_1's trough line could not have been refused by any failed-end rule: search 2 (453.5M)
+  was a QUORUM search and nothing had failed (search 1's lip line was discarded as stale). A
+  rule can only stop the NEXT line once this one fails: at 1,057M the greedy still dives
+  (0/9 past 28,415; frontier 30,245-30,328), the walk-back sits at rows 263/268 of 2,189.
+* The repeat is real, costs billions of steps, and was TREE lines every time - which the d-bar
+  and ab/ban never see: the frozen recipe (m6sib) adopted 7 trough tree lines in a row (0.60-3.30B,
+  6 failed), the fix round (fxuf2) 4 (0.57-2.87B, all failed); 8 of those 10 failed lines were
+  walked back to row 0 - learned, and never passed by the greedy (the "learned dead end").
+* By the END, not the path - princessburglar decides it: m2ge_pb1's first tree line (failed
+  0.38B, walk-back stalled at 34%) ends ON the room-exit path; 9 of the 14 later lines pass 8-31 u
+  from that end (a path rule refuses them all until the greedy left the room, 6.12B) and END
+  495-606 u from it. blue200's goal line passes 153 u from its failed tree line's end and ends
+  1,652 u away; U's uf2 Monte Carlo exits pass 168-223 u from the all-in's failed lip line.
+* Lifted when the greedy gets there: m2ge_pb1's pit-floor tree line k15 failed at 5.96B and the
+  greedy reached the pit floor at 6.19B; princessburglar's crossings END 97 u (fxpb_t1) and 124 u
+  (the all-in) from m2ge's pit-floor tree-line ends.
+* Not a "learned" test: the walk-back cannot tell the cases apart (m2ge k15, on the route,
+  stalled at 13%; ab5u's trough line at 12%; "walked back to where it leaves the greedy" calls
+  m2ge's room line learned, its branch at 99%). Not the d-bar for policy lines: U's Monte Carlo
+  exits end at 29,907-30,023, 970-2,230 u SHALLOWER than the trough ends (27,793-28,937).
+
+The rule (ab/v2; off = byte-identical):
+* `train_fast --auto-spine-dead-end-ban` (needs `--auto-spine-archive-ban R`, the same R = 128):
+  a patience search records the held line's end position and d whatever stage it came from
+  (never the scratch spawn spine, a launch --demo-file, or a line at the goal); each search gets
+  the ends the greedy frontier has not come within --auto-spine-gain of, as
+  `auto_spine.py --dead-end-ban`.
+* `auto_spine.py --dead-end-ban`: a line of ANY stage (tree, branched beams, Monte Carlo, the
+  archives, the energy stage) whose END lies within --archive-ban-r of one is refused, as a pass,
+  as a fallback and as a stepping stone; a finishing line never is; a refused branched beam is
+  not the archives' root line. ab/ban's chain rule and U's d-bar are unchanged.
+
+### Measured on the real lines at R = 128 (end to end)
+
+* Refused, the immediate re-entries: m6sib searches 3-6 (68, 31, 114, 37 u), fxuf2 search 5 (69).
+* NOT refused: m6sib k07 (355 u, a deeper trough spot) and k08 (150), fxuf2 k03 (465) and k04
+  (135). The trough floor is about 650 x 330 u and R covers one spot per failure: in these two
+  runs the rule removes 5 of the 9 re-entries, it does not close the trough.
+* Kept open: U's four Monte Carlo exits (168-317 u from the nearest of 12 failed uf2 ends),
+  blue200's goal line (1,652), petrus's search-3 line (4,167), cannonball's finishing curriculum
+  line (15,497), princessburglar's room-to-pit tree line beside the failed room line (606).
+* Margins: refused <= 114 u, kept >= 135 u (fxuf2 k04). Thin, like ab/ban's 112 / 163.
+* ab5u: its trough end lies within 128 u of 5 of the 11 trough tree-line ends of m6sib / fxuf2.
+
+### Tests and smoke
+
+* tests/python/test_auto_spine_v2.py 31 passed (fixture dead_end_cases.npz, 254 KB: 26 real
+  lines, every 4th row + root + last row, d on the trainer's real field; positions and d only,
+  all the loop's own searches): marking (once; never the goal, never the spawn spine), the lift,
+  the resume round trip (the d-bar is back), the geometry above, and auto_spine.main replays -
+  ab5u's next search with a real re-entry (43 u) and U's exit: the exit is handed back instead of
+  the trough line; m6sib search 3: no line instead of the same dead end; blue200 / petrus lines
+  pass; the pb room-to-pit line passes; the pb crossing is refused while the pit-floor end is
+  live and passes once the greedy reaches the pit floor; a finishing line is never refused.
+* The older suites unchanged: ban 22, ff 12, mc 12, fx 7 and the loop suites (73 passed, 12
+  skipped: core / map bound); `auto_spine.py --selftest` 24 ok; record_ckpt TRAIN_ONLY gets
+  `auto_spine_dead_end_ban`. Code: ab/v2 6d9b48b0 (from ab/ban 4289edf1, pushed).
+* CPU smoke, the full v1-lean line (ab5u_1's 134 tokens from boxes/ab5u.json behind the
+  launcher's scratch pins; unitfarmer2, --maxvel 3500, 7.63 ms) + `--auto-spine-failed-fallback
+  --auto-spine-archive-ban 128 --auto-spine-dead-end-ban`, 61,440 steps: rc 0, run.json
+  `auto_spine_dead_end_ban: 1`; search 2 adopted an archive line (29,703), the next patience
+  search marked it (bar, ban, dead end) and search 3's argv carried all four; rerun alone,
+  search 3 measured every stage against the dead end (tree 852 u, Monte Carlo 805, archives
+  530-783: none refused) and handed back a stepping stone.
+
+### Residual
+
+* The thin margin (114 / 135 u) and a trough wider than R. A failed line on the route that the
+  greedy reaches later is refused until then (the cost is a delay: the held line stays).
+* ab5u's own next line is unknown: if its tree re-enters another part of the trough (like m6sib
+  k07) the rule passes it.
+
+Sub-agent P, wave 5, celestial (bundles and a read-only pull of ab5c_1, no box). Why did the
+cap-0.2 training side (`ab3cc_1`, old loop, ledger fbd7f1fa) sit at the fork for 2.5B steps when
+the fix round passed it at 680M: the line lottery, or the training side? And `ab5c_1` (v1-lean)
+as it goes.
+
+### The fork
+
+From d ~50k to ~36k celestial splits into two mirrored routes, south (y about -3,500 at d 46k)
+and north (y about +4,500, "the mirrored side"), which rejoin by d ~35k at (4,400, 900, 900).
+Both sides lead to the finish: the fix round finished on the south side, the frozen recipe
+(m7sib) on the north side.
+
+| run (training side) | fork lines: side, end d, walk-back low | greedy side per eval | passed |
+|---|---|---|---|
+| fxcel_t1 (frozen + fix) | k02 S 41,825, row 0 | S in 8 of 8 evals, 0 flips | 0.68B |
+| m7sib_cel (frozen) | k02 3rd path 43,338; k03 N 42,103, row 0 | S x9, then N: 1 flip | 0.83B |
+| ab3cc_1 (cap 0.2) | k03 S 39,940, row 1,345 (60%); k04 S 20,919, 87% | 30 evals, 22 flips | no |
+| ab5c_1 (v1-lean) | k02 mc N 39,325, 95%; k03 mc S 35,062, 47% | 17 evals, 9 flips | no (1.5B) |
+
+(flips: the majority side of the greedy's 9 episodes changes between consecutive evals at the
+fork, 75M steps apart; within one eval the greedy is one-sided in 25 of 30 / 13 of 17 evals.)
+
+### Verdict: the training side, not the line lottery
+
+* The lines were on winning sides. ab3cc's three fork lines were all SOUTH, the side the fix
+  round finished on; ab5c's Monte Carlo found lines past the fork on BOTH sides (north at 581M,
+  south at 1,108M). In the frozen training side either side was taught in 0.11-0.13B: fxcel's
+  south line and m7's north line were both walked back to row 0, and the greedy followed.
+* With the candidate training side the greedy flips sides from eval to eval and the curriculum
+  stalls at the approach or the split for 0.4-1.0B steps: ab3cc's k03 at row 1,345 (10.3 s,
+  before the split), ab5c's k03 at rows 1,894-1,924 (its split is at row ~1,860), success
+  oscillating 2.7-75%; ab5c's k02 never came back more than 191 of its 3,500 rows.
+* The suspect is novelty's share of the return. Intrinsic against total reward per training
+  episode at the fork (0.2-1.5B): fxcel 0.3-3.0 of 13-90 (1-11%), m7sib 0.3-6.0 of 22-85
+  (1-9%); ab3cc 34-128 of 35-120 (85-107%), ab5c 30-150 of 34-178 (71-117%). The candidate side
+  pays `--int-coef 2.5 --int-speed 8 --int-speed-weight 3 --int-speed-weight-up --int-view 0`
+  against the frozen `0.25 / 3 / - / - / 8`: the count bonus is the whole return, and at a
+  two-sided mirrored fork it pays for the side visited less lately - an alternation. The unstuck
+  keys temperature sits at its maximum 0.5 in both failed runs (`0.5 / 2e7 / 2e7 / res` against
+  the frozen `0.2 / 2e8 / 1e8 / eval`, T 0.0-0.2 there).
+* Not proven: one seed per run and five groups differ (novelty, unstuck, the greedy-row and
+  front-perturb respawns with turns of 180 / 90 deg, the 0.2 yaw cap, 7.63 ms; death charge and
+  energy-pot 12 are ab3cc's only, and ab5c, without them, flips too). The discriminating arm, not
+  launched: v1-lean on celestial with the frozen novelty (`--int-coef 0.25`, or the int triple),
+  read the flips per eval at the fork and the step it passes (fxcel 0.68B, m7sib 0.83B).
+
+### ab5c_1 so far (read at 1.86B)
+
+* Greedy at the fork in every eval from 0.15B (median 42.9-48.1k); 0/9 past any adopted line
+  through the 1.81B eval.
+* Search 2 (quorum, 453.5M) -> Monte Carlo line at 581.4M: NORTH side, 3,500 states, ends 39,325
+  at (135, 1,764, 1,171), 75 rows past d 40k; walk-back to row 3,309 at best (95%).
+* Search 3 (patience, 982M) -> Monte Carlo line at 1,107.8M: SOUTH side, 4,000 states, ends
+  35,062 (past d 38k at (1,695, -252, 842)); walk-back at rows 1,894-1,924 (the split) to
+  ~1.6B, then at rows 1,664-1,669 by 1.86B: past the split, on the approach - as far as
+  ab3cc's k03 got (row 1,345, its split at ~1,748), which its greedy never followed for long.
+  Watch whether this greedy does.
+* The run's int/ep is 150-183 against rew 165-180 at 1.58B; unstuck T 0.50.
+
+## 2026-11-14 09:40 UTC: ablation wave 6 PRE-LAUNCH - the unitfarmer2 v1 run lost its exit after 3.85B; v1-lean with the novelty weight back at 0.25 on celestial (the fork) and unitfarmer2 (the dive)
+
+### Read
+
+* `ab4u_1` (unitfarmer2, v1) LOST the exit: every eval from 4.30B to 4.61B is back in the pit
+  (grader 1.8-1.9%, 0 of 9 above z 500 after the floor). The curriculum on search 6's long
+  Monte Carlo line (11,100 states) sits at its far end (rows 8,704-11,099, success 1.0%), far
+  from the exit, which the policy had at 3.70B and 3.85B and no curriculum spawn holds.
+* `ab5c_1` (celestial, v1-lean) at 1.84B: 23-30%, still at the fork, with two Monte Carlo
+  lines past it (581M, d 39,325; 1,108M, d 35,062). Two recipes built from the all-in groups
+  (`ab3cc_1`, `ab5c_1`) now stall at the fork where the fix round (680M) and the frozen recipe
+  (755-831M) passed it; with death and energy K 12 out of the second, the stall is less likely
+  a line lottery and more likely one of the remaining training changes.
+
+### Wave 6, written BEFORE the launch: the novelty weight
+
+* Sub-agent P's celestial read (c42b7a11): in the two stalled runs novelty is 71-117% of the
+  episode return (int-coef 2.5) against 1-11% in the runs that passed the fork (0.25), and the
+  greedy switches fork sides 9-22 times where the passing runs hold one. The all-in's novelty
+  group changed both the WEIGHT (0.25 -> 2.5) and the KEY (view 8 / speed 3 -> view 0 / speed 8,
+  weighted up); the unitfarmer2 dive needed the group (a5a24c58), not separated further.
+* `ab5u_1` (unitfarmer2, v1-lean) stopped by pid at 2,135.4M to free its box: dives 9/9 from
+  227.0M, in the pit to the end (one lip touch, z 515 at 1.13B), its trough tree line (search 2)
+  not learned (3-11%); BUNDLE OK, box released 09:39 UTC.
+
+| owner / run | map | recipe | read | cut |
+|---|---|---|---|---|
+| `ab6c_1` | celestial | v1-lean with `--int-coef 0.25` (132 tokens) | fork, finish | 2.5B |
+| `ab6u_1` | unitfarmer2 | the same 132 tokens | the start dive | 0.6B |
+
+* If celestial passes the fork AND unitfarmer2 still dives, the weight was the problem and the
+  key does the dive; if unitfarmer2 does not dive at 0.25, the dive needs the weight and a
+  generic rule for it (for example novelty that grows only while the run is stuck) is next.
+* The same tokens as the smoked v1-lean line with one value changed. A second variant was
+  built and smoked but NOT launched: v1-lean + `--act-every 5` (38.3 ms decisions at the 7.63
+  ms tick, near the recipe's 40 ms; branch ab/ab6k, CPU smoke rc 0, 26.1 Hz printed).
+* Two 4080/5080-class boxes (~$0.39/h), deadlines 2.6 h and 1.2 h, watchdog with harvest spec
+  and pid file; tunnels http://localhost:8635/ (celestial) and :8636 (unitfarmer2).
+  Credit about $30.9 at 09:40 UTC.
+
+## 2026-11-14 10:08 UTC: ablation wave 6 interim - celestial: novelty weight 2.5 holds the fork (v1-lean null at 2.5B), weight 0.25 passes it by 378M
+
+* `ab5c_1` (celestial, v1-lean: death off, energy 3, novelty weight 2.5; pre-launch fbd7f1fa)
+  is NULL at its 2.5B cut: stuck at the fork (23-35%) to 2.19B, then past it (55.8% at 2.27B,
+  75.0% at 2.42B and 2.49B, medians 29-75%), 0 finishes. Stopped by pid at 2,521.8M, BUNDLE OK,
+  box released 10:07 UTC. Death charge and energy K 12 were not what held the fork.
+* `ab6c_1` (celestial, the same tokens with `--int-coef 0.25`; pre-launch d85659be) passes the
+  fork by 378.0M: 37.8% at 227.0M, 41.1% at 302.5M, 63.3% at 378.0M (the fix round: 61.7% at
+  680.0M). One seed, but against two all-in-novelty runs that stalled for 2.2B+ steps it is the
+  clearest single effect of this round on celestial: novelty at 2.5 (71-117% of the return,
+  c42b7a11) costs the fork; at 0.25 the fork comes earlier than in the fix round.
+* Open: `ab6u_1` (unitfarmer2, same tokens): 0 of 9 below z 0 at 227.0M, where the 2.5-weight
+  runs dove 9/9; its 0.6B read decides whether the dive needs the weight.
+
+## 2026-11-14 10:34 UTC: ablation wave 6 - CELESTIAL FINISHES with v1-lean at novelty weight 0.25 (906.5M; fix round 1,284M); the unitfarmer2 arm was lost to a host reboot and relaunched
+
+* `ab6c_1` (celestial, v1-lean with `--int-coef 0.25`, 132 tokens, code ab/mc; pre-launch
+  d85659be) FINISHES: first greedy finish at 906.5M (6/9, 48.68 s), 9/9 at 982.0M (best 47.53 s),
+  1/9 at 1,057.5M, 3/9 at 1,133.0M (best 46.97 s), grader. The fix round's try 1: 1,284.0M,
+  best 43.35-46.58 s; the two novelty-2.5 runs: no finish by 2.5B. Stopped by pid at 1,139.3M
+  (the question was answered), BUNDLE OK, box 60627787 released 10:33 UTC.
+* `ab6u_1` (unitfarmer2, the same tokens) is VOID: its box (60628379, RTX 5080, machine 147030,
+  Utah) rebooted at about 10:03 UTC and the trainer died at 244.3M steps (0 of 9 below z 0 in the
+  evals to 227.0M); found idle at 10:31, files pulled, released, machine blocklisted
+  (unreliable). Relaunched as `ab6u_2` on another box with the same config, same read (the
+  dive by 0.6B).
+
+## 2026-11-14 10:37 UTC: ablation wave 5 - sub-agent U: the unitfarmer2 climb fails on a CHOICE (a 28-degree turn), held keys are never restored at curriculum spawns (fixed: --auto-spine-keys), self-imitation moves the walk-back past the launch but the greedy stays in the pit; the success line sits at the flight tip
+
+Written BEFORE the launch (sub-agent U). The question: on both hard maps the backward curriculum
+learns everything AFTER the critical manoeuvre fast and stalls AT it (unitfarmer2: rows
+2,404-2,464 of the 2,600-state exit line, 2-46%, ledger 6996f24e; princessburglar: the far-wall
+landing, rows 1,538-1,557, 979db82a / 39710934). Why, and what generic mechanism teaches it?
+
+### A defect found before any box: the loop's spines spawn with NEUTRAL held keys
+
+* Under `--keys-hold` the held keys (fwd, side, duck) are state the policy observes and acts on.
+  `train_fast` puts a spine row's keys on a spawn only through `--demo-keys`, and a swapped spine's
+  keys (auto_spine.py writes `spine.keys.npy` for every tree / Monte Carlo / archive line) load
+  only while that array exists - which `--auto-spine-scratch` never creates. So every curriculum
+  spawn of the recipe, on every map, started neutral; so did every spawn of the warm run abmcw_w1
+  (no `--demo-keys`, no "demo-keys" line in its log).
+* The exit line holds a strafe on 2,583 of its 2,600 rows (side 2 through the pit bottom, side 0
+  from about row 2,420 up the wall). A neutral spawn there is a state the line never visited.
+* Built (branch ab/sil 6de77602, from ab/mc; default off, byte-identical when off):
+  `train_fast --auto-spine-keys` (every spine spawns holding its own line's keys; the first spine
+  starts with neutral rows so the swaps load them; a spine without keys falls back to neutral
+  instead of dropping keys for good; TRAIN_ONLY in record_ckpt), and for measurement
+  `record_ckpt --spawn-keys` + `band_bench` '+k' modes (a bench spawn holds its row's keys).
+  CPU: tests/python/test_spawn_keys.py 5 passed; with the ab/mc suites 22 passed; CPU smokes of
+  the full command line (keys loaded at the first swap) and of band_bench greedy vs greedy+k.
+* Not usable as is: the trainer's existing self-imitation (`--sil-coef`) refuses the recipe's
+  `--front-temp` ("not implemented with --sil-coef", CPU smoke).
+
+### The box (one, owner absil, deadline 2.5 h, watchdog with harvest + pid, tunnel 8631)
+
+* Weights abuf2_all final (md5 60b665bf), the exit line abmc_exit_s2 (md5 dd455946) and its held
+  keys from its own action table (`surfgym.bc.line_held_keys`, md5 ad893973).
+* BENCH (measurement): `band_bench` from bands 2250:2329, 2330:2369, 2370:2403, 2404:2434,
+  2435:2469, modes greedy / stoch, each with neutral and with the line's keys (+k), 64 episodes,
+  1,000 ticks, success = the curriculum's own line (d(end) + 100). Read: does a held-key spawn
+  move the success at and before the stall; greedy vs stochastic (a choice the mode misses, or a
+  skill neither has); the first decisions' keys against the line's.
+* INSTRUMENT (the mechanism the bench points at; fixed now: if +k raises the success before the
+  stall, it is `--auto-spine-keys` with `--demo-keys` = the exit line's keys): resume the same
+  weights with abmcw_w1's 135 tokens + the launch extra + the mechanism, the exit line as the
+  first spine, 1.0e9 steps. Read as in abmcw_w1: the walk-back's lowest row (does it pass 2,404?),
+  greedy episodes out of the pit (above z 500 after the floor, at the exit lip), searches,
+  finishes from the grader. Budget: at most $2 for everything; credit floor $15.
+
+### Bench result (box 60622445, RTX 5080, 08:49-08:58 UTC; bundle ~/ar_m2/runs/absil/bench_final)
+
+The all-in's FINAL weights (never trained on the exit curriculum), 64 episodes per cell, from
+bands of the exit line; "out" = above z 500 (out of the pit), "pass" = the curriculum's own
+success line (d <= 29,962):
+
+| band | greedy out / pass | greedy+k | stoch | stoch+k |
+|---|---|---|---|---|
+| 2250-2329 (laps) | 16 / 3 | 24 / 5 | 8 / 2 | 3 / 1 |
+| 2330-2369 (pit bottom) | 14 / 4 | 7 / 1 | 18 / 4 | 14 / 6 |
+| 2370-2403 (the turn up the wall) | 0 / 1 | 11 / 5 | 11 / 2 | 10 / 1 |
+| 2404-2434 (on the wall) | 61 / 3 | 61 / 9 | 63 / 6 | 61 / 4 |
+| 2435-2469 | 64 / 2 | 64 / 2 | 64 / 5 | 64 / 3 |
+
+* WHY the band fails: a CHOICE, not precision. At rows 2,370-2,403 the line makes a sharp right
+  turn up the wall (yaw 256 -> 192 deg in 40 rows, 0.3 s) holding the right strafe, then switches
+  to the left strafe at about row 2,410. Spawned there the greedy misses the line's yaw by 28 deg
+  over its first 40 ticks and holds the line's side key 70% of the time: 0 of 64 out. With the
+  line's keys at the spawn: yaw error 18 deg (3.7 deg in the 11 that get out), side key 84%: 11 of
+  64 out. From row 2,404 on (after the turn) 61-64 of 64 get out with or without keys.
+* The success line is stricter than the exit: from rows 2,404-2,469 nearly every episode leaves
+  the pit (z max median 514) but only 2-9 of 64 reach d <= 29,962 - the Monte Carlo line's end is
+  the deepest d of 4,096 rollouts, and the policy's own exits reach about 30,030 (median best).
+  The curriculum's walk-back therefore needs the policy to match the LINE's lip, not just leave
+  the pit; part of the 2,404 stall is that criterion.
+* Keys: a held-key spawn helps the greedy at the turn (0 -> 11 of 64) and elsewhere moves the
+  counts both ways within the noise of 64 episodes; it is a defect fix (the line's real state),
+  not the whole cure.
+
+### Instrument launched (09:02 UTC): `absil_w1`
+
+* As abmcw_w1 (the 135 tokens, the exit line as the first spine, the launch extra) plus
+  `--demo-keys runs/abmc_exit_s2.keys.npy` (2,583 of 2,600 rows non-neutral) and
+  `--auto-spine-keys`; 1.0e9 steps after the resume (stop at 4,493,855,232); box 60622445,
+  watchdog until 11:18 UTC with harvest absil_w1 and its pid file; tunnel 8631.
+
+### Self-imitation made usable with the recipe (built after the keys run's first 0.3B)
+
+* The trainer's `--sil-coef` (Oh et al. 2018, docs/sil.md) refused `--front-temp`,
+  `--demo-front-temp` and `--respawn-greedy-temp`; the recipe carries the first and the third. It
+  now rides them UNTEMPERED (the buffer keeps no per-row temperature; `--sil-tempered` with them
+  is still refused); default off (ab/sil b034c6a7; tests 6 passed; CPU smoke of the full command
+  line with `--sil-coef 0.1`: rc 0, the buffer fills). Constants: the shipped defaults
+  (coef 0.1, buffer 50,000, 4 x 512 rows per epoch).
+
+### Instrument results (box 60622445, 08:48-10:36 UTC, about $0.69; credit $29.50)
+
+All warm from the all-in final with the exit line as the first spine; "rows" = the walk-back's
+start row tau (the launch is the line's last contact, row 2,405):
+
+| run | mechanism | exit curriculum | lowest row | where tau sat (most readings) | greedy out |
+|---|---|---|---|---|---|
+| abmcw_w1 | none (reference) | 0.68B, then swapped | 2,399 | 2,414-2,479 | 0/9 x 9 evals |
+| absil_w1 | line keys | 0.53B (stopped) | 2,384 | 2,404-2,444 | 0/9 x 8 |
+| absil_w2 | keys + SIL | 0.70B, then swapped | 2,369 | 2,399-2,409 | 0/9 x 10 |
+| absil_w3 | keys + SIL, patience 3e9 | 1.00B | 2,369 | 2,394-2,414 | 0/9 x 14 |
+
+* Keys and self-imitation move the walk-back's resting row from about 2,440 (in the flight) to
+  about 2,404 (the launch) - the frontier band's success there swings 0.2-68% - but no arm walks
+  through rows 2,370-2,403 (the turn and the launch) and stays; the greedy never leaves the pit
+  (its highest point after the floor z 324). No grader finish. Neither mechanism teaches the band
+  in 1.0B.
+* absil_w1 was stopped at 0.53B and absil_w2 at 0.71B (the box went to the next arm; w2 had just
+  had its exit line swapped for the trough by its first patience search, as abmcw_w1 did - the
+  archive bar is empty after a resume). absil_w3 postponed the patience search past the cut
+  (`--auto-spine-patience 3e9`) so the band got the whole 1.0B; w2 and w3 are identical up to
+  w2's search.
+* princessburglar: not run. Sub-agent P's bench (ledger 979db82a) already found the held keys do
+  not matter at the pb launch, and self-imitation did not pass the uf2 band.
+* Bundles (md5 = box; archives left on the box): ~/ar_m2/runs/absil/{bench_final, absil_w1,
+  absil_w2, absil_w3}, 415 MB.
+
+### What it says
+
+* The stalled band is a CHOICE at a manoeuvre the policy samples rarely (the wall-ride turn and
+  launch), not precision and not the held keys: the line's keys and self-imitation of the
+  policy's own rare launches bring the curriculum to the launch row and no further.
+* A second, generic cause on lines that END IN A FLIGHT: the curriculum's success line is the
+  search's extreme mid-flight tip (the best d of 4,096 rollouts), so the walk-back must also hit
+  that tip from the launch - 95% of exits fail it.
+* For the integration: persist the archive bar across a resume (a resumed run re-adopts a trough
+  line once), and `--auto-spine-keys` is a bookkeeping fix worth merging on its own (every
+  curriculum spawn of the recipe was neutral).
+
+## 2026-11-14 10:50 UTC: CORRECTION - the unitfarmer2 Monte Carlo "pit exits" (c9a3f657 and after) are DEATHS: each line ends mid-air at the lip and touches the teleport over the pit 0.1-0.4 s later; sub-agent U adds --end-survive-secs (ab/v3 5d304af7)
+
+Sub-agent U, wave 6 (no box; $0). Branch ab/v3 = ab/v2 (6d9b48b0, sub-agent P's integration) +
+ab/sil's two commits (b3ae79b5 `--auto-spine-keys` + the held-key bench, 70e9165e self-imitation
+beside the per-env temperatures; the conflicts were both-sides additions to the flag lists) + a
+new search rule (5d304af7). Pushed.
+
+### CORRECTION: the unitfarmer2 Monte Carlo "pit exits" are deaths
+
+* Every Monte Carlo "exit" line ends mid-flight at z 504-612 with the deepest d of its rollouts.
+  Flown forward from that last state (physics only, neutral keys) under the race rule
+  (teleport fail: any touch of a teleport with a destination fails the episode, as every recipe
+  run trains), all four measured tips touch the teleport over the pit 12-52 ticks (0.1-0.4 s)
+  later at z 506-601 and end as a FAIL (fin_s0, fin_s1, fin_s2 = the exit line abmc_exit_s2 the
+  warm instruments were handed, and the search-5 replay's line). Without the rule the same touch
+  sends the player to the spawn. The trigger_teleport's box spans the pit's top
+  (x -2,896..-1,456, y -3,952..208, z up to 613).
+* So "Monte Carlo exits the pit in 3 of 3 seeds" (ledger c9a3f657) and every later "Monte Carlo
+  exit" (the ab/mc search-5 replays, the abmcw_w1 and absil_w1-w3 instruments' first spine) are
+  the tip of a rollout about to die - the classic death-dive that flatters d, in the air.
+* Also wrong in wave 5 (w5 body): the bench's "out above z 500" counted flights that fell back -
+  every one whose first contact afterwards was read lands on the pit floor (z -630 to -740).
+* What the warm instruments measured is therefore a curriculum teaching a climb INTO the teleport
+  while the death charge (kappa 1, 2 s window) takes back the climb's reward: the stall at the
+  launch row is the two pulling against each other, not only a choice the policy rarely makes.
+* The search has NOT found a pit exit on these weights. A real one exists: recipe v1's run left
+  the pit at 3.70B, 9 of 9 (ledger 29cd52d0).
+
+### The rule (auto_spine.py `--end-survive-secs S`, default 0 = off, unchanged when off)
+
+* A tree / beam / Monte Carlo line whose END is in the air (its last map contact more than a
+  decision before it) is flown forward from its end with neutral keys under the teleport-fail
+  rule; if the flight ends as a fail within S seconds the line is cut back to its LAST CONTACT,
+  the last state the map held. Finishing lines are kept whole as before; a held end is never
+  probed. The curriculum's success line is read at the line's end, so it now sits on that held
+  state. One constant for every map (S = 1.0 s). No trainer flag (it rides `--auto-spine-args`),
+  so nothing to mirror in record_ckpt.
+
+### Evidence (physics only; the scratchpad's v3/end_audit.py)
+
+* unitfarmer2's Monte Carlo lines (7: the final weights x 3 seeds, the search-5 replays at
+  3.0B and 3.5B, abmcw_w1's searches 1 and 2): 7 of 7 end in a fatal flight and are cut to their
+  last contact, d 31,354-31,379 (the 4.85B platform line: 30,352); none then beats the greedy
+  frontier (~30,300), so none would be handed back.
+* The spines the loop ADOPTED on the maps it finishes - blue200 (fx k01-k03), celestial (fx
+  k01-k04, ab6c k02), petrus (fx k01-k03): 2 of 12 end in a fatal flight; the other 10 are
+  unchanged, among them both lines that reach the goal (blue200 k03, celestial fx k04) and all of
+  petrus.
+* The two cut: blue200 fx k02 (the failed tree line before its goal line; d 1,661 -> 1,982) and
+  celestial ab6c k02, the line its finish at 906.5M came from (its last 2.5 s, a fall to z -4,607,
+  are cut: d 5,734 -> 8,721). Whether the shorter ab6c line changes that finish is NOT measured -
+  it needs the regression run.
+
+### Tests
+
+* tests/python/test_fatal_end.py, 3 passed: the probe on the real map (the measured tip dies, the
+  spawn lands), the cut on a synthetic ride-launch-fly line, off = untouched, a held end never
+  probed, and auto_spine's decision at search 5's numbers (the Monte Carlo tip is cut and is no
+  fallback; the tree's line is). With ab/v2's and ab/sil's suites: 91 passed; `--selftest` ok.
+* CPU smoke of the complete command line (the 138 tokens with `--end-survive-secs 1.0` in
+  `--auto-spine-args`, ab/v2's `--auto-spine-failed-fallback --auto-spine-archive-ban 128
+  --auto-spine-dead-end-ban`, `--auto-spine-keys`): rc 0; the probe ran in the search (its smoke
+  lines land: unchanged); the keys loaded at the first swap; the dead-end ban recorded.
+
+### Not run
+
+* The warm instrument (2): its first spine IS the death line, and a `--demo-file` spine bypasses
+  the search's rule, so it could only measure the same climb into the teleport. Budget unspent.
+
+## 2026-11-14 11:07 UTC: ablation wave 6 - unitfarmer2 does NOT dive at novelty weight 0.25 (0/9 to 0.6B); one fixed weight cannot serve unitfarmer2 and celestial
+
+* `ab6u_2` (unitfarmer2, v1-lean with `--int-coef 0.25`, the novelty key of the all-in kept;
+  pre-launch d85659be; relaunch of the void ab6u_1) does NOT dive: 0 of 9 greedy episodes below
+  z 0 in every eval to 604.5M (the 2.5-weight runs: 9/9 by 227.0M in four runs). Its search 1
+  (123.2M) handed back a 2,393-state beam line round the platform (end d 29,221) that the
+  curriculum learned to state 0 (95.7%); the greedy flies it. Stopped by pid at 625.5M, BUNDLE
+  OK, box released 11:07 UTC.
+* So on this pair of maps one fixed novelty weight cannot serve both: unitfarmer2's dive needs
+  2.5 (four of four runs) and does not come at 0.25 by 0.6B; celestial's fork needs 0.25 (it
+  stalls 2.2B+ at 2.5 in two runs and finishes at 906.5M at 0.25). What differs is where the run
+  is stuck: unitfarmer2 at its start (frontier progress a few % of d0, the pit a dip below the
+  spawn), celestial at about 30%. A progress-gated weight (2.5 near the start, 0.25 past 10% of
+  d0, one setting for every map) is being built by sub-agent P on ab/v3.
+
+## 2026-11-14 11:17 UTC: ablation wave 7 - sub-agent P: a novelty weight gated by the greedy frontier (--int-coef-progress HI:LO:P, ab/intp ae2ff10b)
+Sub-agent P, wave 7 (code + CPU tests, no box; $0). The novelty weight conflicts between maps
+(f26bef37): celestial passes its fork only with `--int-coef 0.25`, unitfarmer2 dives only with
+2.5. Branch `ab/intp` from ab/v3 5d304af7: `--int-coef-progress HI:LO:P`, the coefficient
+interpolated by the run's own frontier; one setting for every map, 2.5:0.25:0.1.
+
+### The measure: the greedy eval's frontier, not the reservoir's 'mind'
+
+* At every greedy eval the rule reads 1 - (the median over the eval's episodes of the
+  CONTACT-BANKED deepest d) / (the spawn's d): the frontier the search loop already reads under
+  `--auto-spine-banked`, computed by the rule itself (always banked).
+* Not 'mind': the reservoir holds curriculum spawns, greedy-row respawns and death dives, and on
+  every map it reads AHEAD of the greedy. unitfarmer2's all-in (abuf2_all): 'mind' 6.9-7.1% from
+  0.30B to 3.47B (the trough lines' states) -> 0.90-0.94, while the greedy frontier read
+  0.5-1.6% -> 2.15-2.39. Celestial: ab3cc_1's 'mind' read 97.9% from 1.96B with its greedy at
+  the fork (18-34%); ab5c_1's read 97.9% at 1.58B.
+* The pit dip: the pit's d is above the spawn's; a greedy that dives into it keeps the
+  platform's banked d (no progress, never negative credit) - a CPU test pins it.
+
+### What it reads in the bundles (2.5:0.25:0.1 -> the coefficient)
+
+| map / run | greedy frontier progress (its d0) | coefficient |
+|---|---|---|
+| uf2 abuf2_all (all-in, 2.5) | 0.5-1.6% at all 47 evals to 3.47B (d0 30,648) | 2.15-2.39 |
+| uf2 ab4u_1 (v1, 2.5) | 0.6-1.4%; 28-38% out of the pit 3.47-3.70B; 1.2% after | 2.2, 0.25 |
+| uf2 ab3u1_1 (cap 0.1, 2.5) | 1.7-4.4%; 6.9% in the TROUGH 0.23-0.60B; then 1.0% | 2.1, 0.94, 2.3 |
+| uf2 ab6u_1 / ab6u_2 (0.25) | 3.6-3.9% from 76M (search 1's platform line) | 1.61-1.70 |
+| uf2 ab5u_1 (v1-lean, 2.5) | 1.0-1.6% (frontier 30,153-30,328) | ~2.2 |
+| celestial ab6c_1 (0.25, finished) | 0.2%, 6.7% at 76M, 23.5% at 151M, 36-90% on | 2.5, 1.0, 0.25 |
+| celestial ab3cc_1 (2.5, stalled) | 0.2% at 76M, 8.9% at 151M, 18-34% from 227M | 2.5, 0.5, 0.25 |
+| celestial ab5c_1 (2.5, stalled) | 21.8-28.7% from 151M (61,069) | 0.25 |
+| celestial fxcel / m7sib (0.25) | 14.0% / 8.9% at 76M, 20-25% from 151M | 0.25 / 0.5, 0.25 |
+| blue200 ab3b2_1 (2.5) | 14.3% at the FIRST eval (0.5M), 39% from 76M (d0 2,840) | 0.25 |
+
+So celestial runs at 2.5 for its first 76-151M steps and at 0.25 from its fork (reached by
+151-227M) on; blue200 at 0.25 from its first eval; unitfarmer2 at 1.6-2.4 while it sits near the
+start, times (1 + T) under `--unstuck` (T up to 0.5: up to 3.6).
+
+### Risks the numbers show
+
+* The trough fools it: a unitfarmer2 greedy in the trough (ab3u1, 6.9%) gets 0.94, not 2.5 -
+  the trough is deeper in d than the start, and no frontier measure tells a dead end from
+  progress. ab3u1 dove at 0.68B with 2.5; with 0.94 x (1 + T) it is not measured.
+* Before the dive the platform / lip lines put the frontier at 2-4%: 1.6-2.1, not the 2.5 the
+  four diving runs had (151-227M). Not measured either.
+* The rule follows the CURRENT eval, not a best-ever: ab4u_1's exit evals (28-38%) drop it to
+  0.25 and its regression back to 1.2% raises it again (deliberate: a run back at the start
+  explores again).
+* P = 0.10 sits between unitfarmer2's 1-4% (trough 7%) and celestial's 20-30% at the fork.
+
+### The rule (ab/intp ae2ff10b, pushed; off = byte-identical)
+
+* `train_fast --int-coef-progress HI:LO:P`: HI at progress <= 0 and before the first reading,
+  linear to LO at P, LO beyond; re-read at every greedy eval of the map; it REPLACES --int-coef's
+  value (which must be > 0: it turns the novelty on) and is multiplied by (1 + T) under
+  `--unstuck`'s novelty scaling exactly as --int-coef is (the unstuck base moves with it).
+  Refused with `--int-match` (both set the coefficient), `--maps` and `--ddp`. Every reading is
+  logged ("--int-coef-progress: greedy frontier X% of the spawn's d -> novelty coefficient c").
+* The coefficient and its reading are checkpointed (`int_coef_progress`) and restored by a resume
+  that passes the flag; the flag itself is not restored. Config `int_coef_progress: [HI, LO, P]`
+  only when on; record_ckpt TRAIN_ONLY.
+
+### Tests and smoke
+
+* tests/python/test_int_coef_progress.py, 7 passed: the spec; the interpolation (0, below 0,
+  no reading, 1.6%, 5%, 10%, 28%); the frontier (the median, banked: a dive after the last
+  contact and a pit behind the frontier read as no progress); the wiring; and two CPU runs on
+  unitfarmer2 - the flag OFF is bit-identical to the parent commit 5d304af7 (config dump, every
+  eval trajectory byte for byte, every progress.csv row but fps), the flag ON reads every eval
+  with the interpolated coefficient, ckpt_final carries it and a resume restores it. The loop
+  suites (v2, ban, mc, ff, fx): 79 passed, 5 skipped.
+* CPU smoke, unitfarmer2, 61,440 steps: the full v1-lean line (ab5u_1's 134 tokens, from
+  boxes/history.jsonl) + the v3 loop flags (`--auto-spine-failed-fallback --auto-spine-archive-ban
+  128 --auto-spine-dead-end-ban --auto-spine-keys`, `--end-survive-secs 1.0` in --auto-spine-args)
+  + `--int-coef-progress 2.5:0.25:0.1`: rc 0; run.json `int_coef_progress: [2.5, 0.25, 0.1]`;
+  30 readings, one per eval (the tiny CPU policy stays at the spawn: progress 0.00% ->
+  2.499-2.5); search 2 adopted an archive line with its held keys, the next patience search
+  recorded its dead end, every search carried `--end-survive-secs 1.0`; ckpt_final carries
+  `int_coef_progress {progress 3.9e-05, coef 2.4991}` beside `auto_spine_failed`.
+
+## 2026-11-14 11:19 UTC: ablation wave 7 PRE-LAUNCH - recipe v3 (progress-gated novelty + the full search-loop set) on celestial and blue200 first
+
+Written BEFORE the launch. Wave 7 starts the third candidate, recipe v3.
+
+### Recipe v3 (139 tokens, the same on every map; only --maxvel follows the map; code ab/intp)
+
+* Training side: v1-lean (the 89 try-1 tokens + novelty KEY view 0 / speed 8 weighted up,
+  keytemp, greedy and front respawn rows, tick 7.63 ms, yaw cap 0.2; no death charge, energy K
+  3) with the novelty WEIGHT gated by the greedy frontier, `--int-coef-progress 2.5:0.25:0.1`
+  (8cf0c760): 2.5 near the start (unitfarmer2's dive needs it, 94b9230a), 0.25 past 10% of the
+  spawn's distance (celestial's fork needs it, f26bef37).
+* Search side (ab/v3 5d304af7 + ab/intp ae2ff10b): the Monte Carlo stage, the energy-rooted
+  archives, the archive bar (a6383c75), the path ban on failed archive ends (R 128; 84cfe0ed),
+  the failed-line fallback (39710934), the dead-end ban (c42b7a11), the bar and bans kept across
+  a resume, the held keys at curriculum spawns (`--auto-spine-keys`, 7547f96a) and the cut of a
+  line that ends in a fatal flight (`--end-survive-secs 1.0` in --auto-spine-args, 1aec7c74).
+
+### First arms: regression of v3 on two maps that finish (more maps follow)
+
+| owner / run | map | read | cut |
+|---|---|---|---|
+| `ab7c_1` | celestial | first greedy finish (fix round 1,284.0M; ab6c 906.5M) | 2.5B |
+| `ab7b_1` | blue200 | first greedy finish (fix round 1,435M; ab3b2 302.5M) | 2.0B |
+
+* Unitfarmer2 and princessburglar with v3 follow when sub-agent U's curriculum change for a
+  freshly learned band (the exit lost after a line swap, ab4u_1) is in or ruled out.
+* Local check: the 139-token line with unitfarmer2's --maxvel on CPU on the ab/intp code
+  (40,960 steps): rc 0, no refusal, the novelty gate reads every eval (2.5 at progress 0). Two 4080/5080-class boxes (~$0.39/h), deadlines 2.6 h and 2.2 h, watchdog with
+  harvest spec and pid file; tunnels http://localhost:8637/ (celestial) and :8638 (blue200).
+  Credit $29.07 at 11:08 UTC.
+
+## 2026-11-14 11:44 UTC: ablation wave 7 - sub-agent U: the unitfarmer2 exit was lost because the swap to a longer line moved every curriculum start to its far end; --demo-rehearse keeps a share on the learned line (ab/rh 57bd77fd); merged with the novelty gate as ab/v4 b784f84c
+
+Sub-agent U, wave 7 (analysis + a default-off build; no box, $0). Read from ab4u_1's launch log and
+auto/ files (copied read-only off its box at 11:08 UTC, step ~7.07B) and its 92 bundled evals.
+
+### (1) ab4u_1: where training started, and when the exit was lost
+
+* The start pool is fixed by the flags: 10% at the map's start, then of the rest 25% greedy-eval
+  rows, 25% perturbed reservoir-frontier rows and 50% curriculum draws, of which the uniform half
+  is the part the greedy and frontier rows overwrite - so 45% of all starts sit on the held
+  line's FRONTIER BAND [tau, tau+4], 22.5% on greedy rows (the last 2-0.25 s of each failed
+  greedy episode), 22.5% on frontier rows, 10% at the start.
+* Line 5 (search 5, a tree line, 2,123 rows, adopted 3.279B, ends on the ground at the SE lip):
+  its walk-back went from row 2,117 to 1,297 by 3.599B (the last lap, the climb and the exit) -
+  45% of starts there. The greedy left the pit at 3.473B and 3.549B (9 of 9), 3.700B (9 of 9) and
+  3.851B (8 of 9); the evals between had 0 of 9.
+* Search 6 was a QUORUM search (3.473B: 9 of 9 past line 5's success line, frontier 22,020): line
+  6 (Monte Carlo, 11,100 rows, adopted 3.604B) passes line 5's end 27 u away at its row 1,658,
+  then runs on to the far NE (d 16,423). The walk-back restarted at its row 11,094: the 45% band
+  moved to the far NE (row 10,944 at 3.70B, 9,079 at 4.30B, 5,019 at 6.00B, 2,429 at 6.88B, 2,234
+  at 7.03B) and never came back to row 1,658. The greedy rows followed the greedy (far beyond the
+  pit while it exited, in the pit after), the frontier rows followed the reservoir (far NE): after
+  the swap only the 10% start spawns flew the exit.
+* The greedy lost the exit 0.33B after the swap: 0 of 9 out of the pit in every eval from 3.926B
+  to 7.07B (best d 29,939-30,124; out = d below 29,000).
+
+### (2) The generic failure and the rule
+
+* Yes: a backward curriculum restarts at the NEW line's far end, so the band the policy just
+  learned leaves the curriculum - here for 3.4B steps - and the policy unlearns it. A new line
+  that extends the learned one should keep it practised until its own walk-back gets there.
+* Built (branch ab/rh = ab/v3 5d304af7 + one commit; default off, unchanged when off):
+  `train_fast --demo-rehearse F [--demo-rehearse-r U]`. When a QUORUM search (the held line is
+  learned) hands back a line that passes within U of the held line's END, the held line's walked
+  rows [lowest tau, end] are rehearsed: F of the frontier-band draws (the draws no later share
+  overwrites) come uniformly from them until the new walk-back reaches the junction row. Rehearsal
+  rows match no row of the new spine (no outcome counted). One setting: F = 0.25 (about 11% of all
+  starts), U = 256 u. TRAIN_ONLY in record_ckpt; config dumped only when on.
+* Changes in surfgym/respawn.py (DemoCurriculum: tau_min, set_rehearsal, the band draws) and
+  train_fast.py (the flag, the search's trigger, the junction before the swap); nothing in
+  auto_spine.py, so it merges with the --int-coef-progress work on ab/v3.
+
+### Evidence it would not have changed the finishing runs
+
+Every spine swap in the four finishing runs, by the same reading:
+
+* blue200 fx: search 2 replaced the spawn spine; search 3 (the goal line) was a PATIENCE search.
+* petrus fx: search 2 replaced the spawn spine; search 3 was a PATIENCE search.
+* celestial fx: search 4 was a QUORUM search after line 2 was walked to row 0, but line 4 takes
+  the other side of the fork: its nearest row is 1,183 u from line 2's end (> U).
+* celestial ab6c: one adoption (search 2), over the spawn spine.
+* So no swap in them qualifies: with the flag the four runs draw exactly as they did. In ab4u_1
+  the one qualifying swap is search 6 (junction 27 u, row 1,658, never reached): 25% of line 6's
+  band draws would have stayed on line 5's rows 1,297-2,122 from 3.604B to the 7.07B read.
+  Whether that keeps the exit is NOT measured.
+
+### Tests
+
+* tests/python/test_demo_rehearse.py, 6 passed (off = the same draws; on = the first band draws
+  come from the rehearsal set and match no row of the new spine; the rehearsal ends at the
+  junction; tau_min; the trainer's wiring and order; the refusals).
+* The curriculum and search-loop suites on ab/rh: 213 passed, 33 skipped, 8 failed; the same 8
+  fail on ab/v3 without this change (test_goal_primlearn x4, test_loop_pick x4: the goal planner
+  and the loop driver, not touched here) - run side by side on both branches: 119 passed, 8
+  failed, 33 skipped on each.
+* CPU smoke of the complete command line (the ab/v3 tokens + `--demo-rehearse 0.25`): rc 0, the
+  flag announced, run.json carries demo_rehearse 0.25 / 256; its one swap replaced the spawn
+  spine, so nothing was rehearsed (by design).
+
+## 2026-11-14 11:48 UTC: ablation wave 7 - unitfarmer2 v1 FINAL (exit at 3.70-3.85B, lost after the line swap, 0 finishes by 8B); PRE-LAUNCH recipe v4 (v3 + rehearse) on unitfarmer2 and princessburglar
+
+### Read: `ab4u_1` (unitfarmer2, recipe v1) FINAL at its 8B cut
+
+* Dive 9/9 from 227.0M; greedy OUT of the pit at 3.70B (9/9, grader 40.4%) and 3.85B (8/9,
+  23.1%) after the curriculum learned search 5's tree line (ends on the ground at the SE lip);
+  back in the pit in every eval from 3.93B to 8.003B (grader 1.7-1.9%), 0 finishes. The swap to
+  search 6's 11,100-state line moved every curriculum start to its far end (sub-agent U,
+  bc1ef0b4); the walk-back reached the exit part only at 7.6B (row 1,524-1,829) and its success
+  there fell to 0%. Stopped by pid at 8,053.6M, BUNDLE OK (checkpoints 1-8B + latest, 107 evals,
+  run.json, progress, launch log, search lines k01-k06; 846 MB).
+
+### Wave 7, written BEFORE the launch: recipe v4 on the two hard maps
+
+* v4 = v3 (c8678de2) + `--demo-rehearse 0.25 --demo-rehearse-r 256` (143 tokens; code ab/v4
+  b784f84c = ab/intp + ab/rh, merged clean, the new tests 25 pass on the merge; CPU smoke of the
+  unitfarmer2 line rc 0, 40,960 steps).
+
+| owner / run | map | reads | cut |
+|---|---|---|---|
+| `ab7u_1` | unitfarmer2 | dive, exit (and whether it holds), searches, finishes | 8B; 1.5B no dive |
+| `ab7p_1` | princessburglar | room exit, pit, crossing line, landing, finishes | 5B; 2.5B no room |
+
+* `ab7u_1` runs on the box `ab4u_1` used (60604616, kept rented and redeployed with ab/ab7u: the
+  market had no passing offer at 11:30-11:47 UTC); `ab7p_1` waits for an offer. Watchdog
+  re-registered with the new harvest spec and pid file; the box's dashboard tunnel
+  http://localhost:8628/ shows the new run; princessburglar's will be :8639.
+* `ab7c_1` (celestial, v3) and `ab7b_1` (blue200, v3) run as the regression checks; the
+  rehearse rule fires only on a quorum line that extends the held line, which none of the
+  finishing runs' line swaps did (U), so v3 there stands in for v4. Credit about $28.7.
+
+## 2026-11-14 11:58 UTC: ablation wave 7 interim - CELESTIAL FINISHES with recipe v3 (ab7c_1, first greedy finish 755.5M, 4/9, 47.46 s)
+
+* `ab7c_1` (celestial, recipe v3, 139 tokens on ab/intp; pre-launch c8678de2): 83.5% at 529.0M,
+  83.7% at 680.0M, first greedy finish at 755.5M (4/9, best 47.46 s, grader). Earlier than
+  v1-lean at 0.25 (ab6c 906.5M) and the fix round (1,284.0M). The novelty gate read 0.25 past
+  the fork as P predicted; search 2 (574.1M) a 5,798-state tree line to d 5,834. Running on to
+  confirm 9/9 within its 2.5B cut.
+* `ab7b_1` (blue200, v3) at 151.5M: 65.6%, no finish yet. `ab4u_v4` (unitfarmer2, v4) at
+  151.5M: no dive yet (the 2.5-weight runs dove 151-227M).
+
+## 2026-11-14 12:23 UTC: ablation wave 7 - celestial v3 finishes in every eval from 755.5M; unitfarmer2 v4 does not dive (the first search line is learned); PRE-LAUNCH v4 + a 300M-step delay before the first search
+
+### Read
+
+* `ab7c_1` (celestial, recipe v3) FINISHES in every eval from 755.5M to its stop at 1,394.6M
+  (4, 6, 5, 6, 8, 5, 5, 1, 8 of 9; best 44.93 s; grader): no regression. BUNDLE OK; its box is
+  kept for the arm below.
+* `ab4u_v4` (unitfarmer2, recipe v4): 0 of 9 below z 0 in every eval to 680.0M. Its novelty
+  coefficient read 1.6-2.2 (the greedy frontier sits 3-4% into the map on the platform lines)
+  and the novelty paid 0.2 per episode (the 2.5-weight runs that dove: 4-12); the curriculum
+  learned search 1's and search 2's lines round the platform (search 2: 4,153 states to d
+  28,322, 80% at rows 3,342-4,152). Its own cut (1.5B with no dive) stands.
+
+### The pattern on unitfarmer2 (eight runs)
+
+* The start dive came when the curriculum did NOT learn its first line (ab3u2 2.1%, ab4u 8.4%,
+  the all-in) and novelty was strong; it did not come, or came late, when the first line was
+  learned (ab3uy, ab3u1 at 95% -> 680M, ab6u_2 at 96%, ab4u_v4). The first search fires at the
+  first eval, on random weights: its line is a lottery (sub-agent P read the same on
+  princessburglar, 20a23c95), and the keys restored at spawns (`--auto-spine-keys`) make such a
+  line easier to learn.
+
+### Written BEFORE the launch
+
+| owner / run | map | recipe | read | cut |
+|---|---|---|---|---|
+| `ab7c_ud` | unitfarmer2 | v4 + `--auto-spine-delay 3e8` (145 tokens) | dive, then exit | 1.0B no dive; 8B |
+
+* `--auto-spine-delay` (an existing flag): no search before 300M steps, so the first search
+  uses a trained policy and the training's own novelty acts first. One value for every map;
+  it costs the finishing maps their first line's first 300M steps (blue200's v1 finish came
+  from search 1 at random weights), which the regression must show.
+* Runs on celestial's kept box (60637836, RTX 5080; run names must start with its owner, hence
+  `ab7c_ud`), watchdog re-registered, tunnel http://localhost:8637/. CPU smoke rc 0, 40,960 steps,
+  'no search before step 300,000,000' printed.
+
+## 2026-11-14 12:59 UTC: ablation wave 8 PRE-LAUNCH - the 300M-step search delay gives unitfarmer2 its dive back (v4 + delay dives 9/9 at 378M; without it none by 1.36B); blue200 v3 finishes (906.5M); recipe v5 = v4 + delay on princessburglar
+
+### Read
+
+* `ab7c_ud` (unitfarmer2, v4 + `--auto-spine-delay 3e8`; pre-launch f076bf60) DIVES: 0/9 below
+  z 0 to 302.5M, 9/9 from 378.0M (to 604.5M so far); its first search (438.3M, after the delay)
+  handed back a 7,201-state trough line (end d 28,333) that the curriculum does not learn (0.9%).
+  `ab4u_v4` (the same recipe without the delay): 0/9 to 1.36B, its search-2 platform line learned
+  from state 0 (97.7%). The delay is what separates them.
+* `ab7b_1` (blue200, recipe v3): first greedy finish 906.5M (9/9; best 12.80 s at 1,057.5M),
+  after search 2's beam+ge line to the goal (553.6M); before it 64.7-69.8% from 302.5M. Fix round
+  1,435M; v1 302.5M. No regression against the fix round. Stopped by pid at 1,123.0M, BUNDLE OK;
+  its box (RTX 4070S Ti, $0.184/h) is kept for princessburglar below.
+* `ab7p_1` (princessburglar, recipe v4, RTX 3090 at 186k steps/s) stopped by pid at 469.8M to
+  move princessburglar to v5; BUNDLE OK after a second checkpoint copy (the box's uplink broke an
+  rsync; md5 ed7720b3 = box); box released 12:58 UTC.
+
+### Recipe v5, written BEFORE the launch
+
+* v5 = v4 + `--auto-spine-delay 3e8` (145 tokens; code ab/v4 b784f84c): the first search waits
+  300M steps, so it searches a trained policy (a random policy's first line is a lottery that
+  decided princessburglar's start room, 20a23c95, and unitfarmer2's dive, above). `ab7c_ud` IS
+  v5 on unitfarmer2.
+
+| owner / run | map | read | cut |
+|---|---|---|---|
+| `ab7b_pb5` | princessburglar | room exit, pit, crossing, finishes | 5B; 2.5B if still in the room |
+
+* On blue200's kept box (run names start with the box owner); watchdog re-registered with the
+  new harvest spec; tunnel http://localhost:8638/. CPU smoke of the 145-token princessburglar
+  line rc 0 (40,960 steps; "no search before step 300,000,000"). Credit $27.07 at 12:58 UTC.
+* The v5 regression on the other maps (blue200, celestial, petrus, cannonball, sidistic)
+  follows on boxes as they free up; v3 already finished celestial (755.5M) and blue200 (906.5M).
+
+## 2026-11-14 13:01 UTC: ablation wave 8 PRE-LAUNCH - regression of recipe v5 on petrus, cannonball and sidistic
+
+Written BEFORE the launch: the regression of recipe v5 (145 tokens, code ab/v4, fe2a45ec) on
+the maps the fix-round recipe finishes, one arm per map as boxes free up.
+
+| owner / run | map | fix round first finish | cut |
+|---|---|---|---|
+| `ab4u_pet5` (box of ab4u) | surf_petrus_lite | 2,642.9M | 5.3B (2x) |
+| `ab8n` (when a box frees) | surf_src_cannonball | 3,095.9M | 6.2B |
+| `ab8s` (when a box frees) | surf_src_sidistic | 8,380.7M | 9.0B |
+
+* Read: the first greedy finish from the grader; a first finish within twice the fix round's is
+  no regression; none by the cut is one. blue200 (906.5M) and celestial (755.5M) were run with
+  v3, which differs from v5 by the rehearse rule (fires only on a line that extends the held
+  one) and the 300M search delay; they are re-run with v5 if the budget allows.
+* `ab4u_v4` (unitfarmer2, v4 without the delay) stopped by pid at 1,696.1M: 0/9 below z 0 to
+  1.66B (its 1.5B no-dive cut), BUNDLE OK; its box (60604616, RTX 5080) runs petrus.
+
+## 2026-11-14 13:30 UTC: ablation wave 8 interim - PETRUS FINISHES with recipe v5 at 302.5M (fix round 2,642.9M)
+
+* `ab4u_pet5` (petrus, recipe v5; pre-launch 3938fb09) FINISHES: first greedy finish at 302.5M
+  (3/9, 31.95 s), before its first search (the 300M delay; search 1 at 307.2M then handed back a
+  4,154-state line to the goal in 12 s); 7/9 at 378.0M, 5/9, 8/9, 7/9, 7/9 to 680.0M, best
+  30.90 s (grader). The fix round: 2,642.9M (best 33.10 s); the frozen recipe 3,246.9M; the
+  older petrus recipes 0.50-1.01B, best 31.93 s. Stopped by pid at 702.5M (answered), BUNDLE OK;
+  the box (60604616, RTX 5080) runs blue200 v5 next (`ab4u_b5`, written now; read: the first
+  finish, cut 2.0B; v3 finished it at 906.5M), then celestial v5 if a box is free.
+* `ab7b_pb5` (princessburglar, v5): the greedy is at the start-room spot (664-749, -2,856) at
+  302.5-453.5M; search 1 (after the delay, ended 476.6M) handed back a beam+ge line of 2,605
+  states into the pit (end d 55,349), which the curriculum now holds.
+* `ab7c_ud` (unitfarmer2, v5): 9/9 in the pit at every eval from 378.0M to 1.43B, highest after
+  the floor z 69-246, not out yet; its search-1 trough line is walked back to rows 2,020-7,200
+  at 59.9%.
+
+## 2026-11-14 13:41 UTC: ablation wave 8 - sub-agent P: the princessburglar landing stall is the IMPACT, not the success test (a horizon test would teach the pit); nothing built
+Sub-agent P, wave 8 (analysis of the bundles; no box - the fleet was at its 5-box cap; $0).
+Question: on princessburglar's far-wall landing, is the curriculum's success TEST the blocker -
+does it fail spawns that land because it demands riding the line to its end (~10 s on)?
+
+### The test and the line
+
+* The curriculum scores a band episode a success when its record d reaches the line's END
+  success line (d(end) + 100). On the instruments' line (as_t3_E, 2,664 rows) the far-wall
+  impact is at row 1,560 and that line is first met at row 2,573: 10.1 s of ledge riding after
+  the impact. Past the landing the line's d is NOT monotone: 55,357 at the landing, 55,285 at
+  +2.3 s, back up to 55,590 at +6 s, 55,097 at its end.
+
+### What the bundles say
+
+1. The P1 benches (abpbm/part1: try 1's crossing line, try 1 3.0B and try 3 5.0B weights, 128
+   stochastic episodes per row, 12 s), rescored per episode:
+
+| row (launch 1838) | far ledge | on line +1 s | +3 s | +5 s | END test | ends in pit |
+|---|---|---|---|---|---|---|
+| 1832 (try 1, n/l) | 0 / 0% | 0 / 0% | 0 / 0% | 5.5 / 5.5% | 0 / 0% | 100 / 100% |
+| 1838 (try 1) | 2.3 / 5.5% | 0 / 5.5% | 2.3 / 0.8% | 43 / 29% | 0 / 0% | 100 / 100% |
+| 1844 (try 1) | 96.9 / 74.2% | 89.8 / 73.4% | 14.8 / 14.8% | 13.3 / 16.4% | 0.8 / 4.7% | 100% |
+| 1844 (try 3) | 40.6 / 33.6% | 31.2 / 21.9% | 19.5 / 15.6% | 5.5 / 10.9% | 0 / 0% | 100% |
+
+   (n / l = neutral spawn keys / the line's held keys; "on the line +H" = passes within 128 u of
+   the line's state H s after the spawn row, at any time.) Past the launch most episodes LAND,
+   and every one of them leaves the ledge and ends in the pit within a few seconds: the END
+   test refuses landing-then-falling-back, which is what happened. These weights never learned
+   the ledge, so this measures an unlearned ride, not the test.
+2. The instruments (abpbi1 / abpbi3 launch logs; the ledge ride WAS learned): the END test is met
+   right at the impact rows - band [1,558,1,562] 31.7% / 25.3% mean success, 63 / 66 advances -
+   and on the ledge ([1,598,1,602], one read each: 64% / 48%). It collapses 0.05-0.15 s before
+   the impact: [1,543,1,547] 7.6% / 0.2% (82 / 73 backoffs, 0 advances); the bands between alternate
+   ([1,548] 27%, [1,553] 9.4% / 7.6%). So the 10 s ride costs at most a factor ~2 (impact rows
+   ~30% against ~60% on the ledge); the stall is a factor ~4 inside the last 0.15 s of flight -
+   the impact, not the ride. The land-versus-ride split AT the stall band is not in the bundles
+   (the trainer records no curriculum episode).
+3. The example rule (success = the line's own d at a fixed horizon) is fooled by the pit: the
+   pit floor reads ~55,300, deeper than 882 of the 1,104 line rows after the impact (80%). On the
+   P1 benches the d test 3 s ahead passes 93-98% of the episodes from row 1832, where none
+   reaches the far ledge and all end in the pit (94-99% from 1838, 99-100% from 1844). A curriculum
+   on it would teach the pit (the same trap as cutting a line at its first near-best state, w3).
+   A position test (within 128 u of the line H s ahead) is fooled less but still is: from 1838
+   (try 1), 29-45% pass at +5 s with 2-6% on the far ledge (the ledge is ~60-130 u above the
+   pit's rim).
+
+### Verdict: no build
+
+* The test is not shown to be the blocker: past the launch the episodes land and leave the line
+  (P1), and with the ride learned the END test passes at the impact rows; the stall is 0.15 s
+  earlier. The suggested d-horizon test would pay pit dives on this map. Nothing built.
+* To settle the stall band itself (one box, ~30 min, ~$0.3, when the fleet has a slot):
+  record_ckpt from as_t3_E bands 1,538-1,562 and 1,598 on abpbi1_1's weights (md5 5290e1a6),
+  128 stochastic episodes each, neutral against the line's held keys (v5 spawns hold them,
+  --auto-spine-keys; the instruments spawned neutral while the line holds strafe right + duck
+  through the impact), 13.5 s; score END, landed (on the line 0.5-1 s past the impact), on the
+  line +3 / +5 s, and ends in the pit.
+
+## 2026-11-14 14:26 UTC: ablation wave 8 interim - BLUE200 FINISHES with recipe v5 at 831.0M (9/9 every eval after; fix round 1,435M)
+
+* `ab4u_b5` (blue200, recipe v5; written before its launch in 77b09160): first greedy finish 831.0M
+  (9/9, 13.82 s), 9/9 in all seven evals to 1,284.0M, best 12.09 s (grader). Search 1 (after
+  the 300M delay, 453.0M) handed back a beam+ge line of 6,376 states to the goal (d 68) that the
+  curriculum walked back to state 0 (85%). v3: 906.5M; v1: 302.5M; the fix round: 1,435M.
+  Stopped by pid at about 1.31B (answered), BUNDLE OK; the box runs celestial v5 next
+  (`ab4u_c5`, written now: read the first finish, cut 2.5B; v3 finished it at 755.5M).
+* Scoreboard of recipe v5 so far: petrus 302.5M, blue200 831.0M (celestial with v3 755.5M,
+  v5 rerun now); cannonball and sidistic running; unitfarmer2 in the pit at 3.0B;
+  princessburglar in the start room at 1.4B with a search line that ends past the pit floor.
+
+## 2026-11-14 14:44 UTC: ablation wave 8 - sub-agent U: a cap on the patience clock (--auto-spine-patience-max, ab/pmax f81cf37b)
+
+Sub-agent U, wave 8 (a default-off build; no box, $0). Branch ab/pmax = ab/v4 b784f84c + one
+commit (f81cf37b).
+
+### The problem
+
+* `--auto-spine-patience-tau` restarts the patience on every new low of tau, so a walk-back that
+  creeps holds its line as long as it creeps. unitfarmer2's v5 run `ab7c_ud` adopted a 7,201-state
+  trough line at 0.438B (search 1) and its first patience search came at 2.416B - 1.98B later -
+  (search 2 then adopted a 2,173-state archive line at 3.057B; read from its launch log at
+  ~3.18B). v1 (ab4u_1) had six searches by 3.6B; its line 6 has now been held 4.45B (since 3.604B).
+
+### The rule (`train_fast --auto-spine-patience-max N`, default off)
+
+* A PATIENCE search also starts when N steps have passed since the later of the held line's
+  adoption, the last search's start and the last finishing eval, while the greedy has not passed
+  the line (no quorum) - whatever the walk-back does. It is one term ORed into the patience
+  (`patience_max_due`), so the decision line and everything that reads `pat` (the failed-line
+  rules, `--demo-rehearse`'s trigger) treat it as a patience search; the eval line says
+  "(patience max: X.XXB steps on this line)". One N for every map: 1e9. TRAIN_ONLY in record_ckpt;
+  config dumped only when on.
+
+### N against the runs (adoption -> the first search trigger after it, launch logs)
+
+* Lines the greedy LEARNED (adoption to quorum): celestial fx k2 0.115B; cannonball fx k2 0.058B;
+  sidistic fx k1 0.491B, k4 0.047B, k6 0.121B, k7 0.048B; ab8s_1 (live) k1 0.197B, k2 0.659B;
+  ab8n_1 (live) k1 0.370B; ab4u_1 k5 0.194B. The longest is 0.659B: N = 1e9 interrupts none.
+* What N = 1e9 would have changed in the finishing runs: only fix-round petrus - its line 2
+  (adopted 0.589B) waited 1.374B for its patience search (which found the goal-side archive line,
+  finish at 2.643B); the cap fires 0.37B earlier. Every other finishing run's lines got a trigger
+  or a finishing greedy (finish-stop: no search, both clocks restart) in less than 1e9: blue200 fx
+  and v5, celestial fx / ab6c / ab7c_1, petrus v5, ab7b_1, cannonball fx (patience at +0.755B).
+* Where it bites: ab7c_ud's trough line - the cap at 1.438B instead of 2.416B; ab4u_1's line 6 -
+  a search at 4.604B. Sidistic fx's 5.8B hold (open item 3) is NOT this case: its quorum searches
+  kept firing and found no line.
+
+### Tests
+
+* tests/python/test_auto_spine_pmax.py, 4 passed: with N = 0 / absent the decision equals the old
+  one on a grid of 1,080 inputs (bit for bit); with N it fires N steps after the line's clock and
+  not before, never on a quorum, never before the retry, and the clock restarts at a search; the
+  trainer's wiring (the term after the finish stop and before `go`; the clock at an adoption, a
+  search's start, a finishing eval and the first eval); the refusal; TRAIN_ONLY.
+* With the search-loop suites of ab/v4 (rehearse, fatal end, keys, mc, v2, ban, ff, recheck, fx
+  wiring): 108 passed.
+
+### CPU smokes (ab7c_ud's complete v5 flag list, 147 tokens from its box record)
+
+* Fresh, v5 + `--auto-spine-patience-max 8192`, the plain patience out of reach (1e12), no delay:
+  rc 0; every search is the cap's ("-> SEARCH (patience) (patience max: ...)"), search 1 found no
+  line, search 2 adopted one; run.json carries auto_spine_patience_max.
+* RESUME (the warm instrument's path): a v5 checkpoint made without the flag (a stand-in - a box
+  checkpoint is never unpickled on the droplet), resumed as `box.py launch --resume` does with the
+  same 147 flags + `--auto-spine-patience-max 1e9` and nothing else: rc 0, "resumed ... at step",
+  the failed lists restored from the checkpoint, the resumed config differs from the source's
+  only in auto_spine_patience_max (None -> 1e9) and steps.
+* Two things the instrument inherits from any recipe resume, not from the flag: (1) it needs the
+  self-states declaration (`box.py launch --resume --self-states "..."`): the resume restores
+  demo_file = the run's auto/spine0.npy (the map's spawn state), which the trainer's provenance
+  guard refuses without SELF_STATES=1 (the first resume attempt stopped there); (2) the held line
+  is NOT in the checkpoint - the curriculum restarts on the spawn spine, so the first greedy eval
+  after the resume is a QUORUM search for a new line; the bar / ban / dead-end lists ARE restored
+  (the trough line, marked failed by the 2.416B patience search, stays barred), and the cap's
+  clock starts at the resume. So the instrument measures a fresh search plus the cap after it,
+  not the cap acting on ab7c_ud's held line 2.
+
+## 2026-11-14 14:44 UTC: ablation wave 8 - unitfarmer2 v5 stopped at 3.53B (dives, no exit; two trough lines); PRE-LAUNCH warm instrument with the patience cap
+
+### Read: `ab7c_ud` (unitfarmer2, recipe v5) stopped at 3,528.5M
+
+* Dives 9/9 from 378.0M to the end (37 evals), never out above z 500 after the floor (highest
+  z 471 at 3.25B); grader 1.8-2.0%, 0 finishes. Two searches in 3.5B: search 1 (438.3M) a
+  7,201-state TREE line into the trough (end (-1,816, -1,091, z 197), d 28,333), walked back
+  to rows 270-7,200 at 10-60% for 2.6B steps (each new tau low restarted the patience clock);
+  search 2 (patience, 3.06B) a beam+ge line into the trough again (end (-1,969, -1,086, z 295),
+  182 u from line 1's end: outside the dead-end ban's 128 u). BUNDLE OK (ckpts 1-3B + latest
+  md5 1bbbe985).
+
+### Written BEFORE the launch: a warm instrument with the patience cap
+
+| run | start | change | read | cut |
+|---|---|---|---|---|
+| `ab7c_w6` | ab7c_ud's latest (3.53B) | + `--auto-spine-patience-max 1e9` (ab/pmax) | searches, exit | +1.5B |
+
+* The weights are the run's own (from scratch, v5); the resume restores the failed-line lists;
+  the held line is not in the checkpoint, so the first eval after the 300M delay searches for a
+  new line, and the cap then forces a search every 1B steps without a quorum. Question: does a
+  steady search cadence on these weights find the SE-lip exit line that v1's search 5 found
+  (3.28B), and does the curriculum hold the exit (the rehearse rule is on)? An instrument, not a
+  recipe result; v6 (= v5 + the cap) is run from scratch only if it does.
+
+## 2026-11-14 14:58 UTC: ablation wave 8 - CELESTIAL FINISHES with v5 at 529.0M; v5 has finished petrus, celestial and blue200, each earlier than the fix round; PRE-LAUNCH v6 (v5 + the patience cap) on unitfarmer2
+
+* `ab4u_c5` (celestial, recipe v5) FINISHES: 41.1% at 151.5M (past the fork), first greedy
+  finish at 529.0M (3/9, 48.37 s), 2/9 at 604.5M (grader). v3: 755.5M; fix round: 1,284.0M.
+  Stopped by pid at 672.7M (answered), BUNDLE OK.
+* RECIPE v5 SCOREBOARD (from scratch, one seed per map, grader): petrus 302.5M, celestial
+  529.0M, blue200 831.0M - each earlier than the fix round (2,642.9M; 1,284.0M; 1,435M).
+  cannonball (2.49B, 47-69%, no finish; fix round 3,095.9M) and sidistic (2.0B; 8,380.7M)
+  running; unitfarmer2 dives, no exit (3.53B); princessburglar in the start room (1.89B).
+
+### Written BEFORE the launch: recipe v6 on unitfarmer2
+
+| run | recipe | read | cut |
+|---|---|---|---|
+| `ab4u_u6` | v6 = v5 + `--auto-spine-patience-max 1e9` (147 tok.) | dive, exit, finish | 8B |
+
+* On celestial's freed box (60604616). The cap (f541f5a0) forces a search after 1B steps
+  without a quorum; ab7c_ud held its first trough line 2.6B steps without one. Beside it the
+  warm instrument `ab7c_w6` asks the same question from ab7c_ud's 3.53B weights.
+* CPU smoke of the 147-token line rc 0 (40,960 steps), code ab/pmax f81cf37b.
+
+## 2026-11-14 15:32 UTC: ablation wave 8 - princessburglar v5 NULL at its 2.5B cut (start room); unitfarmer2 runs with the patience cap keep drawing trough lines
+
+* `ab7b_pb5` (princessburglar, recipe v5; pre-launch fe2a45ec): the greedy never left the start room in
+  34 evals to 2,491.9M (grader 0.3-0.4%, 0 finishes). Search 1 (after the delay, 476.6M) a
+  room-to-pit beam+ge line (2,605 states, d 55,349); search 2 (1,179.6M) a beam+ge3 line that ends
+  past the pit floor (4,347 states, d 55,113), its walk-back at rows 3,611-4,346 (25-62%), never
+  near the room; search 3 (2,020.1M) no line (the reference was line 2's end). Stopped by pid at
+  2,511.3M, BUNDLE OK, box 60639935 released 15:31 UTC.
+* unitfarmer2, two runs with the patience cap (v6): the warm instrument `ab7c_w6` (from ab7c_ud at
+  3.53B) searched at 4.08B and drew a beam+ge TROUGH line again (1,508 states, d 28,518; the
+  resume carried no failed archive end, so no bar); 9/9 in the pit to 4.42B. The from-scratch `ab4u_u6`
+  drew a 4,637-state trough TREE line at 436.2M that its curriculum learns (98%) and dives 3/9 at
+  604.5M. Every search on this map so far ranks the trough (d 28,2xx-28,9xx) deeper than the pit exit
+  (d ~29,5xx-29,9xx), and the trough is wider than the 128 u ban.
+
+## 2026-11-14 15:50 UTC: ablation wave 8 - sub-agent U (offline, 26 runs): a tail ban cannot separate the unitfarmer2 trough from its exit, and the dead-end ban of v4-v6 would have refused the one exit line ever learned (a KNOWN RISK of the recipe)
+Sub-agent U, wave 8 (offline: no box, no build). The TAIL BAN, replayed on every saved line in
+reach. Verdict: it cannot work on these maps - the trough's way in is the exit - and today's
+dead-end ban (its T = 0 cell) has the same defect.
+
+### The rule as replayed
+
+* A held SEARCH line fails when a patience search starts while it is held (the 2-row spawn spine
+  never counts). Its last T s of states are recorded (130.4 rows/s at 7.63 ms, 100 at 10 ms).
+* A later line of any stage is refused when its END lies within R of any recorded state, counting
+  only tails on record when that line's search started. ab7c_w6 inherits ab7c_ud's tails up to
+  3.53B (as ab/v2 persists dead ends).
+* T = 0 is the end alone: today's --auto-spine-dead-end-ban at R = 128 (on in v4-v6). Every
+  result below is unchanged by the ban's live test (failed end still beyond greedy - gain).
+* Data: launch logs and adopted spines, 26 lineages, 63 adopted lines, 31 failures (uf2 23, pb 5,
+  blue200 / petrus / cannonball 1 each). Read-only copies (15:2x UTC) from boxes ab4u (ab4u_1, _v4,
+  _u6, _pet5, _b5, _c5), ab7c (ab7c_1, _ud, _w6), ab8s_1, ab8n_1; local bundles abuf2_all, ab5u_1,
+  m6sib_uf2, fxuf2_t1, abpb_all, ab7b_pb5, ab7b_1, fxpb_t1-t3, fx{b200,cel,pet,can,sid}_t1; P's
+  as_t3_E. Scripts: scratchpad tbs/tailban.py, tails.py, vel.py, k05cut.py.
+* Trough re-entry = a trough line adopted with a failed trough line on record in its lineage: 6
+  listed (abuf2_all k04, k05; ab4u_1 k03; ab5u_1 k03; ab7c_ud k02; ab7c_w6 k01) and 10 unlisted,
+  same floor (ab4u_v4 k03; fxuf2_t1 k03-k05; m6sib_uf2 k03-k08).
+
+### The grid (re-entries refused: listed + unlisted; then the must-stay-open lines refused)
+
+| T \ R | 128 | 256 | 512 |
+|---|---|---|---|
+| 0 (today) | 0/6 + 5/10; exit | 2/6 + 7/10; exit | 5/6 + 10/10; exit |
+| 1 s | 2/6 + 7/10; exit | 2/6 + 7/10; exit | 6/6 + 10/10; exit, fxpb_t1 k02 |
+| 2 s | 2/6 + 7/10; exit | 2/6 + 7/10; exit | 6/6 + 10/10; exit, fxpb_t1 k02 |
+| 4 s | 2/6 + 7/10; exit | 2/6 + 7/10; exit | 6/6 + 10/10; exit, fxpb_t1 k02, ab7b_pb5 k02 |
+
+"exit" = ab4u_1 k05, the SE-lip line (end (-1,776, -2,423, 557), d 29,502), the only line that ever
+took a uf2 greedy out of the pit (frontier 22,020 within 0.2B of its adoption).
+
+END to the nearest tail on record (u, T = 0 / 1 / 2 / 4):
+* listed: abuf2_all k04 587/414/367/337, k05 403; ab4u_1 k03 296; ab5u_1 k03 282; ab7c_ud k02
+  182/20/20/20; ab7c_w6 k01 185/14/14/14 (ab7c_ud k01's tail, inherited).
+* unlisted: ab4u_v4 k03 365; fxuf2 k03 465, k04 135/21/21/21, k05 69; m6sib k03 68, k04 31, k05
+  114, k06 37, k07 355, k08 150/71/71/71.
+* must stay open: ab4u_1 k05 80 at every T (the END of its own lip tree line k01: failed 0.53B,
+  d 29,580, still live at search 5 - greedy 30,218); ab4u_1 k06 4,850; fxpb_t1 k02 (crossing)
+  599/470/466/382; ab7b_pb5 k02 (crossing) 665/665/665/465; fxb200_t1 k03 (goal line) 1,652;
+  fxpet_t1 k03 4,167. The other 29 lines (5 pb, 24 on the finishing maps, ab8s/ab8n live
+  included) had no failure on record: their searches were quorum searches.
+* other lines refused: ab4u_1 k04 (Monte Carlo, 169 u from k01's 1-s tail) at R >= 256;
+  abuf2_all k03 (307-450 u) at R = 512, T >= 1.
+
+### Why it cannot work
+
+1. The trough's way in is the exit. ab4u_1's exit ENDS 80 u from where its failed lip line k01
+   ENDED, so no T helps and every R >= 80 refuses it. Both ends survive v3's
+   --end-survive-secs 1 unchanged (both flights "land"): today's dead-end ban would have refused
+   the exit at ab4u_1's search 5 too. Latent in v6: no lip line has failed in ab4u_u6 or ab7c_w6.
+2. Trough lines fly over the exit spot on their way in: across lineages the 4-s tails of 7 of 22
+   failed trough lines (ab5u_1 k03, fxuf2 k03-k05, m6sib k03, k04, k07) START 18-32 u from the
+   exit's end (m6sib k04's 2-s tail 26 u; abuf2_all k01's 1-s tail 74 u). A longer tail bans more
+   of the exit's approach, not more of the trough.
+3. The tail does not sweep the floor. Trough lines arrive from the south and stop at their end;
+   at R <= 256 a tail adds 4 refusals over today's rule (14-71 u, re-entries landing on the
+   previous line's own approach). The 24 trough ends spread over x -2,373..-1,339,
+   y -1,714..-945 (1,291 u apart at most); 7 re-entries land 282-465 u from every earlier tail.
+4. R = 512 closes all 16 but refuses princessburglar's crossings. Every re-entry needs R >= 465;
+   fxpb_t1's crossing needs R < 470 / 466 / 382 (T 1 / 2 / 4); the exit needs R < 80.
+5. Failed is not dead. The lip line failed at 0.53B and the same spot (k05) was learned within
+   0.2B at 3.28B; fxpb_t1's crossing failed at 3.10B and as_t3_E (the instruments' crossing) ends
+   99 u from it (83 u from ab7b_pb5 k01's 1-s tail). The only separators in these files rest on
+   ONE exit: time (re-entries 0.12-1.66B after the failure they repeat; the exit 2.64B after
+   k01's) and end velocity (refused re-entries within 689 u/s of the failed end; the exit
+   1,031 u/s from k01 - it crosses the lip airborne at 916 u/s, k01 stood on it at 249 u/s).
+
+### Recommendation
+
+* Do not build the tail ban, at any T or R in the grid.
+* Do not fit a guard to today's dead-end ban from one exit (an expiry or a velocity term would be
+  a threshold read off unitfarmer2's single exit). Record the conflict instead: on unitfarmer2 a
+  failed lip line closes the exit for v4-v6 until the greedy comes within 200 u of its d.
+* A ban that could tell a trough from an exit would have to judge the END (is there a way on
+  from it?), not the curriculum's failure, which is the same signal for both. Unmeasured.
+
+## 2026-11-14 15:57 UTC: ablation wave 8 - unitfarmer2 v6 from scratch stopped at 1.42B (trough tree lines learned from state 0, the dive lost); sub-agent U builds a way-on probe for candidate lines
+
+* `ab4u_u6` (unitfarmer2, recipe v6 = v5 + the patience cap; pre-launch 3670aaa5): 0/9 below z 0 in
+  every eval but one (3/9 at 604.5M) to 1,359.5M. Search 1 (436.2M) a 4,637-state trough tree
+  line (d 28,360, learned 98%); search 2 (1,268.3M) a 755-state tree line deeper into the trough
+  (d 27,675), learned from state 0 (80%): the greedy follows it and never dives. Stopped by pid at
+  1,424.0M, BUNDLE OK, box 60604616 released 15:57 UTC. With ab7c_ud (v5) this is the second
+  delay-recipe run whose loop hands the trough first; the dive survives only while the trough
+  line is NOT learned.
+* Next (sub-agent U, offline first): a generic way-on probe - a short forward exploration from a
+  candidate line's end that must reach deeper than the end before the line is accepted - tested on
+  the uf2 trough ends, the uf2 exit (ab4u_1 k05), princessburglar's lines and the finishing maps'
+  lines before it can join a recipe.
+* Running: `ab7c_w6` (warm + cap), sidistic v5 (3.55B), cannonball v5 (4.08B, 94.8%, no finish
+  yet). Credit $21.63 at 15:54 UTC.
+
+## 2026-11-14 16:27 UTC: ablation wave 8 - cannonball v5 INCOMPLETE: its box hit the watchdog deadline at 4.25B (my missed extension); best 94.8% at 4.08B, no finish; resumed from the harvested 4.0B checkpoint
+
+* `ab8n_1` (cannonball, v5, RTX 5090; pre-launch 3938fb09, cut 6.2B): 69% at 0.83B, 77.8% at 0.98B,
+  92.8% at 3.25B, 94.8% at 4.08B, 78.1% at 4.15B, 59.0% at 4.23B; 0 finishes (grader). The box was
+  registered for 174 min and I did not extend it: the watchdog harvested the last evals and
+  ckpt_4001366016 (md5 3401f5a0) at 15:59 and destroyed the box at 16:12 UTC. NOT a verdict: the run
+  stopped at 4.25B, short of its cut. Written before the resume: `ab8n_r` continues it from that
+  checkpoint (the resume restores the weights and the failed-line lists, not the held line) to
+  6.2B total on a fresh 5090; the first finish counts for the regression.
+* sidistic v5 (`ab8s_1`) at 4.15B: search 7 (3.80B) a 14,880-state line to d 1,146 against a
+  greedy frontier of 5,010 (about 94% of the map).
+
+## 2026-11-14 16:50 UTC: ablation wave 8 - sub-agent U: a way-on probe refuses most trough lines but also every princessburglar line (not a recipe gate); a BUG in --end-survive-secs fixed (878336ff); and the UNITFARMER2 warm instrument with the patience cap LEAVES THE PIT 9/9 and reaches 83%
+Sub-agent U, wave 8: the END PROBE - does a line's END tell a trough from an exit? Code ab/probe
+878336ff (from ab/pmax f81cf37b), default off; evidence on one bench box (60667564, RTX 5080,
+Ryzen 9 8945HX 16 cores, 16:11-16:48 UTC, $0.24). Verdict: NOT as a gate into v7.
+
+### The rule (auto_spine.py --end-probe-iters N; 0 = off = the old decisions)
+
+* Before a candidate line of ANY stage is handed back (a pass, a fallback, the failed-fallback
+  stepping stone, the energy line), explore_phase1 - the GE stage's uniform explorer, no policy, so
+  the answer is the map's and not the current weights' - is rooted at --end-probe-roots 16 of the
+  line's states over its last --end-probe-secs 2 and runs exactly N chunks of --end-probe-envs
+  2,048 envs (a COUNT: a slow box is not a weaker probe). The line passes when the archive holds a
+  state the map holds at least --end-probe-gain (default --gain, 200) deeper than the line's end,
+  or a finish. A finishing line is never probed; each stage's line is probed once, and only when
+  it would be handed back. The archive is deleted after the verdict (its deepest held state kept).
+* No trainer flag: it rides in --auto-spine-args like --mc-envs (run.json records it there).
+* Cost per probe on this box: 50 chunks 17-30 s (cannonball 60 s), 200 chunks 70-140 s (uf2,
+  four probes sharing the box; cannonball ~4 min).
+
+### The bench (each line on its own map, tick and maxvel; seed 1 unless "s2"; G = 200)
+
+Cells: the gain past the end (end d minus the deepest HELD d the probe reached); r = refused at
+G 200; GOAL = the probe finished. 43 lines from the order + the 6 lines today's dead-end ban
+(R 128) refuses in m6sib / fxuf2 ("banned"). Columns: 50 chunks, 200 chunks, 200 chunks seed 2,
+200 chunks over the last 1 s; cells = the archive at 200 chunks (50 where missing).
+
+| line | class | end d | 50 ch | 200 ch | 200 ch s2 | 200 ch 1 s | cells |
+|---|---|---|---|---|---|---|---|
+| ab4u_1 k02 | trough | 28,517 | r 0 | r 0 | r 0 | r 0 | 34k |
+| ab4u_1 k03 | trough | 28,255 | r -264 | r -264 | r +131 | r -264 | 51k |
+| abuf2_all k02 | trough | 28,599 | r +82 | +254 | - | r +82 | 46k |
+| abuf2_all k04 | trough | 28,937 | +419 | +556 | +418 | +420 | 389k |
+| abuf2_all k05 | trough | 28,714 | r +197 | r +197 | - | - | 268k |
+| ab5u_1 k02 | trough | 28,314 | +206 | +206 | r -202 | r -202 | 585k |
+| ab5u_1 k03 | trough | 28,010 | r -507 | r -507 | - | - | 36k |
+| ab7c_ud k01 | trough | 28,333 | r -183 | r -60 | - | - | 42k |
+| ab7c_ud k02 | trough | 28,517 | r -2 | r -2 | - | - | 35k |
+| ab7c_w6 k01 | trough | 28,518 | r 0 | r 0 | r +1 | r -1 | 449k |
+| ab4u_u6 k01 | trough | 28,360 | r -157 | r -157 | - | - | 439k |
+| ab4u_u6 k02 | trough | 27,675 | +3,311 | +3,311 | +1,405 | +3,308 | 456k |
+| ab4u_v4 k02 | trough | 28,322 | r -194 | r -194 | - | - | 41k |
+| ab4u_v4 k03 | trough | 27,932 | r -540 | r -540 | - | - | 720k |
+| fxuf2_t1 k02 | trough | 28,317 | r -199 | r -199 | - | - | 41k |
+| fxuf2_t1 k03 | trough | 27,816 | r -712 | r -84 | - | - | 426k |
+| m6sib_uf2 k02 | trough | 28,350 | r -169 | r -169 | - | - | 21k |
+| m6sib_uf2 k07 | trough | 27,793 | r -78 | - | - | - | 40k |
+| ab4u_1 k05 | exit | 29,502 | +984 | - | +1,315 | - | 849k |
+| ab4u_1 k06 | exit | 16,423 | r -274 | - | r -271 | - | 273k |
+| ab4u_1 k01 | lip | 29,580 | +628 | - | - | - | 486k |
+| ab4u_1 k04 | other | 29,980 | +851 | - | - | - | 499k |
+| abuf2_all k01 | other | 29,374 | +857 | - | - | - | 20k |
+| abuf2_all k03 | other | 29,986 | +690 | - | - | - | 596k |
+| ab6u_2 k01 | other | 29,220 | +701 | - | - | - | 29k |
+| fxpb_t1 k01 | pit | 55,353 | r 0 | - | r 0 | - | 1k |
+| fxpb_t2 k01 | pit | 55,349 | r 0 | - | - | - | 1k |
+| ab7b_pb5 k01 | pit | 55,349 | r 0 | - | - | - | 1k |
+| abpb_all k01 | crossing | 55,107 | r 0 | - | r 0 | - | 2k |
+| fxpb_t1 k02 | crossing | 55,098 | r 0 | - | r 0 | - | 2k |
+| ab7b_pb5 k02 | crossing | 55,113 | r +26 | - | - | - | 2k |
+| as_t3_E (P) | crossing | 55,097 | r -16 | - | - | - | 2k |
+| fxpb_t3 k01 | room | 55,897 | +549 | - | - | - | 2k |
+| ab4u_b5 k01 | finish-map | 68 | GOAL | - | - | - | 0k |
+| ab4u_c5 k01 | finish-map | 13,721 | +2,208 | - | - | - | 2.3M |
+| ab4u_pet5 k01 | finish-map | 0 | GOAL | - | - | - | 0k |
+| ab8n_1 k02 | finish-map | 52,873 | +5,488 | - | - | - | 3.4M |
+| ab8n_1 k03 | finish-map | 28,257 | +9,353 | - | - | - | 3.1M |
+| fxb200_t1 k02 | finish-map | 1,661 | r -64 | - | - | - | 36k |
+| fxpet_t1 k02 | finish-map | 28,058 | r -168 | - | - | - | 2k |
+| fxcel_t1 k02 | finish-map | 41,825 | r -6 | - | - | - | 2.4M |
+| fxcan_t1 k02 | finish-map | 74,787 | +1,733 | - | - | - | 225k |
+| ab7c_1 k02 | finish-map | 5,834 | +2,135 | - | - | - | 2.0M |
+| m6sib_uf2 k03 | banned | 28,276 | r -243 | r -243 | - | - | 25k |
+| m6sib_uf2 k04 | banned | 28,248 | r -269 | r -269 | - | - | 448k |
+| m6sib_uf2 k05 | banned | 28,222 | r -296 | r -296 | - | - | 468k |
+| m6sib_uf2 k06 | banned | 28,185 | r -333 | r -333 | - | - | 25k |
+| fxuf2_t1 k04 | banned | 27,917 | r +2 | r +2 | - | - | 501k |
+| fxuf2_t1 k05 | banned | 28,273 | +355 | +355 | - | - | 323k |
+| ab5u_1 k03 cut | trough | 28,558 | +329 | - | - | - | 26k |
+| fxuf2_t1 k03 cut | trough | 28,590 | r +71 | - | - | - | 43k |
+| m6sib_uf2 k07 cut | trough | 27,826 | r -242 | - | - | - | 271k |
+| ab4u_1 k06 cut | exit | 17,214 | +518 | +518 | - | - | 308k |
+| ab4u_1 k04 cut | other | 30,168 | +706 | - | - | - | 593k |
+| abuf2_all k03 cut | other | 30,563 | +1,059 | - | - | - | 600k |
+| ab6u_2 k01 cut | other | 29,463 | +946 | - | - | - | 26k |
+| fxb200_t1 k02 cut | finish-map | 1,982 | +254 | - | - | - | 37k |
+| fxcan_t1 k02 cut | finish-map | 75,051 | +2,332 | - | - | - | 249k |
+| m6sib_uf2 k03 cut | banned | 28,524 | r +6 | - | - | - | 17k |
+| m6sib_uf2 k04 cut | banned | 28,628 | r +111 | - | - | - | 204k |
+| fxuf2_t1 k05 cut | banned | 28,617 | +746 | - | - | - | 254k |
+
+### What the probe sees
+
+1. v6 cuts first. Under --end-survive-secs 1 (on in v4-v6) 12 of the 49 lines end in a flight
+   that dies within 1 s and are cut back to their last contact BEFORE any probe sees them; the
+   fair verdict is the cut line's ("cut" rows). ab4u_1 k06's tip (16,423) is a death: -274 /
+   -271 (seed 2); cut to its last contact (17,214) it passes, +518. blue200's fxb200_t1 k02: -64
+   at its tip, +254 cut.
+2. Closed dead ends are found. With v6's cut first, 14 of the 18 trough ends reach no held
+   state 200 deeper at 50 chunks (10 of 14 at 200); 13 of the uncut probes stop on one floor
+   spot, d 28,517 at (-1,970, -1,085, 297) - the west pocket - wherever the line ended.
+   princessburglar's pit floor is a closed hole: 0.9-1.0k cells, gain 0 (3 of 3). Four of the
+   five re-entries today's dead-end ban refuses (m6sib k03-k06) are closed too (-243..-333 at 50
+   and 200 chunks); the fifth, fxuf2_t1 k05, is not (+355, see 4).
+3. The exit passes - by falling into the pit, not by the route: ab4u_1 k05 +984 / +1,315 (seed 2),
+   its deepest held state on the trough floor. Every line that ends above the pit passes the
+   same way (the failed lip line k01 +628, k04 +851, abuf2_all k01 / k03, ab6u_2 k01 +690..+857):
+   the probe tells a line that has fallen in from one that has not, not an exit from a line about
+   to fall in.
+4. Trough ends on the floor's slope pass, and budget and seed move them: abuf2_all k04
+   +419 / +556 / +418; ab5u_1 k02 +206 / +206 / -202 (seed 2); abuf2_all k02 +82 -> +254 at 200
+   chunks; ab5u_1 k03 cut +329; fxuf2_t1 k05 +355, cut +746 (a re-entry today's ban refuses: the
+   explorer slides 330 u east to the NE corner's 27,919). Roots over the last 1 s change nothing
+   measured (abuf2_all k04 +420, ab5u_1 k02 -202, ab4u_u6 k02 +3,308, the west-pocket ends 0).
+5. Lines the loop needs are refused where a uniform explorer cannot follow: all seven
+   princessburglar lines (the pit, and the four crossings in a closed ~2k-cell region of the two
+   ledges and the pit, -16..+26); celestial fxcel_t1 k02 -6 with 2.4M cells - a line the greedy
+   LEARNED (9/9 past it 0.12B after adoption, frontier 26,323) on the way to the finish line;
+   petrus fxpet_t1 k02 -168 (a closed 1.6k-cell pocket; its successor passed 262 u away and went
+   on). The finishing maps' other lines pass: ab4u_b5 k01 and ab4u_pet5 k01 reach the finish,
+   ab4u_c5 k01 +2,208, ab8n_1 k02 / k03 +5,488 / +9,353, fxcan_t1 k02 +1,733, ab7c_1 k02 +2,135.
+6. A way on where it matters: ab4u_u6 k02 (27,675; the run was stopped 0.1B after adopting it)
+   +3,311 / +3,311 / +1,405: its deepest held state, (-2,104, 1,922, -334) at d 24,364, lies
+   170 u from where ab4u_1's exit line k06 flies at the same d (row 2,327). The other NE-corner
+   ends (ab4u_v4 k03, fxuf2_t1 k03, m6sib k07, ab5u_1 k03) have none. Its end flight lands (the
+   box's own search said so too).
+7. Found on the way and fixed (878336ff): flight_fate (--end-survive-secs, ab/v3, in v4-v6)
+   kept one core per map without a reset, so a flight checked after one that died read "dies"
+   too (u6 k02's end: lands fresh, "dies" right after k06's tip); in a search the Monte Carlo
+   line's end was judged by the tree line's. The regression test fails on the old code. The w6
+   audit (the Monte Carlo 'exits' die) re-run with the fix: unchanged, 7 of 7 die.
+
+### Tests and smoke
+
+* tests/python/test_auto_spine_probe.py, 12 passed: the verdict on stand-in archives (a held state
+  --gain deeper passes; a flight 900 u deeper does not; the finish passes; unreachable cells never
+  count), the explorer's command (count, envs, --cell-held, --exact-chains, the GE stage's tick and
+  view flags) and its roots (16 over the last 2 s, the end included), a probe that leaves no
+  archive refuses nothing, and auto_spine.main() with stand-in stages: off = the old decision
+  (--end-probe-iters 0 gives the same spine.json as no flag); a trough line refused at the tree
+  and Monte Carlo and the archive's line handed back; a finishing line never probed; a line that
+  would not be handed back never probed; a fallback probed; the stepping stone = the deepest with
+  a way on, probed in depth order. With the loop's suites: 127 passed, 14 skipped;
+  auto_spine.py --selftest ok.
+* CPU smoke, ab7c_ud's complete v5 flag list (147 tokens) + the v6 cap + --auto-spine-args
+  "... --end-probe-iters 2 --end-probe-envs 64" (+ --auto-spine-quorum 2 so searches fire),
+  40,960 steps from scratch on unitfarmer2: rc 0; search 1's tree line (d 30,263) was probed
+  ("reached a held d 29,967 ... a way on") and adopted. Again with --end-probe-gain 1e6: rc 0; the
+  tree line and the archive's line were refused ("no way on ... - refused"), the Monte Carlo line
+  was not probed (it did not beat the greedy frontier).
+
+### Recommendation
+
+* Do NOT build the probe into v7 as a gate. With v6's end cut in front of it, 50 chunks (17-60 s
+  on a 16-core box) and G = --gain (200), it refuses 14 of the 18 trough ends - and all seven
+  princessburglar lines, celestial's fxcel_t1 k02 (a stepping stone the greedy learned on the way
+  to the finish line) and petrus's fxpet_t1 k02, while it passes every line that ends above the
+  unitfarmer2 pit, exit or not, and the trough ends on the floor's slope (3-4 of 18, budget- and
+  seed-dependent). To a uniform explorer a surf or a jump it cannot fly looks like a floor; no
+  one G separates them, and 200 chunks or a second seed leave the princessburglar lines at 0
+  (3 of 3 measured).
+* Take 878336ff into v7 regardless: the flight_fate reset is a bug fix in the live recipe's end
+  cut (--end-survive-secs), independent of the probe.
+* The probe's one surprise is worth a box: ab4u_u6's last line k02 ends where the NE corner of
+  the trough has a way on to the exit route (+3,311, to 170 u of ab4u_1 k06), and the run was
+  stopped 0.1B after adopting it. Resuming ab4u_u6 from its own checkpoint
+  (~/ar_m2/runs/ab4u/ckpts_u6/ckpt_latest.pt, 1.36B) is the cheapest test of whether that line
+  leads out.
+* As an exemption from the dead-end ban instead of a gate (lift a ban only when the probe finds a
+  way on) it would reopen ab4u_1's exit (+984) and keep m6sib's four refusals, but also reopen
+  fxuf2_t1 k05 (+355, cut +746), a trough re-entry - not clean either; not built.
+
+* `ab7c_w6` (unitfarmer2: ab7c_ud's own v5 weights from 3.53B + `--auto-spine-patience-max 1e9`,
+  pre-launch f541f5a0): searches at 4.08B (trough), 5.08B and 5.67B (search 3: an 8,640-state tree
+  line to d 27,225); the greedy LEAVES THE PIT 9/9 in three evals in a row and goes on: grader 56.0%
+  at 6.31B, 68.0% at 6.39B, 83.1% (median 82.0%) at 6.46B; the episodes end at 32-35 s, falling at
+  (-98..624, -2,415..1,425, z -170..-1,353), short of the finish box; 0 finishes yet. The furthest any
+  run of this program has reached on unitfarmer2 (v1: 40.4% at 3.70B). An instrument (a warm
+  resume with one flag added), not a from-scratch recipe result. Box extended to 19:20 UTC.
+
+## 2026-11-14 17:13 UTC: UNITFARMER2 FINISHES (6.69B, 38.73 s; v5 weights + the patience cap) and SIDISTIC FINISHES with v5 (5.06B); v5 has now finished five maps
+
+### UNITFARMER2 FINISHES (warm instrument `ab7c_w6`)
+
+| eval | grader best / median | finishes | best time |
+|---|---|---|---|
+| 6,010.4M / 6,085.9M | 1.9% / 1.8% (the pit) | 0/9 | - |
+| 6,161.4M / 6,236.9M | 39.7% / 40.0% | 0/9 | - |
+| 6,312.4M / 6,387.9M / 6,463.4M | 56.0% / 68.0% / 83.1% | 0/9 | - |
+| 6,538.9M / 6,614.4M | 83.7% / 97.0% | 0/9 | - |
+| **6,689.9M** | **100%** | **6/9** | **38.73 s** |
+| 6,765.4M / 6,840.9M / 6,916.4M / 6,991.9M | 100% | 7/9, 9/9, 8/9, 4/9 | 38.08 s, 37.98 s |
+
+* What ran: `ab7c_ud` (recipe v5 from scratch, seed 0: the dive from 378M, two trough lines, no
+  exit by 3.53B; f541f5a0) resumed at 3,518.5M with ONE flag added, `--auto-spine-patience-max 1e9`
+  (code ab/pmax f81cf37b; the resume restored the weights and the failed-line lists, not the held
+  line). Its searches: 4.08B a beam+ge trough line; 5.23B no line; 5.67B (the cap) an 8,640-state
+  tree line to d 27,225 - the curriculum on it took the greedy out of the pit at 6.16B and to the
+  finish at 6.69B. Fizz's record: 35.17 s; best here 37.98 s (grader, spawn clock).
+* The first unitfarmer2 finish in this project with no human demo, no October checkpoint, no hand
+  edit and one recipe family; but NOT a clean from-scratch result of one frozen recipe (a warm
+  resume with a flag added, and the --end-survive-secs bug U fixed in 878336ff was present). The
+  clean test is v7 (= v6 + the fix) from scratch, launched next on this box.
+
+### SIDISTIC FINISHES with recipe v5 (`ab8s_1`, from scratch)
+
+* First greedy finish at 5,058.9M (2/9, 114.87 s), 1/9 at 5,134.4M (grader; CP7). The fix round:
+  8,380.7M; the frozen recipe 7,248.3M. Search 7 (3.80B) handed back a 14,880-state tree line to
+  d 1,146.
+
+### RECIPE v5 SCOREBOARD (from scratch, one seed per map, grader)
+
+| map | v5 first finish | fix round |
+|---|---|---|
+| petrus | 302.5M | 2,642.9M |
+| celestial | 529.0M | 1,284.0M |
+| blue200 | 831.0M | 1,435M |
+| sidistic | 5,058.9M | 8,380.7M |
+| cannonball | incomplete: 94.8% at 4.08B, box lost at 4.25B (907dea66) | 3,095.9M |
+| unitfarmer2 | v5 alone: dive, no exit by 3.53B; + the cap (resume): FINISH 6.69B | null |
+| princessburglar | null (start room, 2.5B) | null |
+
+## 2026-11-14 17:17 UTC: PRE-LAUNCH - recipe v7 from scratch on unitfarmer2 (the clean test of the finish)
+
+* v7 = v5 + `--auto-spine-patience-max 1e9` (147 tokens) on code ab/probe 878336ff (= ab/pmax + the
+  --end-survive-secs core-reset fix; the way-on probe stays OFF). Run `ab7c_v7` on the kept box of
+  `ab7c_w6` (60637836, RTX 5080; tunnel http://localhost:8637/), from scratch, seed 0. Read: the dive,
+  the exit, the first greedy finish (grader); cut 8B. CPU smoke of the 147-token line rc 0.
+* `ab7c_w6` stopped by pid after the 6,991.9M eval (answered), BUNDLE OK. `ab8s_1` (sidistic v5)
+  stopped after its first finishes (5.06B), BUNDLE OK, box 60648641 released 17:15 UTC.
+* The cannonball v5 resume still waits for an RTX 5090 offer under the cap (no offer passed from
+  16:33 to 17:13 UTC).
+
+## 2026-11-14 17:42 UTC: princessburglar history (sub-agent U): the October finish was a warm lineage from the sidistic finisher; the far-wall band was cracked by canonical views + ~3.8 deg band yaw noise on a yaw-precise policy (sigma ~0.011); the precise-yaw + absolute band noise pair is the untested missing piece
+Sub-agent U, wave 9 (analysis only, no box): how princessburglar was finished, step by step, and
+what the recipe v5/v7 (ab/v4 b784f84c + --auto-spine-delay 3e8 + --auto-spine-patience-max 1e9, on
+ab/probe 878336ff) still lacks. Sources: ~/ar_pb/state_pbr_oldcore.json, archive/r1..r9 (each
+round's NOTES.md; the winners' sections are inherited by archive/r1/pbfr1b2/NOTES.md, 4,800 lines),
+the pbx-expert and pbfr1b2 sections there, the memory note on the core fix, and the ab round's
+princessburglar bodies (w3_pb, w3_pbi). Line numbers below are in archive/r1/pbfr1b2/NOTES.md.
+
+### The short answer
+
+* The first fixed-core finish (pbfr1b2_c3, 2026-10-29 12:42 UTC, 2/9 at 69.26 s, 68.837B steps;
+  9/9 at 66.62 s by 13:05) is a WARM RESUME of fx0 = pbEXIT2_r38: a policy that had learned the
+  whole course on the old core over nine rounds and the expert loop. On the fixed core it only had
+  to re-learn the start (the doorway staircase). "Everything after *250 is the old lineage's skill,
+  and gate 2 passes with the old tunnel-exit energy" (l. 4558).
+* The pit (gate 2, 3.2%: the drop, the ridge launch, the flight, the far-wall impact, the ramp
+  U-turn) was learned ONCE, in old-core round 2 (pbr2b3_canon2..4, 2026-10-24 03:14-03:41 UTC),
+  and never again from scratch. Its search line came from Go-Explore (generic, a seed of luck);
+  its LEARNING came from three curriculum details, one of which the recipe does not reproduce.
+* Not a random seed overall: about 25 gates, each with a measured cause, most of them generic and
+  most of those now in the recipe; but also many hand edits (cuts, roots, tau0s, per-gate
+  boosts / energy constants, spawn files) and one inherited condition no flag in v5/v7 restores:
+  a yaw-precise policy (sigma ~0.011-0.017), from the sidistic finisher's warm trunk.
+
+### Timeline to the first fixed-core finish (class: a = generic, in v5/v7; b = generic, not in;
+### c = hand edit / per-map choice; d = luck)
+
+| when (UTC) | step | class |
+|---|---|---|
+| 10-23 r1 | warm from the sidistic finisher, yaw-MEAN head zeroed, --yaw-entropy 0 | b/c |
+| 10-23 r1 | recipe from scratch (pbr1b1_base): stuck in the start room, 0.4% | - |
+| 10-23 r1 | GE from the true spawn finds the entry in 4.4 min (uniform bursts) | b |
+| 10-23 r1 | entry_search with two stage target boxes picked by hand | c |
+| 10-23 r1 | old-core entry = the 62 u ledge (*250 dropped by the core: sim-only) | - |
+| 10-23 r1 | backward curriculum on ONE found 270-tick line -> greedy 3.23% | a |
+| 10-23 r1 | GE --exact-chains from the policy's tunnel exit: line_a past the pit | a, d |
+| 10-24 r1 | curriculum on line_a (grow ~n/100, success bonus, spawn duck, fine steps) | a/b |
+|  | stalled at the far-wall impact (state ~1235) for 1.5B steps | |
+| 10-24 r2 | warm from r1's g2cur6 (3.285B), picked by hand | c |
+| 10-24 r2 | --demo-front-temp 0.5/view 6/ticks 40 ALONE (dft1): band still 0.0-0.4% | - |
+| 10-24 r2 | canonical views + the band yaw noise: bands [1245]..[1175] 26-77% | a + b |
+| 10-24 r2 | --demo-cooldown 5 --demo-grow-max 40: the rest of line_a in ~150M steps | a |
+| 10-24 r2 | spine cut at 780, where the greedy joins it | c |
+| 10-24 r2 | tau0 picks 1240 / 1170 / 350, --demo-rate 0.5 | c / a |
+| 10-24 03:41 | GATE 2 PASSED (3.995): crossing, far-wall landing, U-turn, 9/9 | - |
+| 10-24 r2 | gate 3 by a beam from the true start on the newest weights (100 s) | a |
+| 10-24 r2 | beam + GE chain splices (gate 4); per-call energy K 8 (gate 5) | a / b |
+| 10-24 r3 | gate 8: GE x1.04 boost, roots on 1.6 s around the launch by hand | b / c |
+| 10-24 r3 | --auto-spine born (gate 9 by the trainer); milestones vs erosion | a / b |
+| 10-25 r4 | numba thread fix (50x); tick ramp 10 -> 7.63 ms (gate 10 9/9) | a |
+| 10-25 r4 | held keys at spine spawns (gate 12); view-follow explorer | a / -* |
+| 10-25 r5 | energy stage --auto-spine-energy 150 (gates 17, 19) | b |
+| 10-26 r6 | energy cut + teach (k02e), full loop spine (gate 20), --demo-match-band | c / a |
+| 10-27 r7 | energy profile per corner; turned-velocity roots at the 74.4% block | c / b |
+| 10-27 r7 | --lr 1e-4, milestones de-clustered; --auto-spine-async | c / a |
+| 10-27 r8 | cuts past the failure, narrow --spawn-states windows, f1e energy cut | c |
+| 10-27 13:33 | FIRST old-core (sim-only) finish, 73.42 s; 9/9 68.66 s by r8's end | - |
+| 10-28 r9 | lr 5e-5 / 3e-5, re-anchoring, --demo-success-strict / -pace | c / b |
+| 10-28/29 | expert loop pbEXIT2 (BC on own planner lines) -> r38 = fx0 | b |
+| 10-29 07:20 | the core fix: every finish above sim-only | - |
+| 10-29 r1' | pbfr1b2: warm resume of fx0 (68B), --lr 3e-5 | c |
+| 10-29 r1' | GE from the true spawn, 12 min: the staircase *249 -> *250, to the pit | b |
+| 10-29 r1' | spine = GE ticks 0..2440, every 2nd tick, views / keys canonical | c / a |
+| 10-29 r1' | --spawn-states = r38's own reservoir past 2% (30%) | c (~a) |
+| 10-29 r1' | October's curriculum flags (front temp / view, bonus 50, spawn duck) | b |
+| 10-29 r1' | rows 491-528 (a mid-air yaw-rate turnaround) cut by hand; tau0s | c |
+| 10-29 12:42 | FIRST FIXED-CORE FINISH (68.837B, 2/9, 69.26 s); 9/9 at 69.290B | - |
+
+\* the view-follow explorer and --cell-heading 1 are OFF in the recipe on purpose: at the pit the
+packaged GE flags crossed 0 of 6 seeds against October's plain command 3-4 of 6 (m2, p 0.042
+pooled).
+
+### Where the pit crossing and the far-wall landing were learned, and by what
+
+* The line: round 1, `explore_phase1 --exact-chains` + `ge_replay` rooted at the policy's own
+  tunnel exit, ~6 min of box CPU (l. 585): run-up, ~770 u/s drop onto the ridge, launch over
+  the pit, a ducked air turn into the far wall, ramp U-turn. The loop's GE stage finds such lines
+  today too (fxpb_t1 k02, abpb_all k01, ab7b_pb5 k02, as_t3_E), on 1-4 of 6 seeds.
+* The learning: round 1's curriculum crossed the line's end (the far side) in ~600M steps and
+  then sat 0.0-0.4% on the band just before the far-wall impact for 1.5B steps (l. 598). Round 2
+  cracked that band in 186M steps with the spine's views along the velocity AND a 3.8 deg yaw noise
+  on band spawns for 0.4 s; temperature alone (dft1) did nothing, the canonical view alone was not
+  run apart (l. 695: "one run, so the two are not separated").
+* The modern recipe's curriculum, handed a crossing line on its own weights (sub-agent P's arms,
+  ab round w3_pbi), stalls on the same kind of band (rows 1,538-1,557, 0.2 s before the far-wall
+  impact) at 7.6% for ~850M steps. With October's flags taken literally it does worse (0.2% /
+  9.5%) and the success bonus pulls the greedy off the start-room exit: --demo-front-view is a
+  FACTOR on the policy's own yaw sigma, and that sigma is 0.48 there (11-27 deg at the 0.2 / 0.5
+  caps) against October's 0.011, so x6 is a near-uniform view instead of 3.8 deg.
+
+### Ranked (b) items: generic, not in v5/v7
+
+1. The yaw-noise regime at the curriculum band (the one condition October had and no run since
+   has): a yaw-precise policy plus a few degrees of ABSOLUTE noise on band spawns. Today
+   `--demo-front-view` multiplies the sigma; build `--demo-front-yaw-abs RAD` (band spawns draw
+   the yaw at that sigma for --demo-front-ticks, 0.066 rad = October's 3.8 deg; one constant), and
+   get the policy precise where it flies a line: `--yaw-entropy 0` once the greedy leaves the start
+   (fx try 2 ran it from scratch, null at the start room, never measured at a band) or a sigma cap
+   that falls with the curriculum's progress. Automatic: both act only on curriculum band spawns.
+2. `--demo-success-bonus 50`: October needed it on line_a (l. 591: "the ratchet + 20 s discount
+   prefer a pit 2 s away to a payoff 10-19 s away, even for a perfect flier"; the pit floor reads
+   ~520 u deeper than the far ledge until 4 s along it). It also pays dead-end lines, so only
+   beside the dead-end ban, and in P's arm (ii) it pulled the greedy off the start-room exit.
+   Automatic as is; re-measure on sidistic and unitfarmer2.
+3. Per-call energy shaping (`--energy-pot 8 --energy-pot-front 0 --energy-pot-front-bonus 0`) for
+   the energy gates after the pit (gate 5's x -1,015 wall, 7.2 -> 12.2%); the recipe prices energy
+   only at the frontier (K 3). One K for every map is untested (October used 8 and 12).
+4. The loop's energy stage (`--auto-spine-energy 150`, which arms `--demo-success-energy`):
+   gates 17 and 19 without an operator, then the time (f1e). Generic, default off.
+5. Milestones (`--auto-spine-milestones`): kept 3B+ steps of route against a spine whose success
+   line jumped; --demo-rehearse 0.25 covers part of it.
+6. The GE boost ladder (`--ge-boost "1.0,1.04;1.08;1.12"`, auto_spine's own default; the recipe
+   passes `1.0;E1.0`): gates 8 and 15 needed x1.04-1.12 roots.
+7. GE spawns from the true spawn (`--ge-minutes M --ge-frac 0.3`): the start on both cores.
+8. Time only: the expert loop (BC on the policy's own planner lines), --demo-success-strict /
+   --demo-success-pace, lr cuts at the end.
+
+### The single most likely missing piece
+
+The yaw precision at the far-wall band (item 1). Every other ingredient of October's pit crossing
+is in the loop now or was tried (the search line, canonical views, held keys, cooldown / grow-max,
+rehearsal, the bonus), and the modern curriculum stalls exactly where October's round 1 stalled
+before the 3.8 deg band noise. October's policy got its sigma of 0.011 from the warm sidistic
+trunk with the yaw-mean head zeroed and --yaw-entropy 0, not from a flag; the recipe from scratch
+keeps the sigma at its cap (0.2 in v5, 0.5 in the pb tries) for the room's sake. Not measured: the
+band with an absolute 3.8 deg noise on a precise policy. Sub-agent P's xLOOP (a fresh network,
+uniform spawns along a crossing line) is a different question and is not duplicated here.
+
+## 2026-11-14 18:59 UTC: PRE-LAUNCH wave 10 - cannonball v5 never passes the wall (0/9 on the route in every eval read); novelty is 10x louder there than on any finished map; one-change arm: recipe v7 with the novelty gate's LO 0.05
+
+Why cannonball does not finish with recipe v5, and the one-change arm that tests it. Written
+BEFORE the launch; the cut is fixed here.
+
+### What the v5 run actually did: it never passes the wall
+
+The grader's best of 92-95% (ab8n_1 to 4.25B, the resume ab8n_r 4.0-4.98B) is flattered by a
+dive. Read on the route (`tools/eval_honesty.py --order-only 16`, the champion route as a
+MEASUREMENT only):
+
+| run | step | order-only max | past 205,440 u (the wall) | where the misses go |
+|---|---|---|---|---|
+| fix round fxcan_t1 | 2,869.4M | 217,934 | 8/9 | the wall (d ~6,500), then the final descent |
+| v5 ab8n_1 | 4,077.4M | 200,825 | 0/9 | off the route at 85-87% into a pocket at d ~13,900 |
+| v5 ab8n_r | 4,605.9M | 197,906 | 0/9 | the same pocket, (-2,500, 5,000, z -2,800), at 68-86 s |
+
+* Every v5 eval read so far is 0/9 past 205,440 u; the fix round had 8/9 at 2.87B and its first
+  finish at 3,095.9M (the frozen recipe: past the wall at 1.737B, first finish 2,718.4M).
+* The resume's search 2 (4,760.5M, tree) handed back a 9,090-state line that ends standing on a
+  floor in the same pocket (-2,849, 4,816, z -3,196), d 14,264: the curriculum restarted at its
+  end and holds it at 0% success; the eval median fell from 92.7% (4,605.9M) to 24.5% (4,983.4M).
+
+### The difference that stands out: novelty is 10x louder on cannonball than anywhere else
+
+`int` (novelty return per training episode) against `rew` from the step lines:
+
+| run (map) | int / ep | rew / ep | share | finished? |
+|---|---|---|---|---|
+| fx try 1 (cannonball, novelty 0.25, fix-round key) | 0.3-2.7 | 6-14 | 5-20% | yes |
+| v5 (cannonball, gate LO 0.25, all-in key) | 20-47 | 19-57 | 45-100% | no |
+| v5 (sidistic) | 5.3-6.9 | 42-49 | 12-15% | yes |
+| v5 (celestial) | 6-11 | 36-47 | 15-25% | yes |
+| v5 (petrus) | 0.7-1.5 | 38-52 | 2-4% | yes |
+| v5 (blue200) | 0.05-0.4 | 65-122 | under 1% | yes |
+| v5 weights + cap (uf2 after the exit) | 2.3-3.6 | 27-93 | 4-9% | yes |
+
+* Why cannonball: the all-in key pays a new cell times (1 + 3 x speed / 4000) (`--int-speed-
+  weight 3 --int-speed-weight-up`), and cannonball is the fastest and largest map (3,000-3,900
+  u/s on a 231,680 u route): about 3.5x per new cell against 1.5-2x on the slow maps, and new
+  cells come fast. The key temperature multiplies novelty by 1 + T, and T sits at its 0.5
+  maximum on every v-recipe run (the keytemp group: patience 2e7, reach res).
+* Training episodes killed for stalling: v5 cannonball 20-41%, fix round 1-8%, every other v5
+  map 0-10%.
+* Celestial already showed this failure: novelty at 71-117% of the return made its greedy
+  switch fork sides (dff52bee); the progress gate fixed it there by dropping the coefficient to
+  0.25 past 10% progress. On cannonball 0.25 is still loud.
+
+### The arm (one change, from scratch, one seed)
+
+* `abcnq_1`: recipe v7 (147 tokens, code ab/probe 878336ff) with `--int-coef-progress
+  2.5:0.05:0.1` instead of `2.5:0.25:0.1`: novelty stays at 2.5 while the greedy is in the
+  first 10% of the spawn's distance (unitfarmer2's pit, princessburglar's room) and falls to
+  0.05 beyond (was 0.25), about the fix round's novelty share on cannonball. One constant, the
+  same on every map if it is kept; `--maxvel 4000`; launch extra unchanged; RTX 5090 (the map's
+  search needs 32 GB). Worktree ~/ar_m2/wt/abcnq, branch ab/abcnq 22c0bb99.
+* Prediction if the hypothesis is right: the novelty share falls to about 10-20% and the greedy
+  passes 205,440 u by about 3B steps, then finishes. If it is wrong: 0/9 past the wall again.
+* Read: the step of the first eval with a greedy episode past 205,440 u (order-only), the first
+  greedy finish (grader, run in this worktree), int / ep and the stall share.
+* Cut (fixed now): 3.5B steps if no greedy episode has passed 205,440 u in any eval; otherwise
+  the first finish + 5 evals, or 6.0B.
+* CPU smoke of the complete command line with the changed gate (the unitfarmer2 line, 40,960
+  steps, worktree wt/ab9w = the same code): rc 0, "falling linearly to 0.05 at 10% of the
+  spawn's d", the coefficient read at every greedy eval.
+* Not changed: the keytemp group (T 0.5) and the greedy / front-perturbed spawn rows, which are
+  also new against the fix round; if this arm fails, they are next.
+
+## 2026-11-14 19:02 UTC: princessburglar RESTART instrument (sub-agent P, the user's xLOOP reading): a fresh network with spawns spread uniformly along a crossing line learns only the line's far side; null at 1.5B in both arms, the greedy never leaves the start room
+Written BEFORE the launch (sub-agent P). An INSTRUMENT, not a recipe result: the user's xLOOP
+reading ("the distribution is the key", Round 27 addenda 2-4: a FRESH network trained on spawns
+spread UNIFORMLY along the best line's states compounded on cannonball 24% -> 42% -> 67% ->
+88.7% in four rounds) on princessburglar's crossing, where recipe v5 is null (2.5B, start room)
+and the backward walk-back stalls 0.2 s before the far-wall impact (waves 3-4, 8).
+
+### The arms (one seed each, FROM SCRATCH, princessburglar, the v5 training side)
+
+* Tokens: recipe v5 (ab/ab8p config, 145 tokens, code ab/v4 b784f84c) with the search loop
+  (every --auto-spine* flag with its value) and the backward walk (--demo-window
+  5, --demo-grow 5, --demo-grow-max 40, --demo-cooldown 5, --demo-rate 0.2, --demo-min-ep 50,
+  --demo-front-frac 0.5, --demo-match-band, --demo-rehearse 0.25 / 256) taken out: 96 of 145 kept
+  (novelty with --int-coef-progress 2.5:0.25:0.1, energy, unstuck, greedy-death and
+  front-perturbed spawn rows, yaw cap 0.2, 7.63 ms, maxvel 3500, --demo-success-d 100). Added: the
+  spine-testbed / xLOOP uniform spine `--demo-file LINE --demo-keys LINE.keys --demo-window n
+  --demo-rate 2.0 --demo-min-ep 1e9` (the window is the whole line and never moves: every demo
+  draw is uniform over its rows, each spawn holding the line's keys) and the read-out
+  `--demo-report-bands` (ab/loop 5869d6c9, below).
+* Pool per iteration: 10% map start (--respawn-frac 0.9), and of the rest 25% greedy-death rows,
+  25% front-perturbed rows and the remaining ~50% uniform along the line (~45% of all spawns).
+* Lines (policy-derived, no demo; declared SELF_STATES with their provenance):
+
+| run | line | rows | end d | launch / landing rows | provenance |
+|---|---|---|---|---|---|
+| `abl1_1` | as_t3_E | 2,664 (10 ms) | 55,097 | 1,428-1,470 / 1,538-1,575 | fxpb_t3 search |
+| `abl2_1` | pb5_k02 | 4,347 (7.63 ms) | 55,113 | 2,740-2,800 / 2,881-2,925 | ab7b_pb5 search 2 |
+
+  Both cross the pit (room -> ridge -> launch -> far wall -> far side), md5 e164025a / 30850249
+  (keys 6521e1e3 / 98b60694).
+* Read-outs: the success at the launch, flight, landing and ledge rows (`demo bands`, the
+  curriculum's own success test: the line's end + 100), the deciles; the greedy from the true
+  start: far ledge (x > 850, 3,420 < z < 3,560 east of the pit) and finishes from the grader.
+  Cut at 1.5e9 steps (`--steps 1.5e9`), or a step count standing still for 10 minutes.
+
+### The code (ab/loop 5869d6c9, from ab/ab8p; off = byte-identical)
+
+* `train_fast --demo-report-bands A:B[,C:D...]`: beside the per-decile report, the episodes and
+  finish rate of those spine row ranges (the launch and the landing share one decile of a
+  2,664-row line). A read-out only; config only when set; record_ckpt TRAIN_ONLY.
+* tests/python/test_demo_report_bands.py, 4 passed (the report, the uniform window spanning the
+  line, the wiring, the mirror).
+
+### Local checks (CPU, shrunk only by overrides at the end)
+
+* Both complete lines (the launcher's scratch pins + the arm's 108 tokens) ran 20,480 steps, rc 0:
+  "demo curriculum: 2664 (4347) states ... window 2664 (4347), advance/backoff at 200%", "demo
+  starts [0,2663]/2664", the line's keys loaded ("2615 of 2664 rows hold something other than
+  neutral"; 4181 of 4347), no auto-spine line, the novelty coefficient read at every eval;
+  run.json carries demo_window n, demo_rate 2.0, demo_min_ep 1e9, the keys, the bands. Arm 1 to
+  212,992 steps: the band counts fill ([1428,1470] 4 eps, [1576,1800] 25 eps; the deciles 22-55
+  eps, the last one 44% success).
+
+### Boxes and budget
+
+* Two boxes, rented with 1 box live on the fleet: `abl1` = 60676247 (RTX 5080, $0.309/h,
+  ready 17:31:52 UTC), `abl2` = 60676295 (RTX 3090, $0.356/h, ready 17:34:02); both healthy
+  (gpu_health), deployed on ab/loop 5869d6c9, lines md5-checked on the boxes, launched through
+  `box.py launch --no-recipe --self-states "<provenance>"` (run_arm.sh SCRATCH + the record gate:
+  passed, 4 recordings) at ~17:37 UTC; watchdog registered with the harvest spec and pid file
+  (abl1 until 19:31, abl2 extended at once to 20:16 for the slower card); dashboards on the boxes
+  (port 8600) tunnelled to http://localhost:8633/ (abl1) and http://localhost:8634/ (abl2). Cap
+  $2 for both; credit $20.05 at the start.
+
+### Results (written after the runs)
+
+Both arms ran to 1,500,512,256 steps (abl1 at 407k steps/s, ended 18:38 UTC; abl2 at 307k, ended
+18:58), were pulled with their final checkpoints (md5 83777cb8 / fa523273 = box) and released.
+
+| spine success (END test) | abl1 (as_t3_E) 0.21 / 0.63 / 1.05 / 1.47B | abl2 (pb5_k02) same steps |
+|---|---|---|
+| launch band | 0 / 0 / 0 / 0% | 0 / 0 / 0 / 0% |
+| flight band | 3 / 2 / 1 / 1% | 0 / 0 / 0 / 0% |
+| landing band | 0 / 0 / 0 / 0% | 0 / 0 / 0 / 0% |
+| far side just after it | 2 / 1 / 0 / 0% | 5 / 2 / 8 / 12% |
+| deciles 0-60% | 0-4% | 0-1% |
+| decile 70% | 37 / 21 / 14 / 9% | 19 / 20 / 35 / 44% |
+| deciles 80% / 90% | 11-32% / 60-81% | 79-88% / 100% |
+
+* Only the line's last 20-30% (the far side after the landing) is ever succeeded from; nothing
+  before the landing, in either arm, at any step. abl1's far-end success PEAKED at 0.42-0.63B
+  and then fell (90% decile 81% -> 62%, 70% decile 37% -> 9%); abl2's 70% decile rose slowly
+  (19% -> 44%).
+* The greedy from the true start never left the start room: 0 of 9 episodes on the far side in
+  all 20 evals of each arm, grader 0.0-0.4%, 0 finishes; the median episode ends in the room
+  (z 3,634-3,678).
+* The training side: the yaw sigma sat at its 0.2 cap for the whole of both runs (0.199-0.200,
+  0.17 at abl1's end); the unstuck temperature at its 0.5 maximum from ~0.1B; novelty 2-4 per
+  episode, most of the training reward (2-3); the novelty gate read 0.2-0.4% (coefficient 2.44).
+
+### What the instrument says
+
+* The user's distribution reading does not carry over to this crossing at this budget. Spawns
+  spread uniformly along a handed crossing line, on a fresh network with the v5 training side,
+  teach the part of the line from which its END is reached within a few seconds (the far side)
+  and nothing before the far-wall landing; the backward walk-back on warm weights reached 0.2 s
+  before the same landing in 134-275M steps (waves 3-4). xLOOP's compounding on cannonball rode
+  on each round's GREEDY line getting further; here the greedy never leaves the start room, so a
+  next round would inherit a start-room line.
+* No generic rule is proposed from this: neither arm worked. Two observations to carry: (1) the
+  success test (the line's END) gives a fresh network no signal from the launch or the landing -
+  the same test the backward walk uses, which reaches them by moving the band, not by spreading
+  it; (2) v5's yaw cap 0.2 held the yaw sigma at the cap throughout, the setting fix-round try 3
+  raised to 0.5 to leave this start room (1.36B against 2.94B frozen).
+* One seed per arm; both are instruments, not recipe results.
+
+### Cost
+
+* abl1 60676247 (RTX 5080, $0.309/h) 17:31:52-18:39:18 UTC, about $0.35; abl2 60676295 (RTX 3090,
+  $0.356/h) 17:34:02-18:59:22, about $0.51; about $0.86 in all. Both destroyed and verified gone
+  (`vastai show instances`); tunnels 8633 / 8634 stopped; watchdog entries gone.
+* Bundles: `~/ar_m2/runs/abl1/abl1_1/` and `~/ar_m2/runs/abl2/abl2_1/` (run.json, progress.csv,
+  launch log, 20 greedy evals each, ckpt_final). Code ab/loop 5869d6c9 (pushed); scripts in the
+  scratchpad `abl/loop/`.
+
+## 2026-11-14 19:21 UTC: PRINCESSBURGLAR - the greedy CROSSES THE PIT from the true start for the first time on the fixed core (8/9 in each of the last three evals) - warm instrument with --yaw-entropy 0 + absolute band yaw noise 0.066 (sub-agent U, code ab/yawabs f000d45a); the two changes are not separated
+Sub-agent U, wave 9: October's band yaw noise, rebuilt as an absolute sigma, and one warm
+instrument on princessburglar's far-wall impact. Code ab/yawabs f000d45a (from ab/probe 878336ff),
+both flags default off.
+
+### The two knobs
+
+* `--demo-front-yaw-abs S` (needs `--demo-front-temp`; refused with `--demo-front-view`): spawns
+  on the backward curriculum's frontier band draw the yaw at the ABSOLUTE sigma S (z, the head's
+  own units) for `--demo-front-ticks`, whatever the policy's own sigma. The per-row slot of the
+  existing band temperature holds S / sigma (`band_yaw_mult`, re-read from the weights before
+  every rollout), so the row is drawn and scored by PPO at sigma S, as the band temperature
+  rows are. The keys stay at 1 + T. S = 0.066 is October's band noise (0.011 x 6, pbr2b3). In
+  degrees it depends on the view offset the policy holds (off_warp): ~0.2 deg at offset 0, ~3
+  deg at a 10 deg offset - the same mapping October flew, so the same S reproduces its noise.
+* `--yaw-entropy-progress HI:LO:P` (refused with `--yaw-entropy`, `--maps`, DDP; needs
+  `--view-continuous`): `--yaw-entropy`'s coefficient read off the greedy frontier at every
+  greedy eval (the `--int-coef-progress` reading, P's): HI at progress 0, linearly to LO at
+  fraction P of the spawn's d, LO beyond; 1:0:P keeps today's yaw entropy in the start and drops
+  it past P. The loss gets a 0-d tensor rewritten in place (no recompile); checkpointed and
+  restored like `--int-coef-progress`.
+* record_ckpt TRAIN_ONLY: `demo_front_yaw_abs`, `yaw_entropy_progress`.
+
+### Tests and smokes (CPU)
+
+* tests/python/test_demo_front_yaw_abs.py, 8 passed: the multiplier (S / sigma for any sigma;
+  x6 on October's 0.011, x0.1375 on today's 0.48); the loss with a tensor share equal to the
+  float share (one sigma and one per row); the schedule's parse and values (HI with no reading,
+  linear to LO at P, LO beyond); the recorder's TRAIN_ONLY keys; a princessburglar trainer run with
+  both flags on (8,192 steps, two greedy evals: the band line, the first multiplier line, the
+  schedule line and the eval's reading printed, both keys in run.json, `yaw_entropy` absent); five
+  refusals; and flag off bit-identical to the trainer before the change (878336ff) on config and
+  every progress.csv column but time/, with and without the band temperature on.
+* The neighbouring suites: test_front_temp, test_int_coef_progress, test_yaw_entropy, test_auto_spine_probe
+  and test_fatal_end 29 passed, 12 skipped (as before). test_demo_front_temp's two bit-identity tests skip as
+  before (their pre-change trainer is outside the 200-commit window).
+* CPU resume smoke: a from-scratch princessburglar run on as_t3_E with the instrument's
+  curriculum flags (8,192 steps), then a RESUME of its checkpoint with those flags +
+  `--yaw-entropy 0 --demo-front-temp 0.5 --demo-front-yaw-abs 0.066 --demo-front-ticks 40`:
+  rc 0 both; the resume printed "band rows drawn at yaw sigma 0.066 = the policy's 0.2999 x
+  0.2201" and its run.json carries yaw_entropy 0 and demo_front_yaw_abs 0.066.
+
+### The warm instrument (one box, one seed, princessburglar)
+
+* Box 60678324 (RTX 3090, Malaysia, $0.389/h, ~236k steps/s), deployed ab/yawabs f000d45a,
+  17:53-19:18 UTC, $0.55; released, gone from vastai and the fleet registry.
+  Weights: P's abpbi1_1 ckpt_latest (md5 5290e1a6, step 5,989,466,112: try 3's weights after
+  P's arm (i), whose walk-back stalled 0.2 s before the far-wall impact). Spine: as_t3_E (md5
+  e164025a), P's line (the loop's own search on fxpb_t3's weights; SELF_STATES=1). Curriculum:
+  P's arm-(i) flags (`--demo-success-d 100 --demo-window 5 --demo-grow 5 --demo-grow-max 40
+  --demo-cooldown 5 --demo-rate 0.2 --demo-min-ep 50 --demo-front-frac 0.5 --demo-match-band`)
+  plus `--yaw-entropy 0 --demo-front-temp 0.5 --demo-front-yaw-abs 0.066 --demo-front-ticks
+  40`. Resumed through box.py launch --resume (run_arm.sh ARM_RESUME, record gate passed);
+  the curriculum restarts at the spine's end, as in P's arms. My BUDGET made --steps the
+  resume + 7.0B (box.py adds it to the checkpoint's step); no schedule reads --steps (lr 3e-4
+  flat), so the run was stopped by pid at 6,994,001,920 (1.0B after the resume, P's cut).
+* Bundle: ~/ar_m2/runs/abyaw/abyaw_1/ (launch log, run.json, progress.csv, 14 greedy evals,
+  ckpt_latest 6.994B md5 3efed962).
+
+| read-out | P's arm (i), recipe curriculum | P's arm (ii), x6 factor + bonus | this run |
+|---|---|---|---|
+| band [1543,1547] (0.2 s before the impact) | 7.6% / 82 visits | 0.2% / 13 | 20.9% / 32 |
+| band [1538,1542] | never measured | never | 19.0% / 36 |
+| lowest band passed | [1548] (5.58B) | [1543] reached, not passed | the line's start, [48] |
+| impact rows passed (<= 1,537) | never | never | 6.069B (+80M) |
+| launch reached (<= 1,470) / passed (<= 1,446) | never | never | 6.370B / 6.478B |
+| start room (<= 180) | never | never | 6.984B |
+| greedy crossings (of 9, per eval) | 0 in 14 evals | 0 (lost the room exit) | 0 x10, 3, 8, 8, 8 |
+| yaw sigma | 0.475 -> 0.35-0.42 | 0.46-0.50 | 0.385 -> 0.22 -> 0.048 |
+
+* The first crossing eval (6.745B, 756M steps after the resume): 3 of 9 greedy episodes from the
+  true start fly the drop, the ridge launch, the flight and the far-wall impact and ride the
+  ledge to d 54,882-54,893 (3.95-3.97%; the spine's success line is 55,197, the pit floor
+  ~55,310). Then 8 of 9 at 6.820, 6.896 and 6.971B (min d 54,410-54,987). The crossing episodes
+  last 7-9 s: the greedy reaches the pit by its own faster route (the line spends ~15 s in the
+  start room and the upper corridor first) and flies the crossing it was taught. All but one die
+  just past the pit's west end (x ~465-610, z ~3,380-3,440); one at 6.971B goes on to 4.79% (x
+  168, z 3,189).
+* The curriculum's bands: the impact rows took ~190M steps (6.066-6.255B), the launch rows
+  ~110M (6.370-6.478B); everything before the run-up passed at 20-55% per band and the walk-back
+  reached the start room in the last ~10M steps.
+
+### What it says
+
+* The walk-back went past the far-wall impact and the launch, and the greedy from the TRUE START
+  crossed the pit: 3/9 at 6.745B, then 8/9 in each of the last three evals. On the fixed core, nothing before this run had crossed the pit
+  with the greedy policy from the true start (fx tries 1-3, the m2 arms, P's arms i and ii).
+* Not separated: two changes ran together on top of P's arm-(i) weights, which had 1.0B more
+  steps of the same curriculum behind them (arm (i) itself sat at rows 1,543-1,553 for its last
+  ~450M steps). The yaw sigma fell from 0.385 to ~0.21 in ~50M steps under --yaw-entropy 0, sat
+  there while the impact bands were worked, and fell again (0.15 at 6.41B, 0.10 at 6.51B, 0.06 at
+  the end) while the launch and the run-up were learned; the band rows drew at 0.066 throughout,
+  i.e. at 0.17-1.1 x the policy's own sigma - quieter than the policy at first, louder at the end.
+  October's regime (a precise policy plus a few degrees on the band) was reached only in the
+  last ~200M steps, after the crossing had already appeared.
+* One seed, one line, one warm start: an instrument, not a recipe result. The crossing episodes
+  die just past the pit's west end (x ~470-600, z ~3,380-3,420), the next fall catch - the gate
+  the loop's own search would take next.
+
+Recommendation (one line): add `--yaw-entropy-progress 1:0:P` (yaw-precise once out of the
+start) and `--demo-front-yaw-abs 0.066` to a recipe candidate and run it from scratch on
+princessburglar and on one map that already finishes (blue200 or petrus) before calling it v7;
+to separate the two, rerun this instrument with `--yaw-entropy 0` alone.
+
+## 2026-11-14 19:30 UTC: cannonball v5 resume FINAL (6.3B, no finish, never past the wall; its 5090 now runs the quiet-novelty arm as ab8n_cq) + PRE-LAUNCH princessburglar from scratch, recipe v7 + band yaw noise (abpbc_1)
+
+Two things in one entry, both decided before the launches they describe.
+
+### Cannonball v5 resume FINAL (ab8n_r): no finish, never past the wall
+
+* `ab8n_r` (v5, resumed at 4.0B from the watchdog's harvest after the box was lost, 907dea66) ran
+  to its fixed end, 6,301,417,472 steps (19:22 UTC). 0 finishes. Grader best 92.4-93.3% in
+  most evals, 68-69% in the rest, median 24.5-92.7%; on the route 0/9 past 205,440 u in every
+  eval read (14ab25d3). Its search 2 line (a dive into the off-route pocket, d 14,264) held the
+  curriculum at 0% from 4.76B; search 3 ran at 5.59B. Bundle ~/ar_m2/runs/ab8n/ab8n_r +
+  ckpts_r + auto_r (BUNDLE OK, md5 = box). The box (5090, 60678705) is KEPT and redeployed with
+  the quiet-novelty arm of 14ab25d3: run `ab8n_cq` (= `abcnq_1` of that entry; the run name
+  must start with the box's owner), worktree ~/ar_m2/wt/abcnq, the cut written there.
+
+### PRE-LAUNCH: princessburglar from scratch, recipe v7 + band yaw noise (abpbc_1)
+
+* What it tests: whether the change that made the greedy cross princessburglar's pit on warm
+  weights (9e620cb6; sub-agent U) works FROM SCRATCH inside the recipe, with the yaw entropy
+  left at its default. U's log says the band rows were QUIETER than the policy while the hard
+  bands were learned (absolute 0.066 = 0.17x the policy's sigma at the resume, 0.28-0.31x on
+  the impact bands, 0.37-0.60x on the launch): precise yaw on the band (keys hotter), not
+  noise. With v7's yaw cap 0.2 the band rows draw at about 0.33x the policy. U separates the
+  two warm changes (yaw entropy 0 alone; band flags alone) on one box beside this run.
+* Tokens: recipe v7 (147, maxvel 3500) + `--demo-front-temp 0.5 --demo-front-yaw-abs 0.066
+  --demo-front-ticks 40` = 153 tokens, code ab/yawabs c8595e54 (U's two flags, default off,
+  and the fix that lets `--demo-front-temp` run with `--auto-spine-scratch`: the first
+  candidate on f000d45a was refused at startup by a pre-existing check, caught by the CPU
+  smoke). Worktree ~/ar_m2/wt/abpbc, branch ab/abpbc 01293a30 (ab/abpbb 27ae79ed is the
+  refused first try, not launched). Launch extra unchanged. From scratch, seed 0, one box.
+* The three flags act only on the backward curriculum's frontier-band spawns (S = 0.066 is
+  October's band noise, 0.011 x 6): the same values on every map if they are kept.
+* Bars: v5/v7 never left the start room in 2.5B (ab7b_pb5; its walk-back stalled at rows
+  3,611-3,616 of the crossing line pb5_k02, after the landing); fix try 3 left the room at 1.36B,
+  the frozen recipe at 2.94B; no from-scratch run on the fixed core has crossed the pit.
+* Reads: the curriculum's lowest band on each held line (does it pass the landing, the impact,
+  the launch?); the step at which the greedy leaves the start room; greedy pit crossings (far
+  ledge: x > 850, 3,420 < z < 3,560 east of the pit); finishes from the grader run in this
+  worktree; the yaw sigma.
+* CPU smoke of the complete command line (the launcher's scratch pins + 153 tokens + the launch
+  extra, princessburglar, 40,960 steps, worktree wt/abpbc): rc 0.
+* Cut (fixed now): 3.0B steps if the greedy has never left the room AND no held line's walk-back
+  has passed its landing band; otherwise on to 10B, or the first finish + 5 evals.
+
+## 2026-11-14 21:58 UTC: princessburglar start room under v7 (sub-agent P): no arm left the room by its cut; v7 leaves the room only by walking a held search line back to the spawn, and the greedy-death / front-perturbed spawn rows halve the line's share of starts; one proposed change (drop the rows), untested on unitfarmer2
+Sub-agent P, wave 10: what keeps recipe v7's greedy in princessburglar's START ROOM. Bundles
+first (written before any launch), then one candidate fix tested from scratch.
+
+### The room has two gates, and the bundles separate them
+
+Measured along the room-exit line the fix round's try 3 learned (its search-1 tree line, rows
+0-2,996: from the spawn WEST through the room for ~16 s, a crouch tunnel at rows ~1,600-1,800
+where the field reads 59,021 against 56,8xx around it, the drop at row ~2,800, the pit floor):
+per greedy eval, the furthest row of that line each episode passes within 96 u of.
+
+| run (training side) | median route row of the greedy | leaves the room |
+|---|---|---|
+| fxpb_t3 (frozen + cap 0.5) | ~1,600 from 0.23B to 1.13B | 1.36B (curriculum: its tree line) |
+| m2sib_pb1 arm A (frozen) | ~1,600 from 0.23B | ~2.94B (a tree line at 2.81B) |
+| fxpb_t1 (frozen, no cap) | ~1,600 from 0.23B to 3.6B | never (archive lines held) |
+| ab3py (cap 0.5 + all-in groups) | 214-539 (max 613) to 2.04B | never |
+| abpb_all (all-in) | 219-886 (max 1,127) to 2.04B | never |
+| ab7b_pb5 (v5) | 233-684 (one eval 1,604 max) to 2.49B | never |
+| abl1 / abl2 (v5 side, uniform line spawns) | 230-880 to 1.36B | never |
+
+* Gate 1, the room traversal to the tunnel entrance (row ~1,600, 16 s): every run with the
+  frozen training side passes it by 0.23B (3 of 3, with and without a yaw cap); every run with
+  the all-in / v5 training side stays 2-5 s along the route, in the room's east part (6 of 6, to
+  1.4-2.5B). Gate 2, the tunnel and the drop: passed only after the curriculum held a TREE line
+  (the policy's own room-to-pit rollout) and walked it back (t3: search 1 at 93M; arm A: search
+  7 at 2.81B). Every tree search of the v-recipes, the all-in and t1 stayed in the room (best d
+  56,879-56,933 against t3's 55,897); their curricula held ARCHIVE lines, whose room parts are
+  uniform-explorer walks the walk-back never learns (stalls at 65-80% of the line).
+* So gate 1 is the training side. What differs between the 3 frozen runs and the 6 blocked ones
+  and is common to all 6: the novelty (2.5 with the speed key, below the gate's 10% progress -
+  pb's room reads 0.3%), the keytemp group (`--unstuck-max 0.5 --unstuck-patience 2e7
+  --unstuck-period 2e7 --unstuck-reach res`), the greedy / front spawn rows and 7.63 ms. Not the
+  yaw cap (ab3py at 0.5 and t1 with none sit on opposite sides), not energy or the death charge
+  (v5 has neither and is blocked).
+* The novelty is the training reward of every blocked run: 1.1-2.4 per episode against a total of
+  0.2-0.8 (t3: 0.08-0.23 of -1.2..+0.2). And under `--unstuck-int` (default on) the unstuck
+  temperature multiplies the coefficient by (1 + T) and halves every visit count each
+  `--unstuck-period` while T > 0: v5's T reached 0.5 at 0.17B and its counts were halved 124
+  times in 2.5B (every 20M steps; t3 48 times in 5B), with only 12-32 cells ever visited. The
+  room's few dozen cells are refreshed for ever - a novelty farm in the room - while the route
+  west (16 s at 20-75 u/s) pays little of anything.
+
+### The candidate (one generic change, the same value on every map)
+
+* `--unstuck-int 0`: the unstuck temperature keeps tempering the keys heads (the dive's key
+  temperature) and stops scaling the novelty coefficient and decaying the visit counts, so the
+  count novelty anneals as designed: a visited cell stops paying, new cells pay. An existing
+  flag (config `unstuck_int`, record_ckpt TRAIN_ONLY); nothing to build.
+* Predictions. princessburglar: the room's farm dries up and the greedy follows the field west
+  to the tunnel (gate 1) as the frozen runs did. unitfarmer2: the dive needs the HI novelty, the
+  yaw group and the key temperature (a5a24c58); this keeps all three - the dive's novelty is
+  NEW cells (the pit), which the count decay never touched, and the decay refreshed the
+  platform's old cells, the opposite of what the dive needs. Risk: wave 2's no-keytemp arm
+  (abu2k) took the whole group away, so the key temperature and the novelty scaling were not
+  separated there; if the dive's "stay in the pit" came from the scaled novelty, this loses it.
+
+### Arms (at most three, one box at a time; pre-launch for arm 1)
+
+| owner / run | change on recipe v7 (147 tokens, code ab/probe 878336ff) | read |
+|---|---|---|
+| `abr1_1` | `--unstuck-int 0` | gate 1 by ~0.6B; leaves the room by 1.5B |
+| `abr2_1` (only if abr1 is blocked) | novelty LO on pb: `--int-coef-progress 0.25:0.25:0.1` | is the novelty the blocker at all |
+| `abr3_1` (only if both are blocked) | no greedy / front spawn rows | the remaining candidate |
+
+* From scratch, one seed, princessburglar, `--maxvel 3500`, the launch extra unchanged
+  (`--auto-spine-mcts-args '--mcts-mix-rule sib --mcts-mix-floor 0.05 --mcts-mix-horizon 256
+  --mcts-mix-warm 2'`). Config: branch ab/room (= ab/probe 878336ff + mkcfg_v7.py's pb config).
+* Read-outs: per greedy eval the median route row (gate 1 = ~1,600) and the room exit (5 of 9
+  greedy episodes past the drop, route row >= 2,800); the novelty share, T, the count decays; the
+  search lines (tree or archive). Cut at the first eval where the greedy leaves the room, or
+  1.5e9 steps; a step count standing still for 10 minutes stops it. Gate 1 is read early: the
+  three frozen runs had the greedy at the tunnel entrance at their SECOND eval (76M; t3 1,603, t1
+  1,602, arm A 1,603 median), the six blocked runs never in 1.4-2.5B - so an arm with no gate-1
+  pass by 0.45B (six evals) is called blocked and cut there, to leave budget for the next arm.
+
+### Local check (CPU, before the launch)
+
+* The complete arm-1 line (the launcher's scratch pins + the 147 tokens of ab/room's config + the
+  launch extra + `--unstuck-int 0`, shrunk only by overrides at the end, the loop exercised with
+  delay 0 and patience 1) ran 61,440 steps on princessburglar, rc 0: run.json `unstuck_int: 0`,
+  the unstuck line now names only the keys heads and the entropy, T reached 0.50 and NO count
+  decay fired (v5's run logged 124), the novelty gate read 2.47-2.50 with no (1 + T) factor, a
+  search ran. Config branch ab/room 0304a63e (= ab/probe 878336ff + the pb config), pushed.
+
+### Arm 1 `abr1_1` (`--unstuck-int 0`): BLOCKED at gate 1 - the novelty farm is not the blocker
+
+* Box 60689026 (RTX 5090, $0.571/h - the only passing offer after 14 min of refusals; ready
+  19:41 UTC, deployed on ab/room 0304a63e, record gate passed), launched 19:42; cut by pid at
+  505M steps (20:06) under the pre-registered 0.45B rule; bundle `~/ar_m2/runs/abr1/abr1_1/`
+  (7 evals, ckpt_latest md5 9f5c9fb9 = box).
+* Median route row of the greedy: 460 (76M), 878 (151M), 551, 570, 550, 547 (453M); max 615-998.
+  The frozen runs sat at 1,602-1,605 from 76M.
+* The change did what it should: no count decay fired, the novelty fell to 0.04-0.26 per episode
+  (the frozen runs' level; v5 1.4-2.4), the training reward went back to -1.3 per episode (time
+  penalty, as t3 before it left). T still rose to 0.5 by ~0.1B (keys temperature and entropy x 1.5).
+* Search 1 (302M) as in v5: the tree's line best d 56,918 and the Monte Carlo line 56,888 - both
+  in the room (t3's tree: 55,897).
+
+### Arm 2 `abr1_2` (written before its launch): the keytemp group back to the frozen schedule
+
+* Same box, run name `abr1_2`: recipe v7 + the launch extra + `--unstuck-max 0.2
+  --unstuck-patience 2e8 --unstuck-period 1e8 --unstuck-reach eval` (the group wave 2 dropped on
+  unitfarmer2 as `abu2k`). Why next: with the novelty quiet, what still separates arm 1 from the
+  frozen runs early is the unstuck schedule (T 0.5 by ~0.1B against T = 0 until ~0.2-0.3B), the
+  greedy / front spawn rows and 7.63 ms; the schedule is the one that acts in the first 76M.
+* uf2 prediction if it passes: wave 2's `abu2k` (this exact change on unitfarmer2) dove at 302M
+  but lost the pit from 378M (the hidden kill sheet) - so a plain revert is not the fix; it
+  would name the component.
+* CPU smoke of the complete line (40,960 steps): rc 0, run.json unstuck_max 0.2, reach eval.
+* Same read and the same 0.45B gate-1 rule; the watchdog re-registered with the harvest spec
+  for both runs and `--pid-file runs/abr1_2.pid`.
+
+### Arm 2 `abr1_2` (frozen keytemp schedule): BLOCKED at gate 1 - the unstuck schedule is not it
+
+* Same box, launched 20:08 UTC, cut by pid at 475M steps (20:27) under the 0.45B rule; bundle
+  `~/ar_m2/runs/abr1/abr1_2/` (7 evals, ckpt_latest).
+* Median route row: 228 (76M), 236, 292, 258, 258, 258 (453M); max 235-603. T stayed 0 to ~0.3B
+  and reached only 0.2 (2 count decays); the novelty 0.38-0.83 per episode; the yaw sigma fell
+  by itself below the cap (0.15 -> 0.10). Search 1 again in the room (tree 56,918, Monte Carlo
+  56,912).
+* What the blocked greedy fails: the route's FIRST hop (rows ~200-250 of t3's line: a jump at
+  x ~750 from the floor at z ~3,652 onto a step at ~3,691, crouch added in the air), then a
+  slow parkour section (rows 250-1,000, vh 20-60 u/s, hops of vz 200-260). Its episodes end on
+  the floor (z 3,640-3,680) of the room's east part.
+
+### Arm 3 `abr1_3` (written before its launch): no greedy / front spawn rows
+
+* Same box: recipe v7 WITHOUT `--respawn-greedy*` and `--respawn-front-perturb*` (25 tokens,
+  122 kept; box.py `--no-recipe` with the list, the launch extra unchanged). The rows cannot be
+  switched off from the extra (their sub-flags refuse a zero share). Why: the greedy rows put a
+  quarter of the non-start spawns at the greedy's own stall (the first hop) with headings turned
+  up to 180 deg; the front rows a quarter at the reservoir's deepest states; the frozen runs'
+  non-start spawns are their own harvested states only.
+* uf2 prediction: the dive did not need them (October's dive run had none); wave 2 did not drop
+  them for the dive.
+* CPU smoke of the complete line (40,960 steps): rc 0, run.json `respawn_greedy` None, no
+  greedy / front-perturb line. Same read and the same 0.45B rule; watchdog re-registered with
+  the harvest spec for the three runs and `--pid-file runs/abr1_3.pid`.
+
+### CORRECTION (written after arm 3): "gate 1" was an artifact of the route-row measure, and arms 1 and 2 were cut before they held a line
+
+* The route-row read (the furthest row of t3's tree line each greedy episode passes within 96 u
+  of) credited the frozen runs' resting spot - the room floor's SW corner, (649-656,
+  -3,150..-3,155, z 3,652) - with t3's rows 1,100-1,600, which loiter on the upper level about
+  80 u ABOVE that corner. Read physically (the greedy's minimum x, whether an episode stands on
+  the upper level west of x 680, where the median episode ends), NO princessburglar greedy of
+  any run climbs out of the room by itself: the frozen greedies rest in the SW corner, the
+  v-recipe greedies in the NW corner (650-765, -2,845..-2,856), both on the floor at the
+  field's floor minimum (d ~56,975). Upper level west of x 680: 0 of 9 in every eval of every
+  run until the run leaves. The "gate 1" paragraph of the pre-launch analysis is withdrawn.
+* Every run that left the room did so while its curriculum walked a held search line back to
+  near its start: t3 at 1.36B, its walk-back at row ~460 of a 2,997-row tree line; arm A
+  (m2sib_pb1) at 2.94B, at row ~310 of a 1,089-row tree line (search 7). t1's two archive lines
+  stalled at 72-75% and it never left (4.8B).
+* So the pre-registered 0.45B rule cut arms 1 and 2 on the artifact, at 505M and 475M, while
+  their search 1 was still running (a search takes ~12 min beside the training; arm 3's was
+  adopted at 580M). Neither ever held a line, so neither says anything about leaving the room.
+  Their headings above ("BLOCKED ... not the blocker", "not it") are withdrawn. What stands from
+  them is room behaviour only: with the novelty quiet (arm 1: 0.04-0.26 per episode, no count
+  decay) or the frozen keytemp schedule (arm 2: T <= 0.2), the greedy still rests in the NW
+  corner and search 1's tree stays in the room (best d 56,918 in both).
+* Two more pre-launch statements are wrong. "So gate 1 is the training side" and the yaw-cap
+  argument after it rest on the artifact and are withdrawn with it. And the arm-3 pre-launch's
+  unitfarmer2 line ("October's dive run had none") is false: `uf2r1b1_dcw`'s run.json has
+  greedy rows 0.25 (without the boost and the turn) and front-perturbed rows 0.25 (x1.0-1.3,
+  90 deg); every unitfarmer2 run that dove had both row kinds.
+
+### Arm 3 `abr1_3` (no greedy / front spawn rows): no exit by the 1.5B cut, but cut while its curriculum was still walking back, 81% of the way
+
+* Same box, launched 20:30 UTC, ran to the 1.5B cut (21:33 UTC); bundle
+  `~/ar_m2/runs/abr1/abr1_3/` (20 evals, ckpt_final md5 1936216c) and search 1's line in
+  `~/ar_m2/runs/abr1/abr1_3_k01/` (spine.npy, spine.json; its keys file stayed on the box).
+* Greedy: grader 0.3-0.4% at every eval to 0.98B, 0.0% from 1.06B; 0 finishes; upper level west
+  of x 680 0 of 9 in all 20 evals. It rested at (729, -3,112) - south, beside the frozen runs'
+  corner, the only arm that moved it off the NW corner - from 76M to 0.98B, then from 1.06B
+  walked EAST from the spawn (min x 855-860, ends at x 1,700-2,400, z 3,307-3,636, field
+  progress 0): away from the room's exit.
+* Search 1 (302M; tree 56,917 and Monte Carlo 56,920, both in the room) handed back an ARCHIVE
+  line at 580M (beam+ge, held kind, root 0 = the whole line is the explorer's chain): 3,770
+  rows, end d 55,368. The line: the spawn, a detour north to (849, -2,872), a step up at row
+  ~400, ~10 s of wandering on the upper level at x 715-770 (rows 433-1,400), west along it to
+  the crouch tunnel (x 362 -> 50, rows ~1,800-2,000), the drop (below z 3,400 from row 2,305),
+  then EAST along the pit floor (z 3,332, x 270 -> 1,041) to its end.
+* Its walk-back: row 3,769 -> 3,254 at 100% success in 0.04B; the pit floor by 0.72B; the drop
+  by 0.78B (a 0.06B plateau at rows 2,284-2,329); the tunnel by ~0.85B; then the upper-level
+  wander, with a 0.17B plateau at row ~1,360 (0.91-1.08B) and ~130 rows per 0.1B after it
+  (1,244 at 1.10B -> 734 at 1.50B). Last moves at 1.48-1.50B: 769 (60.2%), 754 (45.4%), 734
+  (25.9%), 739 (0.0%); row 734 is at (715, -3,025, 3,702) on the upper level, 300 rows past
+  the step up. Still moving when it was cut.
+* Training side: T 0.5 throughout (v7's keytemp group); the novelty 1.2-1.5 per episode to
+  0.5B, 0.4-0.7 just after the line was adopted, then 1.2-4.1 from 0.8B (73 count decays by
+  1.48B, 125 cells non-zero at the end against 6 before the line); the training reward 2.0-3.4
+  per episode from 0.9B, nearly all of it novelty, while the greedy walked east.
+
+### Every line princessburglar's curriculum ever held, and how far it was walked back (bundles)
+
+| run | spawn rows | keys at spawn | line (search) | length | lowest tau (share left) | where it stalled |
+|---|---|---|---|---|---|---|
+| ab7b_pb5 | on | yes | k01 archive | 2,605 | 1,684 (65%) | 0.47B on the pit floor (rows ~2,104-2,154), then at the drop; replaced at 1.18B |
+| ab7b_pb5 | on | yes | k02 archive | 4,347 | 3,471 (80%) | 1.27B in the pit (998, -3,181, 3,489), to its 2.51B end |
+| ab7p_1 | on | yes | k02 archive | 2,736 | 1,750 (64%) | none: still moving when its run ended at 0.47B (0.27B held), just past the tunnel (470, -3,123, 3,733) |
+| abpb_all | on | no | k01 archive | 6,383 | 4,987 (78%) | 1.24B in the pit (951, -2,774, 3,472) |
+| ab3py | on | no | k02 archive | 2,630 | 1,889 (72%) | 1.2B on the pit floor (681, -3,047, 3,332) |
+| fxpb_t1 | none | no | k01 archive | 4,242 | 3,191 (75%) | 0.7B at the tunnel's west exit (379, -3,106, 3,708) |
+| fxpb_t1 | none | no | k02 archive | 2,533 | 1,827 (72%) | 2.2B just after the drop (409, -2,941, 3,334) |
+| fxpb_t2 | none | no | k01 archive | 4,743 | 3,367 (71%) | past the tunnel (117, -2,911, 3,722), to its 0.5B end |
+| **abr1_3** | **none** | **yes** | k01 archive | 3,770 | **734 (19%)** | **still moving at the 1.5B cut** |
+| fxpb_t3 | none | no | k01 TREE | 2,997 | 0 | walked to row 0; the greedy left at 1.36B (tau ~460) |
+| m2sib_pb1 | none | no | k05 / k07 TREE | 1,262 / 1,089 | 276 / 0 | the greedy left at 2.94B (k07, tau ~310) |
+
+* `ab7b_pb5` is arm 3 plus the rows: its run.json differs from arm 3's only in the 11 row keys
+  and `--auto-spine-patience-max` (which would first have fired in arm 3 at 1.58B, after the
+  cut); the code differs only on the search side (f23b5524 vs 878336ff: that patience cap, the
+  default-off end probe, the flight-fate cache fix). Same keys at spawn, same rehearsal.
+* The arithmetic: of the 90% of starts that are not the map start, the greedy-death and
+  front-perturbed rows take 25% each, so a held line gets ~45% of all starts instead of ~90%.
+* The pace, the three lines held with keys at spawn: rows walked back in the first 0.26B after
+  adoption - arm 3 (no rows) ~1,970, ab7p_1 (rows) ~990, ab7b_pb5 k01 (rows) ~460; the drop and
+  the crouch tunnel, walked back - arm 3 0.13B (0.72-0.85B), ab7p_1 0.22B (0.24-0.46B),
+  ab7b_pb5 k01 a 0.47B stall on the pit floor (0.53-1.00B), then stuck at the drop itself (rows
+  1,724-1,799) from 1.08B until the line was replaced at 1.18B. 1.7-2x, which is what the
+  share predicts.
+* The other rows-on lines (abpb_all, ab3py: no keys at spawn) stalled 1.2-1.24B in the pit; two
+  of the deep lines (ab7b_pb5 k02 and abpb_all k01, ends 55,107-55,113) stalled at the same spot
+  ~150 u above the pit floor (x 950-1,000), where arm 3's shallower line (end 55,368) never
+  went. The lines without the rows but also without keys at spawn (t1, t2) stalled at or just
+  past the crouch tunnel and the drop.
+* Not proven: one seed per run, and every run walks a different line. ab7p_1 (rows on) did not
+  stall in the 0.27B it held its line, so what is measured here is PACE - 1.7-2x, as the share
+  predicts - not a hard block; ab7b_pb5's stalls may belong to its lines. Arm 3 did not leave
+  the room by the cut. t3's greedy left with ~460 rows of its line still unwalked; arm 3 had
+  734 at the cut and was walking ~130 rows per 0.1B, so the projection is an exit around 1.7B -
+  a projection, not a result, and its greedy was walking east at the cut.
+* Separate and open: the frozen runs left on TREE lines (policy-made, walked back to row 0);
+  a tree line that climbs came in 3 of the 14 room searches of the frozen runs (t3 1 of 1, arm
+  A 2 of 7, t1 0 of 5, t2 0 of 1) and in 0 of the 17 of the v-runs (ab7b_pb5 0/4, abpb_all 0/4,
+  ab3py 0/4, ab7p_1 0/2, arms 1-3 0/3): one-sided Fisher p = 0.08, a suspicion. The policy's yaw
+  sigma at the three climbing searches was 0.5, 2.718 and 0.90, so the yaw cap does not explain
+  it on these numbers.
+
+### Answer and the one recommended change
+
+* What keeps the v7 greedy in the start room: no component holds the greedy there by itself -
+  no princessburglar greedy, frozen or v, climbs out by itself, and every exit came from a held
+  search line walked back to near the spawn. The v-runs' trees never handed back a line that
+  climbs (0 of 17 room searches; the frozen runs 3 of 14), so v7 leaves on ARCHIVE lines or not
+  at all, and the walk-back of those lines is where it loses its time: the lines held with the
+  greedy-death and front-perturbed spawn rows were walked back at about half arm 3's pace or
+  stalled (0.47-1.27B at 65-80% of their length); the one held without them (arm 3) reached 19%
+  in 0.92B - the furthest any princessburglar archive line has been walked - and was still
+  moving at the cut. The novelty x (1 + T) with its count decay (arm 1) and the keytemp
+  schedule (arm 2) were never tested against a held line.
+* ONE change, the same on every map: drop the greedy-death and front-perturbed spawn rows
+  (`--respawn-greedy*` and `--respawn-front-perturb*`, 25 tokens; v7's 147 -> 122 tokens), so
+  that a held line takes the whole non-start pool (~90% of all starts instead of ~45%).
+* What it predicts for unitfarmer2:
+  * The dive: expected to survive, but UNTESTED without the rows. It needs the speed novelty,
+    the yaw group and the key temperature (a5a24c58), all kept. But every unitfarmer2 run that
+    dove had both row kinds - October's `dcw` (run.json: greedy rows 0.25 without the boost and
+    the turn, front-perturbed rows 0.25 with x1.0-1.3 and 90 deg), the all-in and wave 2's dive
+    arms (v7's rows) - and wave 2 never dropped them. The front rows start at the reservoir's
+    deepest states, and the pit is a +2,840 u dip in the potential (its d is above the spawn's,
+    w7), so they do not point into it; that is the reason to expect no change, not evidence.
+    Read by 0.45B (the all-in dove at 151-227M).
+  * The pit exit: no later, if the loop hands back an exit line. October's first training exit
+    came after the greedy rows were boosted and turned (A6 `gsp`, A8 `turn`, by 1.13B) in a
+    lineage with NO curriculum; under v7 the exit comes from a held exit line, whose share of
+    starts this doubles (the dead-end ban is there for the trough lines the loop handed back
+    four times in wave 2).
+  * The finish: the risk. October's last ~150 u of height into the finish box came partly from
+    the front-perturbed rows' own finishes (90 of 142 at 7.98B, A13) while a line was held;
+    without them the curriculum alone has to teach it, so the finish may come later.
+  * So the change is NOT adoptable on princessburglar's evidence alone: a unitfarmer2 run from
+    scratch (v7 minus the 25 tokens) has to show the dive by ~0.45B and then the exit.
+* The cheapest next reads (not launched; the operator's call): (1) resume arm 3's ckpt_final
+  (1.5B) with its search-1 line held (the policy's own search line, SELF_STATES=1; the walk-back
+  restarts at the line's end and its learned 81% should pass at near-100% success; the keys file
+  is lost, so the spawns hold neutral keys), ~0.5B: does the greedy leave once the walk-back
+  passes the step up (row ~400)? (2) v7 minus the 25 row tokens on unitfarmer2, from scratch,
+  read for the dive (by 0.45B), the pit exit and the finish.
+
+### Box and cost
+
+* One box for the three arms: 60689026 (RTX 5090, $0.571/h), up 19:39:50 to 21:34:52 UTC,
+  about $1.10 of the $2.5 budget. Destroyed (gone from `vastai show instances`), released from
+  the watchdog, tunnel 8633 stopped. Account credit $37.20 at ~21:50 UTC (shared).
+
+## 2026-11-14 22:01 UTC: PRE-LAUNCH recipe v8 candidate (v7 - spawn rows, novelty gate LO 0.05, band yaw flags; 128 tokens) from scratch on unitfarmer2
+
+The first run of the RECIPE v8 CANDIDATE, written before the launch.
+
+### v8 candidate = v7 with three changes, each from this round's evidence
+
+* `--int-coef-progress 2.5:0.05:0.1` (was 2.5:0.25:0.1): novelty unchanged in the first 10% of
+  the spawn's distance, 0.05 beyond. Cannonball with this one change (`ab8n_cq`) passed the
+  205,440 u wall at 1.66B (v5: never in 6.3B) and reaches 99.8% of the route by 3.78B (grader
+  best; no finish yet at 3.93B); novelty fell from 45-100% to about 12% of the return there.
+* `--demo-front-temp 0.5 --demo-front-yaw-abs 0.066 --demo-front-ticks 40`: curriculum band
+  spawns draw yaw at an absolute sigma of 0.066 (precise band rows). On warm princessburglar
+  weights this (with yaw entropy 0) took the greedy across the pit from the true start (9e620cb6);
+  from scratch on princessburglar inside v7 (`abpbc_1`, running) the walk-back on its held tree
+  line went from row 1,315 to row 385 of 1,536 by 3.0B.
+* The greedy-death and front-perturbed spawn rows dropped (`--respawn-greedy*`,
+  `--respawn-front-perturb*`, 25 tokens; sub-agent P, cc22342a): they take half of the non-start
+  spawns, so a held line gets about 45% of the starts instead of 90%, and princessburglar leaves
+  its room only by walking a held line back to the spawn. Never ablated on unitfarmer2: every
+  run that dove had them.
+* 147 - 25 + 6 = 128 tokens, code ab/yawabs c8595e54; builder abl/launch/mkcfg_v8.py +
+  mk_wave11.sh. ONE list for every map; only --maxvel follows the map. Launch extra unchanged.
+
+### The run: unitfarmer2 from scratch (`abv8u_1`)
+
+* Why unitfarmer2 first: it is the map most likely to break (the dive has only ever been seen
+  with the spawn rows on). Worktree ~/ar_m2/wt/abv8u, branch ab/abv8u 2157f956; seed 0; one box
+  (5080 / 4080S / 3090 class), watchdog with harvest spec + pid file, dashboard tunnel.
+* Reads: the dive (9/9 greedy below z 0; v7: from 378M), the exit (above z 500 after the floor
+  AND the grader past 2%), the searches (stage, where each line ends: the trough north of the
+  pit is the known dead end), finishes from the grader run in this worktree.
+* CPU smoke of the complete command line (the launcher's scratch pins + 128 tokens + the launch
+  extra, unitfarmer2, 40,960 steps, worktree wt/abv8u): rc 0, the gate reads 0.05.
+* Cut (fixed now): 1.0B if no greedy episode has gone below z 0 (the dive is broken: stop and
+  report); otherwise 8B, or the first finish + 5 evals.
+* The uf2 v7 run beside it (`ab7c_v7`) is at 6.5B with five search lines, all in the trough
+  or on the platform, and no exit; it stops at its 8B cut.
+
+## 2026-11-14 22:12 UTC: UNITFARMER2 v7 FROM SCRATCH LEAVES THE PIT (grader 48.6% -> 67.8% at 7.10-7.25B); PRINCESSBURGLAR FROM SCRATCH (v7 + band yaw flags) reaches 6.7-6.9% in every eval from 3.32B; cannonball quiet novelty at 99.8%, no finish yet
+
+Interim reads at 22:10 UTC; nothing is final. Finishes and percentages are the grader's
+(`autoresearch/score.py`, run in each run's own worktree).
+
+### unitfarmer2, recipe v7 FROM SCRATCH (`ab7c_v7`): the greedy LEAVES THE PIT and goes on
+
+| step | grader best / median | where the episodes end |
+|---|---|---|
+| 6,493.3M and before | 1.9% / 1.8-1.9% | in or at the pit (above z 500 now and then from 3.85B) |
+| 7,097.3M | 48.6% / 47.2% | out of the pit |
+| 7,172.8M | 54.9% / 51.6% | (3,062, -378, z -548) at 28.8 s |
+| 7,248.3M | 67.8% / 66.9% | (1,216, 1,461, z -990) at 47.6 s |
+
+* The first from-scratch pit exit with the recipe. The loop's lines before it were trough or
+  platform lines (k01-k05; search 6 at 6.98B: no new line); the exit came from the training side
+  while the curriculum held search 5's archive line (walked back to state 0 at 78%).
+* CUT CHANGED, and said so here: the cut fixed at the launch was 8B (398ca1fc). The exit came at
+  7.10B, 0.9B before it; the warm instrument went from its exit to its first finish in about 0.4B
+  steps (ab7c_w6: 6.31B -> 6.69B). The cut is moved to the first finish + 5 evals, or 9.0B; the
+  box (60637836) is extended to 00:41 UTC. Nothing else about the run changes.
+
+### princessburglar FROM SCRATCH, recipe v7 + band yaw flags (`abpbc_1`): 6.7-6.9% from 3.32B
+
+* Every greedy eval from 3,322.4M on (6 evals to 3,624.4M) reaches min d 53,222-53,342 = 6.7-6.9%
+  of the spawn's d (grader best 6.8-6.9%, median 6.7%); before it, 0.0-0.2% (the room or east of
+  it). The episodes follow search 2's tree line (staircase, doorway, east, the turn back, the drop
+  to the west) and end at x -364..719, z 3,000-3,200 after 45-56 s. On the fixed core no
+  from-scratch run had passed 3.2% (m2 arm A); the warm crossing of 9e620cb6 rode to 3.95-4.79%.
+* The walk-back on line 2 went from row 1,315 (1.73B) to row 385 (3.03B); search 3 (3.31B,
+  tree, 1,667 states, d 55,341) and search 4 (3.43B, tree, 1,597 states, end d 53,261; "greedy
+  frontier 53,691") followed. The yaw sigma fell to 0.051 by itself (cap 0.2, entropy default),
+  so the band's 0.066 is now about 1.3x the policy, louder, not quieter.
+* The box (60688276) is extended to 01:43 UTC; cut as fixed (7e032338): on to 10B or the first
+  finish + 5 evals.
+
+### cannonball, v7 + novelty gate LO 0.05 (`ab8n_cq`): close, no finish at 4.70B
+
+* Grader best 96.9-99.8% in every eval from 2.64B; median up to 98.0% (4.45B). Search 6 (4.68B,
+  tree) handed back a 10,156-state line to d 6,239 (the wall's side of the final descent). Cut
+  as fixed: the first finish + 5 evals or 6.0B (about 22:52 UTC).
+
+### Launched: recipe v8 candidate on unitfarmer2 (`abv8u_1`, b828f96a)
+
+* RTX 5080 box 60701154 ($0.337/h), tunnel http://localhost:8643/, watchdog to 01:02 UTC.
+
+## 2026-11-14 22:17 UTC: princessburglar separation (sub-agent U): --yaw-entropy 0 alone also passes the far-wall impact on warm weights, ~250M steps later; the band's precise rows are the faster route and need no entropy change (--yaw-entropy-progress withdrawn); arm (ii) not run; an 85-minute idle box (U's own report)
+Sub-agent U, wave 10: which of w9's two changes crossed princessburglar's pit?
+(the first three sections were written before the run; the results were added after it).
+
+### The question and the arms
+
+w9 (ledger 9e620cb6) ran two changes at once on one warm instrument and the greedy from the
+true start crossed the pit (3/9, then 8/9 x3). This wave runs them APART on the same instrument:
+
+* Weights: P's abpbi1_1 ckpt_latest (md5 5290e1a6, step 5,989,466,112). Line: as_t3_E (md5
+  e164025a; SELF_STATES=1). Curriculum: P's arm-(i) flags (`--demo-success-d 100 --demo-window
+  5 --demo-grow 5 --demo-grow-max 40 --demo-cooldown 5 --demo-rate 0.2 --demo-min-ep 50
+  --demo-front-frac 0.5 --demo-match-band`). Code ab/yawabs c8595e54. 1.0B steps after the
+  resume (box.py --steps 1e9, the trainer stops itself), one seed each, one box, in sequence.
+* Arm (i) `abyaw_2`: + `--yaw-entropy 0` alone.
+* Arm (ii) `abyaw_3`: + `--demo-front-temp 0.5 --demo-front-yaw-abs 0.066 --demo-front-ticks
+  40` alone (the yaw entropy at its default).
+* Read-outs, as w9's table: success on the impact bands [1538-1547]; the step at which the
+  walk-back passes the impact rows (<= 1,537), reaches and passes the launch (<= 1,470, <=
+  1,446) and reaches the start room (<= 180); greedy crossings from the true start per eval
+  (min d <= 55,197, the spine's success line); the yaw sigma over the run.
+
+### What w9's own log says about the band noise (before the runs)
+
+* The band rows drew at 0.066 against the policy's sigma: 0.17x at the resume (0.385), 0.28-0.31x
+  while the impact bands were worked (0.211-0.233, 6.07-6.26B), 0.37-0.60x on the launch rows,
+  0.84x at the first crossing eval and 1.4x at the end (0.048). So during the hard bands the
+  band rows were QUIETER than every other row in the batch (and their keys hotter, x1.5): the
+  candidate mechanism is "precise yaw on the band", not "noise on the band".
+* Arm (ii) isolates that: with the default entropy the policy's sigma should stay near 0.39, so
+  the band rows draw at ~0.17x it. Arm (i) isolates the other reading: a precise policy
+  everywhere (sigma down to ~0.2 and below), the band rows drawn at the policy's own sigma.
+* Predictions, stated now: if arm (ii) passes the impact, the recipe needs no entropy change
+  (and the greedy-gated `--yaw-entropy-progress` is moot: from scratch the greedy sits in the
+  room through the walk-back, so the gate would not open in time). If only arm (i) passes, the
+  precision has to come from somewhere other than the greedy frontier.
+
+### A refusal found on the way (fixed before the launch)
+
+`--demo-front-temp` refused a recipe run: its check ("no --demo-file", not args.demo_file) runs
+at train_fast ~9903, and `--auto-spine-scratch` writes its first spine into demo_file only at
+~12571, so v7 + the band flags from scratch exited at startup. Fixed on ab/yawabs c8595e54 (the
+check accepts --auto-spine-scratch); CPU smoke of the recipe's scratch path with the band flags
+on princessburglar: ab7c_ud's v5 flag list + the v6 cap + the three band flags, from
+scratch, rc 0; run.json carries demo_front_temp 0.5, demo_front_yaw_abs 0.066 and
+auto_spine_scratch 1; "band rows drawn at yaw sigma 0.066 = the policy's 0.2 x 0.33" (the v5
+cap 0.2: the band rows are a third of the policy's sigma from the first iteration).
+
+### Results (written after the run)
+
+* Box 60687668 (RTX 3090, Malaysia, $0.389/h, ~212k steps/s), ab/yawabs c8595e54, 19:25-22:13
+  UTC, $1.09; released, gone from vastai and from the fleet registry, tunnel stopped.
+* Arm (i) abyaw_2 ran its full 1.0B (5,989,466,112 -> 6,989,807,616; the trainer stopped itself
+  at 20:47 UTC). Bundle: ~/ar_m2/runs/abyaw/abyaw_2/ (launch log, run.json, progress.csv, 14
+  greedy evals, ckpt_latest md5 8a359d1a).
+* Arm (ii) abyaw_3 was NOT run. The box sat idle from 20:47 to 22:13 UTC (85 min, ~$0.55). My
+  watch expired at ~20:06 and I did not re-arm it, so I was not told that arm (i) had ended.
+  That broke the 5-minute idle rule. At 22:12 arm (ii) would have taken ~$0.6 more than the
+  $1.5 budget allowed, so the box was bundled and released (the operator's fallback).
+
+| read-out | P's arm (i): entropy default, no band | abyaw_2: entropy 0 alone | w9 abyaw_1: both |
+|---|---|---|---|
+| band [1543,1547] | 7.6% / 82 visits | 20.5% / 75 | 20.9% / 32 |
+| band [1538,1542] | never measured | 18.4% / 52 | 19.0% / 36 |
+| impact band left for good | never | ~6.60B (+610M) | ~6.35B (+360M) |
+| launch reached (<= 1,470) / passed (<= 1,446) | never | 6.609B / 6.695B | 6.370B / 6.478B |
+| start room (<= 180) | never | not reached (row 783 at the cut) | 6.984B |
+| greedy crossings (of 9, per eval) | 0 in 14 evals | 0 x13, then 2 | 0 x10, 3, 8, 8, 8 |
+| yaw sigma | 0.475 -> 0.35-0.42 | 0.385 -> 0.21 -> 0.15 -> 0.061 | 0.385 -> 0.22 -> 0.048 |
+
+Both arms first reached row 1,537 at the same step (6.069B, an overshoot of a 40-row step) and
+then backed off to the impact band. Success on the impact band, [1538,1547], per 50M-step window,
+next to the policy's yaw sigma at that time:
+
+| window | w9: band rows at 0.066 | policy sigma | arm (i): rows at the policy's sigma | sigma |
+|---|---|---|---|---|
+| 6.05B | 12.7% | 0.232 | 12.0% | 0.216 |
+| 6.10B | 16.9% (first advances) | 0.227 | 13.8% (no advance) | 0.215 |
+| 6.15B | 16.3% | 0.216 | 15.6% | 0.211 |
+| 6.20B | 18.7% | 0.216 | 16.1% | 0.206 |
+| 6.25B | 23.5% | 0.210 | 18.2% | 0.185 |
+| 6.30B | 29.2% (left the band) | 0.186 | 16.6% (first advances) | 0.173 |
+| 6.35B-6.55B | - | - | 20.3, 21.1, 24.2, 23.4, 25.7% | 0.157-0.133 |
+
+The two crossing episodes of arm (i) (6.971B: min d 55,024 and 54,871, 3.72% and 3.99%) both
+end just past the pit's west end (x 501-654, z ~3,400), the same place as w9's. Six of the other
+seven end in the pit (3.19-3.25%) and one in the room.
+
+### What it says
+
+* `--yaw-entropy 0` alone gets the walk-back past the far-wall impact. P's default-entropy arm
+  never did (7.6% on [1543,1547], policy sigma 0.35-0.42). Arm (i) also gets the greedy over
+  the pit once, at the cut (2/9).
+* The band rows' precision is the faster way past it. Through 6.25B both runs had the same
+  policy sigma (0.21-0.23). The band rows drawn at 0.066 scored 1-5 points more on the impact
+  band (6.10-6.25B). They advanced from 6.10B instead of 6.30B and left the band ~250M steps
+  sooner. Arm (i) reached w9's rate only after its own sigma fell to ~0.15. w9 stayed ahead
+  after that: the launch ~240M / ~220M steps sooner, the start room within the 1.0B (arm (i)
+  stopped at row 783), and 8/9 crossings against 2/9 at the cut.
+* Both runs' success also rose with training at a fixed band sigma (w9: 12.7% -> 29.2% at
+  0.066). So this is not a dose-response in sigma. It is a lead of a few points at matched
+  steps, which a 20% advance rate turns into ~250M steps.
+* For the recipe: v7 keeps the default entropy and the 0.2 cap. Its policy sigma therefore sits
+  near 0.2, the level at which arm (i)'s impact rows scored 13.8-16.1% (6.10-6.20B), below the
+  advance rate. The band flags draw those rows at 0.066 without taking noise from the rest of
+  the batch. The operator's abpbc_1 (v7 + the three band flags, from scratch) is past the room
+  at every eval since 3.32B (6.7-6.9% of d0, the operator's report), which agrees. No entropy
+  change is needed. My w9 suggestion of `--yaw-entropy-progress` is withdrawn: the greedy gate
+  would open only after the crossing.
+* Caveats: one seed per arm; arm (ii) (the band alone on these weights) was not run. These
+  weights keep the 0.5 cap and a policy sigma of ~0.385, which would put the band rows at 0.17x
+  the policy. So "the band alone passes the impact under a NOISY policy" is not shown. The band
+  counts are curriculum events at a 20% threshold and react strongly to small differences in
+  rate.
+
+## 2026-11-14 22:19 UTC: the unitfarmer2 'trough' is ON the exit route, not a dead end (sub-agent P): every exit passes through it; no end-region rule can refuse the trough re-hands and keep the exit line - none built
+Sub-agent P, wave 10, second task: a generic rule that stops the search loop handing back lines
+that end where earlier lines' curricula failed (unitfarmer2's "trough cycling"). Offline, no box,
+nothing launched; the two live runs were only read (ssh/scp of logs and lines, ab7c_v7 on
+162.213.119.141:42070, abpbc_1 on 66.44.155.253:43175). NO RULE WAS BUILT: the replay refutes the
+premise. The ab/trough branch was opened at c8595e54 and deleted unused.
+
+### The premise and what the live run did next
+
+* The task's picture (ab7c_v7 to 6.5B): five searches, every line ending in the trough north of
+  the pit (k01 28,333, k02 28,380, k03 28,640, k05 28,680) or on the platform (k04, a 299-state
+  Monte Carlo line, 30,007); the 128 u dead-end ban and the d-bar escaped by ending elsewhere in
+  the trough; no exit line by 6.5B.
+* What happened after (ab7c_v7's launch log, read at 22:15 UTC): k05 was held on. The patience
+  search at 6.34B marked it a dead end, but that search (search 6) handed back nothing (exit 2,
+  6.98B), so k05 stayed. Its walk-back had sat at rows 433-438 from ~6.0B to 6.87B, then ran
+  418 (6.89B) -> 213 (6.95B) -> 93 (7.00B) -> 28 (7.021B) -> 0 (7.038B). At the 7.022B eval the
+  greedy passed k05's success line 9 of 9 (frontier 30,243 at 6.95B -> 24,561), then 10,897 at
+  7.25B (61.3% cover) and 66.1% at 7.32B, where a quorum search (search 7) started.
+* The exit goes THROUGH the trough. Each path was checked against a box around the trough lines'
+  ends (x -2,450..-1,650, y -1,650..-1,000, z 100-450):
+
+| path | in the trough box | closest to a trough line's end | then |
+|---|---|---|---|
+| ab7c_v7 greedy, 7.02B, 9 of 9 episodes | 261-307 rows each | 154-170 u (k05's end) | down to z ~-600 |
+| ab7c_v7 greedy, 7.25B, 9 of 9 | 154-175 rows each | 128-143 u (k05's end) | to x 3,300-3,550 |
+| ab7c_w6 search 3, the TREE line that finished (8,640 rows, 27,225) | rows 7,043-8,153 | 44 u (v7 k03's end) | ends at (-1,147, -604, -531) |
+| ab4u_1 search 6, the exit Monte Carlo line (11,100 rows, 16,423) | rows 1,763-1,803 | 122 u (v7 k03's end) | to x 3,460 |
+
+* So the trough floor is a stop on the exit route, not a dead end. The search lines end there
+  because the route through the trough surfs back and forth over ramps before it goes deeper.
+  On w6's exit line, rows 7,040-8,120 swing between z 300 and 780 and d between 28,500 and
+  29,500. Only then does d fall below the trough floor: 28,103 at row 8,240, 27,535 at 8,360,
+  and the line ends at 27,225. A line cut at its best d therefore ends at a low point in the
+  trough.
+
+### The replay: a region rule cannot refuse the re-hands and keep what led to the exit
+
+* Every end-region rule tried (a ball of radius R around failed ends, refusing lines that do not
+  end --gain deeper) refuses k05 whenever it refuses k02 and k03.
+  * k02 ends 168 u from k01's end. k03 ends 309 u from k01's end and 254 u from k02's. k05 ends
+    572 u from k01's, 614 u from k02's and 427 u from k03's. All are shallower than k01.
+  * With the dead ends of the real history, R > 254 refuses k02 and k03, and R > 427 also
+    refuses k05. Only the window 255-427 u splits them: an accident of these ends, not a
+    principle.
+  * If k02 and k03 had been refused, they would never have failed, and k05 would be measured
+    against k01 alone: R > 309 refuses k03 and R > 572 refuses k05. The other trough candidates
+    whose lines were kept (k02-k06 archive lines) lie 19-760 u from k01's end, so a rule that
+    stopped the cycling outright needs R > 760.
+* Such a rule would have refused k05, the line under which the v7 greedy exited. The task's two
+  requirements ("refuse the trough re-hands", "keep every line that led to a finish") conflict on
+  these lines. That is why nothing was built.
+* The other uf2 runs:
+  * ab7c_w6: search 2 handed back nothing. Its trough candidates were refused by the bans or
+    fell short of the bar and of the stepping-stone gap. The exit came from a deeper TREE line
+    at search 3. A ban does not preclude an exit when the tree can find the continuation.
+  * v7's six trees never found that continuation; each ended on the platform or in the trough.
+  * ab4u_1: k05 (platform, 29,502) ends 80 u from k01's failed end (29,580, failed at 0.53B), and
+    the greedy first left the pit while k05 was held (3.47B). Any radius refuses it; the v7
+    dead-end ban (128 u) already would.
+* princessburglar (abpbc_1, live):
+  * The crossing line k02 (tree, 53,339) ended 1,900 u from the failed room-to-pit end (k01,
+    55,362) and 2,023 u deeper, so any region rule keeps it.
+  * k04 (the line after the crossing, 53,261) ends 173 u from k02's end and only 78 u deeper.
+    k02's dead-end mark is still "live" (the greedy at 53,691 is not within 200 u of it), so any
+    R > 173 with the d-escape refuses k04. The 128 u ban keeps it by 45 u.
+  * Lines that clearly led to the exit or the crossing are all far deeper than any dead end near
+    them (w6 search 3, ab4u_1 search 6, abpbc_1 k02), so a d-escape keeps them under any radius.
+  * The four finishing maps' k01 lines (ab4u_b5, ab4u_c5, ab4u_pet5, ab8s_1) are first searches
+    with no dead end yet, so nothing can refuse them.
+
+### What the data point at instead (an observation, not built)
+
+* In both maps the success came from a line whose walk-back got to (or near) the start before it
+  was replaced, and in both the loop had already tried to replace it:
+  * uf2 v7 k05: marked a dead end at 6.34B with its walk-back at row 438. It survived only
+    because search 6 found nothing, and was walked to row 0 at 7.04B; the exit came at 7.02B.
+  * pb abpbc_1 k02: the patience cap ("patience max: 1.02B") marked it a dead end at 2.72B while
+    its walk-back was moving (1,530 at 1.70B -> 685 at 2.70B -> 150 at 3.30B). Search 3's line
+    (a room-to-pit re-hand, 55,341, 494 u from k01's failed end) replaced it at 3.31B. The greedy
+    crossed at 3.32B (6 of 9 past, frontier 53,691) on what k02's curriculum had taught.
+  * The earlier trough lines were replaced while stuck: k01 at row 245-285 of 7,201 for ~0.6B,
+    k02 at 131-721 of 4,812, k03 at 469-474 of 1,470 for ~1B. k04 (299 rows) was walked to row 0
+    in 0.02B and the greedy still did not pass in the ~1B it was held.
+* So the lever these runs show is WHEN a held line is replaced, not where the next line ends.
+  But no single rule follows cleanly. "Do not replace while the walk-back is moving" would have
+  kept pb's k02, but not v7's k05, which sat at rows 433-438 for 0.87B before it broke through.
+  "A line fails only once walked back to the start" would have held k01 (stuck at 3%) without
+  limit. One seed per run; nothing here is tested.
+
+### Files
+
+* Pulled read-only, without checkpoints or archives:
+  * ab7c_v7 searches k01-k06, the launch log and the 6.95B / 7.02B / 7.25B evals in
+    `~/ar_m2/runs/trough/ab7c_v7/`;
+  * abpbc_1 searches k01-k04 and the launch log in `~/ar_m2/runs/trough/abpbc_1/`.
+* Replay scripts (history.py, cands.py, geom.py, through.py, timeline.py) in
+  `/tmp/claude-1000/-home-steam-ar-pb-wt-pbx/4506c754-e96e-459e-bf18-9528f3f92771/scratchpad/abl/trough/`.
+* Cost $0; no box.
+
+## 2026-11-14 22:39 UTC: cannonball's last 1.3% (sub-agent P): the field pays a shortcut dive off the wall under the finish plane, the champion route's misses launch too flat; the final-descent barrier is unchanged; the death charge (--death-charge 1 --death-charge-window 2, Grzes 2017) is the generic fix already in the code
+Sub-agent P, wave 11: cannonball's last 1.3% under recipe v7 (run ab8n_cq, novelty gate LO
+0.05, box 97.70.195.221:10972, read-only). Analysis only: no rental, nothing launched. The
+champion route (maps/surf_src_cannonball.route.npz) is used for MEASUREMENT only (eval_honesty,
+wall_profile), and the reference profile is our own finisher (fxcan_t1's 4.00B eval, 6 of 9
+finishes, 10 ms), not a demo. Field: the run's own goalc_32 (--race-no-corner-cut 1).
+
+### Interim (sent before the 22:50 UTC cut): no finish is coming
+
+* At 22:37 UTC the run was at 5.65B steps:
+  * The 5.51B and 5.59B evals: 0 of 9 past k06's success line, 0 in the box.
+  * Training: win 0.00%; the front-perturbed rows finished 0 of 38-46.
+  * k06's walk-back was backing off at row ~5,190 (success 0-6%).
+* Search 7 comes from the patience cap (k06 adopted at 4.68B, plus 1e9, so ~5.68B). The plain
+  patience is held off while the walk-back creeps (--auto-spine-patience-tau). Whatever line it
+  hands back would get under 0.3B of curriculum before the 6.0B cut.
+
+### 1. Where the two routes part
+
+There are two ways off the wall (route vertex ~1,601, the route's field minimum on this stretch,
+d 6,569):
+
+* **Route A, the shortcut.** From the wall's top (or flying over it from its foot), straight at
+  the finish plane.
+* **Route B, the champion's.** Down the final descent (to z -5,155 at vertex 1,660), then a
+  launch off the final ramp into the plane.
+
+| eval | episodes at the end | route | what happens |
+|---|---|---|---|
+| ab8n_cq 4.98B | 5 of 9 | A | eval_honesty order-only 205,440-205,565 u (vertex ~1,605: the wall), then 2.6-6 s of flight to min d 2,649-2,882 around (-8,420, 5,500, z -3,800); all die at z -4,288..-4,339 short of y 7,487 |
+| ab8n_cq 5.06B | 4 of 9 | B | ride the descent like the finisher, miss the launch (table below), die at z -5,374..-5,386 |
+| ab8n_cq 5.13B | 7 of 9 dive below | A | 5 of them at the wall (205,440-205,574 u), 2 before it (77-78%) |
+| fxcan_t1 4.00B | 6 finish | B | launch at vertex 1,726, cross the plane at z -1,335..-1,419 |
+| fxcan_t1 3.10B | 6 finish | B | the same launch, cross at z -1,141..-1,284 |
+
+* Before the wall the routes do not part. At vertices 1,530-1,590, ab8n_cq's furthest episodes
+  are 95-382 u off the route (the finisher 83-137), 2-74 u/s slower and 39-175 u higher than
+  the finisher.
+* At the launch (the last contact past vertex 1,690), route B's two versions:
+
+| | fxcan_t1 finishers (12 episodes) | ab8n_cq 5.06B (4 episodes) |
+|---|---|---|
+| take-off vertex | 1,726 | 1,718-1,722 (earlier on the ramp) |
+| take-off z | -4,001..-4,101 | -4,543..-4,751 (500-700 u lower) |
+| speed / horizontal | 3,397-3,469 / 2,511-2,687 | 3,619-3,693 / 3,287-3,398 |
+| vz / climb angle | +2,165..+2,296 / +39.0..+42.3 deg | +1,446..+1,515 / +23.1..+24.7 deg |
+| heading (90 = +y, toward the plane) | 83.0-86.7 deg | 76.3-80.7 deg (veers east) |
+| the arc | crosses y 7,487 at z -1,141..-1,419 | episode 0's tops out at z -3,410, ~1,600 u under the plane's bottom edge (-1,824), reaches y 5,361, turns back and falls |
+
+* So the take-off differs in angle, not in speed: ab8n_cq leaves the ramp earlier, lower,
+  ~700 u/s faster horizontally and ~700 u/s slower vertically (16 deg flatter), and heads 4-10 deg
+  further east.
+
+### 2. What the loop has handed back
+
+* No line reaches the plane, and no stage has produced a finishing rollout:
+  * k05 (Monte Carlo, 10,661 states) and k06 (tree, 10,156 states) are both ROUTE-B lines. Each
+    rides the descent (vertices 1,668-1,757) and is cut at its last contact on the final ramp
+    (the v7 --end-survive-secs 1.0 cut).
+  * k05 is cut at vertex 1,723, z -4,411, d 10,866, vz +1,448: near the finishers' take-off but
+    360 u lower.
+  * k06 is cut at vertex 1,757, z -2,354, d 6,239, flat (vz -3), 1,527 u off the route.
+  * Their flights after the cut go under the plane (best d 2,104 and 2,221).
+  * Neither finished: 0 of 4,096 Monte Carlo rollouts at keys temperature 1.5, and 0 in the tree.
+  * The Go-Explore stages never ran on this stretch: searches 5 and 6 passed at the Monte Carlo
+    and tree stages.
+* Search 7 (the cap, ~5.68B):
+  * The reference is min(greedy ~10,800, held line 6,239) = 6,239. A non-finishing tree or Monte
+    Carlo line passes only if its last contact is below 6,039, higher up the final ramp than
+    k06's. Otherwise the archive stages get their turn.
+  * A finishing line from any stage is kept whole and passes.
+* The fix round's "finishing line" was itself a ROUTE-A dive. fxcan_t1's search 4 (1.74B, tree,
+  7,177 states, end d 2,885):
+  * last contact at row 6,611 at the foot of the wall (2,678, 4,606, -4,720), d 18,810;
+  * then 5.65 s of ballistic flight over the wall region;
+  * ends IN FLIGHT at (-10,356, 5,406, -3,911), vz -2,117, under the plane.
+
+  fx's greedy finished on route B 1.36B later, by itself. Under v7's --end-survive-secs 1.0,
+  that line would have been cut back to its last contact (d 18,810).
+
+### 3. Yes: the final-descent barrier, unchanged on this field, and the ratchet pays the dive
+
+* d along the route (goalc_32):
+  * 6,569 at vertex 1,601 (the wall);
+  * rising to 14,976 at vertex 1,680 (+8,407 u; CLAUDE.md's 8,408 on the older field);
+  * back below 6,569 only at vertex ~1,757;
+  * 5 at the plane (vertex 1,810).
+* Under --race-ratchet the rise is not charged, but it is not paid either: route B earns nothing
+  from the wall to vertex ~1,757 (~6 s). Route A's flight from the wall is paid immediately, down
+  to d 2,649-2,882.
+* Per episode, at 100/199,000 reward per u and a time penalty of 0.1/s:
+  * a route-A dive earns 3,832-4,265 u (1.9-2.1) and dies at ~72.5 s;
+  * a route-B miss earns about as much in its final flight but dies at ~80 s (-0.8 more time).
+
+  So route A is the better failure by about 1 reward. The finish would pay +50 +3.3, but no
+  training episode has finished (win 0.00%), so the policy has never seen it.
+
+### 4. The generic mechanism already in the code: the death charge
+
+* `--death-charge 1 --death-charge-window 2`: Grzes 2017's correction for shaping under
+  termination, with October's constants (uf2r1b1_dcw). Absent from v7.
+* A death takes back what the ratchet paid in its last 2 s. Measured on these evals:
+  * Each route-A dive gives back 3,832-4,265 u (1.9-2.1): nearly all it earned (its record 2 s
+    before death is 6,525-7,147, the wall).
+  * A route-B miss gives back 1,083-2,314 u (0.5-1.2). It keeps the 0.7-1.4 it earned on the
+    final ramp more than 2 s before death.
+  * A finish is never charged.
+* Route B (the finishing route) becomes the better failure and the finish the best outcome, with
+  the same constants on every map.
+* What it does not do: create a finish. None exists yet in training or in any search.
+* The fix round finished without it (frozen recipe, 10 ms). It is untested on cannonball in this
+  series.
+* The curriculum-side complement, `--demo-success-alive` (pbr6b4: a death-dive that crosses the
+  success line and dies is a failure):
+  * The route-A dives cross k06's success line (6,339) 1.7-1.9 s before dying, so it would need
+    2 s, not the search's 1 s end-survive constant.
+  * The route-B misses cross it at the wall top, ~9 s before dying, so it would not touch them.
+* Files:
+  * pulled read-only into `~/ar_m2/runs/trough/ab8n_cq/`: searches k01-k06 without checkpoints
+    or archives, the launch log, and the 4.53B, 4.91B, 4.98B, 5.06B and 5.13B evals;
+  * scripts (canfield.py and the inline measurements) in
+    `/tmp/claude-1000/-home-steam-ar-pb-wt-pbx/4506c754-e96e-459e-bf18-9528f3f92771/scratchpad/abl/trough/`.
+
+## 2026-11-14 22:40 UTC: princessburglar from scratch is at October's gate 4 (sub-agent U): one flat landing on the drop's floor costs 400-680 u of energy height and the x -1,015 wall is not cleared; the energy stage (--auto-spine-energy 150, needs --demo-success-bonus) is the mechanism in the code; correction: abpbc_1's yaw sigma fell to 0.03, not held at 0.2
+Sub-agent U, wave 11 (analysis only, no box): princessburglar's next gate from scratch, read off
+abpbc_1 (v7 + the three band flags, from scratch). Sources: abpbc_1's 52 greedy evals (0-3.851B),
+its launch log, run.json and auto/k01-k04 (logs, spines, beam / mc / ge summaries), pulled
+read-only with rsync at ~22:20 UTC (no checkpoint, nothing written on the box); October's notes
+(~/ar_pb/archive/r1/pbfr1b2/NOTES.md: gates 3-6 at l. 725-1030, the energy stage at gate 19 at
+l. 2620-2700); October's own lines in autoresearch/spines (pbr2b3_beam_g3b, pbr2b3_beam_ge_g4,
+pbr2b3_beam_g8a; old core); the fixed-core finisher pbfr1b2_c5 (eval 70.14B); my pb history
+(ledger bb1cd1e1). Field: goalc_32 (the run's race field, --race-no-corner-cut 1), d0 57,149.
+Energy height h = z + |v|^2/1600. Gate numbers are October's.
+
+### 1. Where the episodes stop: October's gate 4 (the drop's hollow), gate 5 (the x -1,015 wall)
+### right behind it
+
+* The greedy from the true start: start room (<= 0.44%) to 0.76B; 0.04-0.10% at 0.83-1.59B and
+  2.04-3.25B; in the pit (3.0-3.2%) at 1.66-1.96B; then 6.6-6.9% raw in every eval from 3.322B
+  (medians 6.58-6.74%), 14M steps after search 3's swap.
+* The flight, the same in 36 of the last 45 episodes (3.62-3.85B; the rest stay in the room or
+  the pit). It crosses the pit and passes gate 3 (the wall at x ~465 over the teleport catch).
+  It goes down the long drop west and LANDS on its floor (x -120..-320, z 2,805-2,841) at
+  670-940 u/s. It last touches the map at the start of the climb, (-558, -2,831, 2,982) = 6.05%.
+  That point is the contact-banked depth the trainer's quorum reads (d 53,690). From there it
+  hops ballistically west. It peaks at x -750..-983, z 3,135-3,190 (raw 6.6-6.9%), below the
+  wall's rim (z 3,270-3,300) and its top (~3,330). It falls back into the hollow at the wall's
+  foot (x -1,011..-1,015, z 2,981-3,012, 6.56-6.59%) or back east down the drop. The eval's 30 s
+  patience then ends the episode (lengths 37-83 s).
+* Energy through the stretch (min-max over episodes, or one line):
+
+| line | north side h | drop bottom: speed / h | over x -1,015 | best |
+|---|---|---|---|---|
+| abpbc_1 greedy, 3.62-3.85B | 3,711-3,800 | 670-940 / 3,100-3,370 | no (max z ~3,190) | 6.6-6.9% |
+| abpbc_1 tree lines k02 / k04 | 3,713 / 3,741 | 699 / 3,218; 874 / 3,303 | no | 6.67 / 6.80% |
+| Oct beam_g3b (stopped in this hollow) | 3,745 | 745 / 3,197 | no | 6.62% |
+| Oct GE_g4 (energy cells, the surf) | 3,764 | 1,086 / 3,611 | no (z 3,247) | 7.07% |
+| Oct beam_g8a (after per-call energy K 8) | 3,798 | 1,211 / 3,739 | yes (z 3,353) | 12.34% |
+| pbfr1b2_c5 (fixed core) | 3,837-3,864 | 1,251-1,265 / 3,788-3,813 | yes (z ~3,400) | 7/9 finish |
+
+* So the gate is the LANDING, not the energy that arrives. The greedy reaches the north side
+  within 0-90 u of g8a's energy, and the drop's floor then takes 400-680 u of it. October's GE
+  line lost 153 u there, g8a 59 and the finisher ~50. The record rides the slope too (October's
+  analysis only). It is the gate October met at the same place: "the beam line reaches the
+  bottom at 722 u/s ... falls into the hollow at x ~-1,000: speed at the bottom of the drop
+  again". Behind it is gate 5: to clear the wall's top the line needs h ~3,700-3,730 at the
+  wall. In October no search crossed gate 5 (two beams, four GE archives incl. 32 u x 16-energy
+  cells: 7.07-7.20%, nothing west of x -1,030). It fell to training: the frontier-perturb rows
+  (x1.0-1.3 speed at the training frontier, in v7) taught the stretch beyond, and per-call
+  energy shaping (K 3 then 8, not in v7) brought the greedy over after ~830M steps.
+* abpbc_1's training frontier is already at the wall face, as October's was before that jump.
+  The reservoir's min is d 53,034-53,062 (7.2%), held by 1-2 frontier-band states.
+* The pbf lineage passes here with the old core's skill (fx0 = r38, warm). On the fixed core
+  these gates have never been learned from scratch before this run.
+
+### 2. What the loop does next
+
+* k04's walk-back is done: row 1,596 at 3.431B to row 0 at 3.6747B (244M steps; k02's took 1.6B
+  steps for 915 rows). Since then the curriculum's own rows from the line's start succeed
+  53.5-61.3% (a crossing of d <= 53,361 counts in the air). The quorum counts contact-banked
+  depth, though, and the greedy banks 6.05% in most episodes: 0, 2, 0, 1, 1, 0 of 9 past the
+  success line in the six evals since k04 (5 needed). The hollow floor (6.56-6.59%) is 20-40 u
+  short of the line. k04's own end, (-874, -3,054, 3,157), is in the air, 0.74 s after its last
+  contact. Only a landing on the wall face counts (one episode, 6.84%, at 3.775B).
+* Next: a PATIENCE search. tau's last new low (row 0) was first seen at the 3.6999B eval, so
+  --auto-spine-patience 3e8 fires at the 4.0016B eval (patience-max would fire at 4.431B).
+  Like k01 (the pit) and k02 (the hollow), it bans the held line's end: (-874, -3,054, 3,157),
+  128 u.
+* Search 5's bar: --auto-spine-current-ref makes k04's end (53,261) the reference, because it is
+  deeper than the greedy's banked 53,690. So a line must end at d <= 53,061 (7.15%). In this
+  basin only a landing high on the wall face meets that (October's GE_g7 cell at
+  (-1,008, -3,000, 3,315) reads 53,033; GE_g4's at z 3,240 reads 53,111 and would fail).
+* Its stages, from what k02-k04 and October did here:
+  - Tree (MCTS, 6 min): k04's tree reached 6.79% by wave ~44 of 1,294 and stayed there (raw
+    6.868%). k02's ended in the hollow, and October's two beams stalled at 6.69-6.70%. Expected
+    result: the hollow again, which passes the greedy but not the bar, so it is KEPT AS THE
+    FALLBACK.
+  - Monte Carlo: k01's and k03's stayed in the room (d 56,918-56,920).
+  - GE x1.0 (held, then contact kind; 5 min each; 64 u x 32-energy cells) from the tree line's
+    last ~5 s, then the E stage (roots 1 s before the line's largest h losses, i.e. this
+    landing). October's GE from this stretch (10-12 min, 4,096 envs) ended on the wall face
+    every time, 7.07-7.20%. Meeting 53,061 is a coin flip.
+  - Nothing passes: "the fallback is handed back", a third line into the hollow. That repeats
+    k02's 1.0B steps (1.70-2.72B) and k04's 0.57B (3.43-4.00B) at a new end each time. The
+    basin is ~450 u wide (x -560..-1,015), the ban radius 128 u.
+
+### 3. The generic mechanism already in the code: the energy stage (`--auto-spine-energy 150`)
+
+* What it does (train_fast --auto-spine-energy G -> auto_spine --energy-gain G; built in
+  October's pbr5b2, tests/python/test_auto_spine_energy.py). It runs only when no depth stage
+  found a deeper line, before the fallback. It roots Go-Explore (64 u x 32-energy cells,
+  --energy-boost 1.0,1.04 by default) just before the line's largest energy losses. It hands
+  back the deepest archive cell keeping >= G u more energy height than the line at the same
+  progress, marked ENERGY. The trainer teaches such a spine with the energy rule (success only
+  with h >= the end's - G/2) and counts only energetic crossings for its quorum.
+* Why it fits: the measured cause is an energy loss at one landing (400-680 u), the archive from
+  just before it holds the slope ride (October's GE line: +414 u at the bottom), and it
+  replaces the fallback that would hand back a third hollow line.
+* October's evidence, same map: at gate 19 (c7, "the record rides the corridor's sloped sides
+  while our policy lands on its floor") the first search's energy stage found +217 u at 59.55%.
+  The greedy learned it in 75M steps (h 2,46x-2,51x -> 2,683-2,751, 9/9). The next search then
+  passed the drop by depth with an x1.12 GE root (64.15%). "Energy first, then the search
+  passes", by the loop alone.
+* The constant is set once: G = 150, October's value ("~13% of the speed at 700 u/s"). It is
+  physical, not taken from a map. It acts only at a stall, so a map whose loop does not stall
+  is untouched by the stage itself.
+* Its price: the code refuses --auto-spine-energy without --demo-success-bonus (October: 50),
+  which v7 does not carry. The bonus is paid on every spine's success line on every map. On pb
+  it pulled the greedy off the room exit once (P's arm ii, October's flags taken literally),
+  and it pays dead-end lines (v7 has the dead-end ban). So the pair needs the finished maps
+  re-run before it is called part of the recipe.
+* The second half of October's pair, for the wall itself: the GE escalation ladder, auto_spine's
+  own default `--ge-boost '1.0,1.04;1.08;1.12'`. v7 passes `1.0;E1.0`; the fix round chose the
+  plain form for simplicity, and nothing in the ledger shows the ladder harmful. Gates 8, 15 and
+  19 fell to x1.04-1.12 roots. A depth curriculum stalls at a boosted root unless the policy
+  arrives with the speed, which is what the energy rule teaches first. October's gate 5 was
+  10-30 u of height short, and v7's frontier-perturb rows clear such walls in training.
+* Not this stall: milestones (they keep an old line paid when the success line jumps), the bonus
+  alone, and per-call energy shaping. The last was October's actual gate-5 fix. It changes
+  every call's reward on every map and, at K 12 on unitfarmer2, found the pit's energy and no
+  exit (A5 dcw2). v7's frontier-only form replaced it.
+
+### 4. A correction to my wave-10 text (ledger c4be942a)
+
+* I wrote that v7's cap keeps the policy's yaw sigma near 0.2, so that in abpbc_1 the band rows
+  (0.066) were quieter than the policy. That is wrong. abpbc_1's yaw sigma fell by itself:
+  0.151 at 1.0B, 0.10 at 1.5B, 0.07 at 2.0B, 0.04 at 2.4B, 0.03 from 2.8B.
+* k02's walk-back crossed the pit's rows (~935 -> 725) at 2.1-2.5B, with the policy at
+  0.062-0.038. There the band rows were 1.1-1.7x the policy's sigma: noisier, October's regime
+  (a precise policy plus a few degrees on the band).
+* So abpbc_1 does not show that the band flags are what v7 needs at the impact. The common
+  factor across w9 (band 0.066 under a 0.21 policy), arm (i) (rows at the policy's own
+  ~0.15-0.13 when it passed) and abpbc_1 (band 0.066 over a 0.04-0.06 policy) is small yaw
+  noise on the rows that start on the band, ~0.15 z or less. P's arm (i) at 0.35-0.42 never
+  passed. The band flag sets that noise whatever the policy's sigma does. Whether a from-scratch
+  run needs the flag, or only a policy that gets precise by itself, is not separated.
+
+## 2026-11-14 22:58 UTC: cannonball quiet-novelty arm FINAL (past the wall from 1.66B, 98.7%, no finish at 6.0B) + PRE-LAUNCH recipe v9 candidate (v8 + the death charge) on cannonball and unitfarmer2
+
+### Cannonball, v7 + novelty gate LO 0.05 (`ab8n_cq`) FINAL: past the wall, 98.7%, no finish
+
+* Stopped by pid at 6,008,340,480 (22:50 UTC), its fixed 6.0B cut (14ab25d3). 0 finishes. Past the
+  205,440 u wall (on the route, order-only) from 1.66B (8/9; v5 never in 6.3B); grader best
+  96.9-99.8% in every eval from 2.64B, median 98.0-98.7% from 4.45B.
+* How the misses end: in the 4.98B eval 5 of 9 episodes reach d 2,650-2,880 at t ~72.5 s around
+  (-8,450, 5,550, z -3,800) and die 0.2 s later at z ~-4,300 (vz -2,280) UNDER the finish plane
+  (y 7,487, x -14,720..-8,064, z -1,824..-352); the fix round's finishers crossed it at x -12,100
+  to -12,700, z -1,130 to -1,290. No line the loop handed back reaches the plane: k05 (Monte
+  Carlo) and k06 (tree) both reach d ~2,100-2,200 inside the fatal dive and are cut back to their
+  last contact (d 10,866 and 6,239); 0 of 4,096 Monte Carlo rollouts and 0 tree rollouts finished
+  in searches 5 and 6 (sub-agent P, read-only). P's full analysis of the last 1.3% follows in its
+  own entry.
+* The change did what it was built for: novelty fell from 45-100% of the return (v5) to about 12%,
+  stall-killed training episodes from 20-41% to 4-13%, and the greedy passes the wall. What is
+  left is the final descent.
+
+### PRE-LAUNCH: recipe v9 candidate = v8 + the death charge, on cannonball and unitfarmer2
+
+* v9 = the 128 tokens of b828f96a (v7 - the spawn rows, novelty gate LO 0.05, band yaw flags) +
+  `--death-charge 1 --death-charge-window 2` (Grzes 2017's correction of potential-based shaping
+  under termination; October's constants; the all-in's `death` group, dropped in v1-lean without
+  evidence against it) = 132 tokens, code ab/yawabs c8595e54, builder abl/launch/mkcfg_v9.py +
+  mk_wave12.sh. ONE list for every map; only --maxvel follows the map.
+* Why: on cannonball the field pays the shortcut dive off the wall under the finish plane (1.9-2.1
+  reward) and pays nothing on the champion route between the wall and route vertex ~1,757; the
+  charge takes back what the last 2 s before a death earned, so the dive loses nearly all of it and
+  a miss on the champion route keeps more (sub-agent P, 63c63d4e). On unitfarmer2 the all-in with
+  the charge dove at 151.5-227M, without it at 453.5M (wave 2, a5a24c58).
+* `abv8u_1` (v8 on unitfarmer2, launched 22:07, b828f96a) is STOPPED as superseded at about 0.6B
+  (no dive yet; v7 dove at 378M): it is not a result. Its box is reused for v9.
+* Runs (from scratch, seed 0):
+  * `ab8n_v9`: cannonball, the 5090 box 60678705 (kept from ab8n_cq; run name from the box's owner),
+    worktree ~/ar_m2/wt/abv9c (ab/abv9c 8871fa22), tunnel :8640. Cut: 3.5B if no greedy episode
+    has passed 205,440 u on the route; else the first finish + 5 evals, or 6.0B.
+  * `abv8u_v9`: unitfarmer2, the 5080 box 60701154 (kept from abv8u_1), worktree ~/ar_m2/wt/abv9u
+    (ab/abv9u b3803ab4), tunnel :8643. Cut: 1.0B if no greedy episode below z 0; else 8B, or the
+    first finish + 5 evals.
+* CPU smoke of the complete v9 command line (unitfarmer2, 40,960 steps, wt/abv9u): rc 0. The
+  cannonball list differs only in --maxvel (no CPU smoke there: the map does not fit one).
+* PROCESS SLIP, said here: this pre-launch text was written at 22:41 UTC, before both launches
+  (abv8u_v9 at 22:43, ab8n_v9 at 22:58), but committed only after them; nothing in it was changed
+  after either launch except this note and the stop step above. Bundles (BUNDLE OK, md5 = box):
+  ~/ar_m2/runs/ab8n/ab8n_cq (+ ckpts_cq, auto_cq) and ~/ar_m2/runs/abv8u/abv8u_1 (v8 on uf2:
+  0 of 9 below z 0 in every eval to 680.0M, stopped as superseded, not a result).
+
+## 2026-11-14 23:02 UTC: UNITFARMER2 FINISHES FROM SCRATCH with recipe v7 (first greedy finish 9/9 at 7,927,758,848 steps; 68 of 72 after it; best 46.05 s) - no warm start, no demo, no hand edit
+
+Run `ab7c_v7`: recipe v7 (147 tokens = v5 + `--auto-spine-patience-max 1e9`, code ab/probe 878336ff;
+pre-launch 398ca1fc) from scratch on surf_unitfarmer2, seed 0, one RTX 5080 (box 60637836), no warm
+start, no demo, no hand edit. Stopped by pid at 8,469,348,352 (23:00 UTC), past its cut (the first
+finish + 5 evals = the eval of 8,305.2M; the cut was moved from 8B to this rule at 7.10B, d58264ce).
+Finishes from the grader (`autoresearch/score.py` in wt/ab9w).
+
+### Result: UNITFARMER2 FINISHES FROM SCRATCH WITH THE RECIPE
+
+* **First greedy finish: 9 of 9 at 7,927,758,848 steps** (best 47.35 s).
+* Every eval after it finishes: 9, 9, 9, 8, 6, 9, 9 of 9 to 8,456.2M = **68 of 72 (94%)** over the 8
+  evals from the first finish; best **46.05 s** (8,456.2M). The record (Fizz) is 35.17 s; the warm
+  instrument ab7c_w6 (v5 weights + the cap) had 37.98 s.
+* Before it: the dive from 378M (9/9 in the pit), climbs above z 500 now and then from 3.85B (grader
+  1.9%), the exit from the training side at 7.10B (grader 48.6% -> 54.9% -> 67.8% -> 83-85%), 98.5%
+  at 7,852.3M, then the finish.
+* The loop's lines: k01 (0.44B, tree, trough), k02 (2.15B, archive, trough), k03 (3.74B, tree,
+  trough side), k04 (4.87B, Monte Carlo, 299 states on the platform), k05 (5.85B, archive, the
+  trough - the route out of the pit crosses it, sub-agent P b8dbefbc; walked back to state 0 at
+  7.04B, when the greedy passed its success line 9/9), search 6 no line, k07 (7.43B, tree, 4,194
+  states to d 10,258: the line after the exit), search 8 no line; from 8,154.3M "9/9 greedy
+  episodes FINISH: no search".
+* The patience cap (1e9) is what the warm instrument needed; here it bounded each held line. No
+  operator action changed the run between the launch and the stop except the cut rule (said above).
+
+### What it means for the recipe
+
+* Unitfarmer2, the exploration benchmark (CLAUDE.md 0), is finished from the true start by one
+  recipe with the same flags as the other maps (only --maxvel 3500 follows the map), champion-free.
+  One seed.
+* v7 scoreboard so far: unitfarmer2 7.93B (this run). Petrus, celestial, blue200 and sidistic
+  finished with v5 (302.5M, 529.0M, 831.0M, 5.06B); v7 adds only the patience cap and the
+  end-survive bug fix to v5, so they are expected to hold, NOT measured. Cannonball: v5 never passed
+  the wall; v7 + novelty LO 0.05 passed it but did not finish (3085ae4b). Princessburglar: v7 + the
+  band flags reaches 6.7-6.9% from scratch (d58264ce), no finish.
+* The candidate now running (v9 = v7 - spawn rows + LO 0.05 + band flags + death charge) must
+  repeat this finish on unitfarmer2 (`abv8u_v9`) before it replaces v7.
+
+### Box and bundle
+
+* Box 60637836 KEPT for the v9 regression (next entry). Bundle ~/ar_m2/runs/ab7c/ab7c_v7 (113
+  evals, run.json, progress, launch log) + ckpts_v7 + auto_v7 (k01-k08 lines and logs), BUNDLE OK
+  (md5 = box).
+
+## 2026-11-14 23:03 UTC: PRE-LAUNCH the v9 candidate's regression on petrus, celestial, blue200 (one box, in turn) and sidistic
+
+The v9 candidate's regression on the maps it has to keep, written before the launches.
+
+* The same 132 tokens as 3085ae4b (only --maxvel follows the map; 4000 on all four), code ab/yawabs
+  c8595e54, from scratch, seed 0. Worktrees ~/ar_m2/wt/abv9p (petrus, ab/abv9p ea527daa), abv9l
+  (celestial, e3fc46fc), abv9b (blue200, b83ecaae), abv9s (sidistic, 1af2e289); each list was
+  checked equal to the cannonball and unitfarmer2 v9 lists.
+* One after the other on the kept RTX 5080 box 60637836 (owner ab7c, so the runs are ab7c_p9,
+  ab7c_l9, ab7c_b9), tunnel :8637: petrus, then celestial, then blue200. Sidistic waits for a free
+  box (it needs billions of steps).
+* Bars (v5 from scratch / fix round): petrus 302.5M / 2,642.9M; celestial 529.0M / 1,284.0M;
+  blue200 831.0M / 1,435.0M; sidistic 5,058.9M / 8,380.7M.
+* Read: the first greedy finish from the grader run in each map's worktree.
+* Cuts (fixed now): the first finish + 2 evals; or petrus 1.5B, celestial 2.0B, blue200 2.5B,
+  sidistic 9.0B with no finish (a regression, reported as such).
+* No CPU smoke per map: the lists equal the unitfarmer2 v9 list that ran rc 0 (3085ae4b), and
+  celestial / blue200 cannot be smoked on a CPU (their face-id caches need the GPU).
+
+## 2026-11-14 23:39 UTC: v9 WITHDRAWN (no unitfarmer2 dive by its 1.0B cut; v8 and v9 dropped the spawn rows, every run that dove had them) + PRE-LAUNCH recipe v10 candidate (v7 + novelty LO 0.05 + band yaw flags + death charge, rows kept) on unitfarmer2, cannonball, petrus
+
+The v9 candidate is withdrawn on its own pre-registered cut, and v10 replaces it. Written before the
+launches.
+
+### v9 on unitfarmer2 (`abv8u_v9`): NO DIVE by its 1.0B cut
+
+* 0 of 9 greedy episodes below z 0 in every eval to 981,991,424; stopped by pid at 1,008,730,112
+  (the cut of 3085ae4b). Its search 1 (412M, tree) handed back a 9,057-state line (end d 28,574)
+  whose walk-back sat at rows 3,201-3,251 (7-28%).
+* v8 (no rows, no death charge; `abv8u_1`): no dive by 680.0M either (stopped as superseded).
+  v7 (rows on) dove at 378M; every unitfarmer2 run that ever dove had the greedy-death and
+  front-perturbed spawn rows (sub-agent P said so before the change: cc22342a). One seed each, but
+  the common factor of the two no-dive runs is the dropped rows. Also against dropping them: on
+  princessburglar the front-perturbed rows carried abpbc_1's TRAINING frontier past the x -1,015
+  wall (reservoir min d 49,987 = 12.5% at 4.35-4.46B; sub-agent U), October's beam-4 pattern.
+* So the rows stay. P's point that they halve a held line's share of starts stands; it is a cost
+  the recipe pays for the dive.
+
+### v9 on cannonball (`ab8n_v9`) and petrus (`ab7c_p9`): stopped as superseded, not results
+
+* Cannonball v9 to about 1.1B: no greedy past the wall yet (searches: 0.48B Monte Carlo to d
+  100,876; 0.77B tree to d 13,737); petrus v9 to about 0.7B: grader 46-48%, no finish (its search 1
+  line was discarded as stale; v5 finished petrus at 302.5M). Bundled.
+
+### PRE-LAUNCH: recipe v10 candidate on unitfarmer2, cannonball and petrus
+
+* v10 = v7 (147 tokens, rows kept) with `--int-coef-progress 2.5:0.05:0.1` + `--demo-front-temp
+  0.5 --demo-front-yaw-abs 0.066 --demo-front-ticks 40` + `--death-charge 1 --death-charge-window
+  2` = 157 tokens, code ab/yawabs c8595e54, builder abl/launch/mkcfg_v10.py + mk_wave13.sh. ONE
+  list for every map; only --maxvel follows the map. From scratch, seed 0.
+* Runs (the same three boxes): `abv8u_x10` unitfarmer2 (5080 60701154, wt/abx10u 848ce332,
+  :8643); `ab8n_x10` cannonball (5090 60678705, wt/abx10c f17fa599, :8640); `ab7c_x10` petrus
+  (5080 60637836, wt/abx10p 005e7de4, :8637).
+* Cuts (fixed now): unitfarmer2 - 1.0B if no greedy below z 0, else 9B or the first finish + 5
+  evals; cannonball - 3.5B if no greedy past 205,440 u on the route, else the first finish + 5
+  evals or 6.0B; petrus - the first finish + 2 evals, or 1.5B. Then celestial, blue200, sidistic
+  and princessburglar with the same list (their worktrees are made from mkcfg_v10.py).
+* CPU smoke of the complete v10 command line (unitfarmer2, 40,960 steps, wt/abx10u): rc 0. The
+  cannonball and petrus lists differ from it only in --maxvel.
+
+## 2026-11-15 00:45 UTC: unitfarmer2 v10 DIVES (755.5M, rows back); petrus v10 NO FINISH by 1.5B (48%, a regression; suspect: the death charge) + PRE-LAUNCH petrus v10 minus the death charge
+
+### unitfarmer2 v10 (`abv8u_x10`): the dive is back
+
+* 9 of 9 greedy episodes below z 0 from 755.5M on (v7 with the same rows: 378M; v8/v9 without them:
+  none by 680M / 982M). The 1.0B check of 0bbb90e9 is passed; the run goes on to 9B or the first
+  finish + 5 evals.
+
+### petrus v10 (`ab7c_x10`): NO FINISH by its 1.5B cut - a regression
+
+* Grader 46.0-48.2% from 378M to the cut, the median 48.0-48.2% from 529M; 0 finishes (v5: first
+  finish 302.5M; fix round 2,642.9M). v9 stopped at the same 48% (ab7c_p9, 0.79B), so it is not the
+  spawn rows (v10 has them, v9 did not): it is one of the changes v9 and v10 share against v5 -
+  the novelty gate's LO 0.05, the band yaw flags, the death charge.
+* The misses all stop at one spot: (-3,203, -2,284, z -614) +-4 u, horizontal speed 64 u/s, at
+  about 22.8 s. The step line's setback read ("dip", the deepest loss a training episode came back
+  from, 100 = the map) is 48.4 against v5's 0.2-1.2, and novelty is 0.04 per episode (v5 0.3-1.5).
+* The suspect is the death charge: it takes back what the last 2 s before ANY non-goal end paid
+  (rewards.py: done & ~goal), so a stall-kill after standing still costs nothing while a failed
+  attempt at the next stretch is charged - a reason to stand still in front of a risky section.
+  Unproven.
+
+### PRE-LAUNCH: petrus, v10 MINUS the death charge (`ab7c_xnd`), one change
+
+* The 153 tokens of v10 without `--death-charge 1 --death-charge-window 2` (checked: the lists
+  differ in those 4 tokens only), code ab/yawabs c8595e54, worktree ~/ar_m2/wt/abx10pd (ab/abx10pd
+  e6f4a2a7), from scratch, seed 0, on the same RTX 5080 (60637836), tunnel :8637.
+* Read: the first greedy finish from the grader (petrus v5 302.5M; v10 none by 1.5B).
+* Cut (fixed now): the first finish + 2 evals, or 1.5B. If it finishes, the death charge is what
+  stops petrus and cannot stay in the recipe as it is; if not, the suspect moves to the LO or the
+  band flags.
+
+## 2026-11-15 01:22 UTC: the DEATH CHARGE stalls petrus (without it petrus v10 finishes at 378M) - v10 withdrawn; pb's energy stage takes the greedy over the x -1,015 wall (warm, U); PRE-LAUNCH recipe v12 (v7 + novelty LO 0.05 + band yaw flags + energy stage 150 / success bonus 50, on the recheck fix)
+
+### The death charge stalls petrus; v10 is withdrawn
+
+* Petrus v10 MINUS the death charge (`ab7c_xnd`, 153 tokens, d2f0c4a5): first greedy finish 3/9 at
+  378,011,648 steps (best 31.79 s), then 5, 7, 7, 6 of 9 (best 31.45 s); stopped at 803.7M (cut:
+  first finish + 2 evals). Petrus v10 WITH it: 48% to 1.5B. One change, so the charge is what
+  stopped petrus (the agent stood still in front of the next stretch; a failed attempt is charged,
+  standing still until the stall-kill is not).
+* Cannonball v10 (with it) to 2.85B: 0/9 past the wall in every eval read (route max ~167k; the
+  quiet arm without it passed at 1.66B). Unitfarmer2 v10 dove (755.5M) and sat in the pit to
+  1.81B. Both stopped as superseded; bundles ~/ar_m2/runs/ab8n/ab8n_x10, ~/ar_m2/runs/abv8u/
+  abv8u_x10, ~/ar_m2/runs/ab7c/ab7c_xnd (BUNDLE OK).
+* The death charge leaves the recipe. Cannonball's final descent (63c63d4e) is open again.
+
+### princessburglar: the loop's own energy stage takes the greedy over the x -1,015 wall (warm)
+
+* Sub-agent U's instrument (`abegy`, abpbc_1's own weights at 4.447B + `--auto-spine-energy 150
+  --demo-success-bonus 50`): search 2's energy stage found the energy-keeping landing (a line that
+  surfs the drop at ~1,100 u/s, +278 u of energy height over the policy's own); the recipe's
+  --auto-spine-recheck threw it away as "stale" (an energy spine is never deeper - a generic bug,
+  fixed in ab/recheck-energy 25d3e1c2); taught by hand-holding the line (abegy_2), the greedy
+  learned the landing (8/9 at 5.369B), the next search's tree found a line on the wall's rim, and at
+  5.445B 7 of 9 greedy episodes from the true start clear the wall to 12.0-12.2% of the spawn's d.
+  October's gates 4 and 5. U's full entry follows.
+
+### PRE-LAUNCH: recipe v12 candidate
+
+* v12 = v7 (147 tokens, spawn rows kept) + `--int-coef-progress 2.5:0.05:0.1` + `--demo-front-temp
+  0.5 --demo-front-yaw-abs 0.066 --demo-front-ticks 40` + `--auto-spine-energy 150
+  --demo-success-bonus 50` = 157 tokens, code ab/recheck-energy 25d3e1c2 (= ab/yawabs + the
+  recheck fix), builder abl/launch/mkcfg_v12.py + mk_wave14.sh. No death charge. The GE boost stays
+  v7's `1.0;E1.0`. ONE list for every map; only --maxvel follows the map.
+* Runs from scratch, seed 0, on the three kept boxes: `abv8u_v12` unitfarmer2 (5080 60701154,
+  wt/ab12u fc49e20b, :8643; cut 1.0B no dive, else 9B or first finish + 5 evals); `ab8n_v12`
+  cannonball (5090 60678705, wt/ab12c f686eeec, :8640; cut 3.5B no wall pass, else first finish +
+  5 or 6B); `ab7c_l12` celestial (5080 60637836, wt/ab12l 565ddd0e, :8637; cut first finish + 2
+  evals or 2.0B; v5 529.0M, fix round 1,284.0M). Princessburglar (wt/ab12b 58879436) when a box
+  frees; then petrus, blue200, sidistic.
+* CPU smoke of the complete v12 command line (unitfarmer2, 40,960 steps, wt/ab12u): rc 0 ("--auto-spine-
+  energy 150: when no line is deeper, the search looks for one keeping >= 150 u more energy height").
+  U's notes, kept as reads: the GE ladder was not needed (the energy line came from the energy stage,
+  the rim line from the tree); an async search with the energy stage runs about 35 min against the
+  2,400 s timeout (the energy stage runs last and is what a timeout would cut); under the bonus
+  abegy's yaw sigma rose 0.027 -> 0.125 and its greedy wandered east for 4 evals - watch for it.
+
+## 2026-11-15 01:27 UTC: princessburglar v7+band control stopped early (flat at 6.8% for 4.7B steps); U's wall pass confirmed 9/9; PRE-LAUNCH princessburglar from scratch with v12
+
+* `abpbc_1` (princessburglar, v7 + band yaw flags, from scratch; 7e032338) STOPPED EARLY by pid at
+  8,067,743,744 (cut fixed at the launch: 10B or the first finish + 5 evals). Reason, said here: it
+  sat at 6.7-6.9% (October's gate 4, the hollow at the foot of the x -1,015 wall) in every eval from
+  3.32B to 7.78B (4.7B steps), and its box is needed for the v12 test on this map. 0 finishes.
+  Bundle ~/ar_m2/runs/abpbc (BUNDLE OK). It served as the control of U's energy instrument (the same
+  weights at 4.447B: the control never made an energetic crossing in 3.3B more steps; the
+  instrument cleared the wall in 1.0B).
+* U's continuation confirms the wall pass: all 9 greedy episodes over the wall at 5.448B
+  (11.90-12.46%), after 7/9 at 5.445B.
+* PRE-LAUNCH (decided with 1a0ff7b3): `abpbc_v12` = princessburglar FROM SCRATCH with v12 (157
+  tokens, maxvel 3500, code ab/recheck-energy 25d3e1c2, wt/ab12b 58879436) on the same 5080 box
+  (60688276), tunnel :8642. Reads: the start room, the pit crossing, the drop's landing (energy), the
+  wall, finishes from the grader. Cut (fixed now): 3.0B if the greedy has not left the start room;
+  else 12B, or the first finish + 5 evals.
+
+## 2026-11-15 01:46 UTC: princessburglar energy-stage instrument FINAL (sub-agent U): the loop's energy stage finds the drop-surfing landing, the recheck bug is fixed (ab/recheck-energy 25d3e1c2), and the greedy clears the x -1,015 wall 7/9 then 9/9 (12%); gate 6 open; one seed, one fork, with a hand restart
+Sub-agent U, wave 11: the energy stage and the GE ladder at princessburglar's gates 4/5, a WARM
+instrument on abpbc_1's own weights. (The first three sections were written before the
+run; the results were added after it by the same hand.)
+
+### The question
+
+Ledger f13b10e6 (my gate analysis) found abpbc_1 (v7 + the band flags, from scratch) stopping at
+October's gate 4: the greedy lands on the long drop's floor and loses 400-680 u of energy height. It
+then hops at the x -1,015 wall from below its top and falls into the hollow at its foot (raw
+6.6-6.9%, contact-banked 6.05%). That analysis named the energy stage (`--auto-spine-energy 150`,
+which needs `--demo-success-bonus`) and the GE ladder (`1.0,1.04;1.08;1.12`) as the in-code
+mechanisms for this stall. This run puts both on abpbc_1's own weights and asks three things:
+
+1. does the energy stage fire, and where does its line end (past the wall?);
+2. does the walk-back pass the landing on the drop's floor;
+3. the greedy's grader % and where its episodes end (the gate-4 hollow, or past the wall).
+
+### The arm (one box, one seed)
+
+* Weights: abpbc_1's ckpt_latest, copied read-only at 22:45 UTC. md5 a7b6c380 (box before and
+  after the copy = local), step ~4.40B. Its respawn reservoir is in the checkpoint and is
+  restored on resume. At that point it already holds abpbc_1's training frontier past the wall:
+  min d 49,987 (12.5%) from ~4.35B, where it had been 53,034-53,287 (7.2%, the wall face). The
+  greedy had not followed (banked median 53,400-53,558, 0/9 past 53,361). The failed ends, bans
+  and dead ends the checkpoint carries (`auto_spine_failed`) are restored too.
+* Code: ab/abpbc 01293a30 = c8595e54 (the code abpbc_1 runs) + config.
+* The held line: k04 (MCTS tree from the true spawn on abpbc_1's 3.32B weights), auto/k04/
+  spine.npy md5 5c00a971 and spine.keys.npy md5 b442e70d. Uploaded as runs/abegy_spine.npy /
+  .keys.npy with `--demo-file`, `--demo-keys` and `--demo-tau0 0`: the curriculum position is not
+  in a checkpoint, and abpbc_1's was at row 0 from 3.6747B. SELF_STATES=1: abpbc_1's own search
+  line and spawn, no demo or record data.
+* Flags: abpbc_1's own 155 tokens, minus `--envs 1024` (box.py's resume passes `--envs 1024`
+  itself), `--obs-normal 1`, `--simba 1` (restored from the checkpoint) and
+  `--auto-spine-scratch`; plus the treatment and four instrument changes:
+  - treatment: `--auto-spine-energy 150 --demo-success-bonus 50` (October's values), and in
+    `--auto-spine-args` `--ge-boost 1.0,1.04;1.08;1.12` (auto_spine's own default) in place of
+    `1.0;E1.0`. E1.0 is dropped because the energy stage roots before the line's energy losses
+    itself, with its own `--energy-boost 1.0,1.04`;
+  - the search runs SYNCHRONOUSLY (no `--auto-spine-async`). Three ladder stages x two archive
+    kinds x 5 min, plus the tree, MC and the energy stage, is ~45 min of search. Beside the
+    training on this box that is 0.6-1.1B steps, the whole budget, before its line is swapped
+    in. In sync mode the 1.0B steps are all training;
+  - `--auto-spine-delay 0` (the delay counts from the resume step) and
+    `--auto-spine-patience 1.5e8` (was 3e8), so the first search fires at the ~+151M eval
+    (patience-tau starts its clock at the first eval, tau is already 0). Later patience
+    searches also come after 150M steps without a new low, not 300M;
+  - `--auto-spine-timeout 4200` (was 2400), so the energy stage, which runs last and only when no
+    depth stage passed, is not cut off.
+* `box.py launch --resume --steps 1e9`: the trainer stops itself 1.0B steps after the resume.
+  CUT earlier if the greedy is past the wall in two evals in a row (>= 5/9 episodes past 7.5%
+  raw; the wall face tops out at ~7.2%).
+* Control: abpbc_1 itself, on the same weights and the same line with none of the four changes.
+  Its search 5 has run since 4.0019B (patience).
+
+### Reads
+
+* The energy stage: did it run (only when no depth stage passed the bar)? Its archive's
+  candidates, the cell it picked (progress, h, gain over the line) and where the handed-back line
+  ends. Same for the ladder stages (x1.0/1.04, x1.08, x1.12): their deepest d, and whether a
+  boosted root put a line past the wall.
+* The walk-back on the new spine: does tau pass the rows of the drop's landing, and how fast.
+* The greedy per eval on goalc_32: raw deepest %, contact-banked median, past 7.5%, over the wall
+  (x < -1,030 above z 3,300), where the episodes end. Energy height on the drop's floor against
+  abpbc_1's 3,100-3,370.
+
+### Predictions, stated now
+
+* The tree ends in the hollow again (k02 and k04 did, and October's two beams). It passes the
+  greedy but not the bar (k04's end 53,261 - 200), so it is kept as the fallback.
+* x1.0/1.04 GE reaches the wall face (October: 7.07-7.20%). A x1.08 or x1.12 root may clear the
+  wall's top: abpbc_1's own x1.0-1.3 frontier-perturb rows did in training. If so, that line is
+  handed back by DEPTH and the energy stage does not run. The walk-back may then stall at the
+  boosted root (October, gate 19), unless the greedy arrives with the speed.
+* If no ladder stage passes, the energy stage roots before the drop's landing and hands back the
+  slope ride (+250-500 u over the line), taught with the energy rule. That is the case the
+  analysis was about.
+* A risk, seen before the launch in the control's search 5 (4.0019B weights): the tree's own
+  greedy rollout fell into the pit (3.14%, against 6.6-6.9% in the trainer's evals), so the tree
+  stayed there (3.18%). Every GE stage roots on the TREE's line ("the Go-Explore roots stay on
+  the tree's line"), so GE x1.0 held / contact and the E stages explored the pit (55,107-55,344).
+  The Monte Carlo line reached the hollow (53,236) but was refused 97 u from k02's dead end. The
+  energy stage roots on the same line. If this run's tree also falls into the pit, its search
+  does not test the landing, and the run measures only the bonus and the held line.
+
+### Results (written after the runs)
+
+* Box 60705347 (RTX 5070 Ti, Minnesota, $0.296/h), ab/abpbc 01293a30, 22:53-01:42 UTC
+  (169 min), $0.83; released, gone from vastai and from the fleet registry, tunnel stopped.
+  Three runs on it:
+  - abegy_1: the pre-registered arm, 4,447,010,816 -> 5,012,193,280. Stopped by hand (below).
+  - abegy_2: its continuation from abegy_1's ckpt_latest 4,991,221,760 (md5 c866e906), 456M
+    steps, so the total is 1.0B after the 4.447B resume. Stopped itself at 5,447,352,320.
+  - abegy_3: the extension the operator approved (<= 300M, to confirm the wall pass and see
+    gate 6), 5,447,352,320 -> 5,747,769,344.
+  Bundles in ~/ar_m2/runs/abegy/: abegy_1, abegy_2, abegy_3 (launch logs, every greedy eval,
+  run.json, progress, auto/ logs, spines and summaries, abegy_1 search 2's energy archive).
+  Checkpoints: abegy_2 ckpt_final (md5 ab7ab147, the wall-pass weights) and abegy_3
+  ckpt_latest (md5 34feb8f8). The fork's source is ~/ar_m2/runs/abegy/src (md5 a7b6c380).
+
+**abegy_1: the arm as launched (k04 held at tau 0, bonus, energy stage, ladder, sync search).**
+
+* Greedy, 8 evals 4.448-4.976B: raw 6.68-6.85%, 0/9 past 7.5%. With the bonus it stopped
+  wandering east. From 4.599B every episode ends on the hollow floor (x -882..-1,015,
+  z 2,980-3,016), banked median 6.05% -> 6.63%. Its yaw sigma rose 0.027 -> 0.125 by 4.90B; the
+  control's stayed at 0.013-0.016.
+* Search 1 (4.5985B, 2,524 s): tree 53,277 (6.78%, into the hollow, not the pit); MC 53,252;
+  all six ladder runs (x1.0/1.04, x1.08, x1.12; held and contact) end on the hollow floor,
+  53,350-53,368. Energy stage: roots before the line's losses -422 u (row 888, a near-vertical
+  landing on the drop's floor at (188, -2,834, 3,146), h 3,630 -> 3,208), -70 and -50; 3,336
+  candidates; "no cell keeps 150 u more than the line". Its archive, replayed through
+  energy_pick: 681 cells gain >= 150 (up to +616), all of them pre-landing free fall (held 0,
+  vz -445..-953, p 4.42-5.04%) that the `vz > -300` plunge filter rightly drops; after the
+  bottom the best kept energy is +122 u. NO new spine.
+* Search 2 (4.9005B, ~42 min): tree 53,282; MC 53,240; the six ladder runs on the hollow floor
+  again (x1.12 held: best 53,223, cut 53,275). Energy stage: roots before -405 u (row 894),
+  -66, -79; 4,077 candidates. "a line to cell 39059 at 6.76% with h 3,599 (+278 u over the
+  line), 1056 states". The tree line runs to row 790 (the north side, h 3,785), then a GE
+  chain from that state at x1.04 (+21 u). The chain SURFS the drop: 1,097 u/s and h 3,621 at
+  the bottom (-237, -2,737, 2,869), where the greedy has 670-940 u/s and 3,100-3,370. It ends
+  on the climb at (-812, -2,980, 3,196), 803 u/s, rising. That is October's GE_g4 surf
+  (1,086 u/s, h 3,611 at the bottom), found by the loop's own stage.
+* Then the trainer: "STALE spine discarded - its end d 53,284 does not beat the latest greedy
+  frontier 53,362 by 200 u". --auto-spine-recheck applied the depth gain, which an energy spine
+  can never pass. So in v7 + the energy stage, every energy spine is thrown away. Fixed on
+  ab/recheck-energy (below).
+
+**abegy_2: the energy line taught (what the loop's swap would have done).**
+
+* Held line: search 2's energy line (md5 01676876, keys cd90330f), the curriculum from its
+  end. Rule: `--demo-success-energy 75`, i.e. success = crossing d <= 53,384 with h >= 3,524,
+  and the quorum counts only energetic crossings (the loop's own rule for an energy spine).
+  Changes from abegy_1: no --auto-spine-recheck, no --demo-tau0, --auto-spine-patience 1e9.
+  CPU smoke of the line passed.
+* The walk-back passed the landing in ~43M steps. Rows 1,055 -> 980 at 100% (5.005B), 950
+  (47.8%, 5.029B), 910 (95.4%), 870 (34.8%, 5.034B). The band just above the landing (875-895)
+  held for ~37M steps (0-57% per visit). Then 845 (5.074B), 790 (the x1.04 root, 5.129B),
+  600 (5.150B), 415 (5.247B), 165 (5.304B), 0 (5.348B, 78.9%): 357M steps for 1,055 rows.
+* The greedy:
+  - 4.992B: raw 6.78-6.83%, 0/9 energetic crossings (8 cross in the air).
+  - 5.067-5.294B (4 evals) COLLAPSED: 9/9 ran east into the half-pipe (x 1,242-2,380,
+    z 3,287-3,615) and were cut by the eval's 30 s patience, 0.01%. This was while the
+    walk-back worked the drop and the ridge.
+  - 5.369B, once the walk-back reached the start: 8/9 cross d <= 53,384 with h >= 3,524, raw
+    6.95-7.05% in 7 of 9 (the wall face; October's GE line stopped at 7.07%), 0 past 7.5%,
+    banked median 6.53%.
+  - 5.445B, the last eval inside the 1.0B, after search 1's wall-rim line (below) was half
+    walked back: 7 of 9 CLEAR THE WALL. They surf the drop's bottom at 1,167-1,209 u/s with h
+    3,695-3,741 and cross x -1,015 at z 3,338-3,381 (its top ~3,330) at 8.4-9.1 s. Then they
+    fly on to 12.00-12.18% (x -2,725..-2,890, z ~2,470), October's 12% region before its
+    gate-6 U-turn climb, and stop there (best at 13-14 s). The other two: 7.21% (landed slow,
+    bottom h 3,047) and 3.14% (the pit). Banked median 11.87%. One eval: the 1.0B cut came
+    before a second.
+* The 5.369B quorum had fired search 1 of abegy_2 (sync, 372 s). Its TREE, on the energy-trained
+  weights, went past the hollow for the first time: d 53,056 (7.16%) at 8.8 s, ending on the
+  wall's rim at (-1,001, -2,992, 3,290), 40 u under its top, at 67 u/s. A depth spine (the
+  depth rule); adopted with 53,156 as the next success line. This is "energy first, then the
+  search passes", October's c7 sequence, by the loop. The greedy then cleared the wall at the
+  5.445B eval above.
+* The control on the same weights: abpbc_1 at 7.777B, 3.33B steps after the fork. Raw
+  6.66-6.81%, banked median 6.34%, 0/9 past 7.5%. 0/9 cross d <= 53,384 with h >= 3,524 (h at
+  the first crossing 3,327-3,367), yaw sigma 0.013-0.016. Still landing on the floor.
+
+* abegy_2 search 2 (quorum at 5.4447B, sync, 449 s): the tree reached 12.86% raw, and the
+  line handed back was the Monte Carlo line: 2,300 rows to d 50,070 (12.39%), over the wall at
+  row 1,349 (z 3,369), ending at (-3,184, -2,624, 2,724) at 367 u/s. That is the foot of
+  October's gate 6 (the U-turn climb at x ~-3,250..-3,490). A depth spine, success line 50,170.
+
+**abegy_3: the extension (the MC line held, the depth rule, the same flags otherwise).**
+
+* Greedy:
+  - 5.448B (its first eval, at the resume): 9/9 over the wall, raw 11.90-12.46%, drop-bottom
+    h median 3,701 (9/9 >= 3,500). With 5.445B's 7/9, that is two evals past the wall.
+  - 5.523B: 9/9 stop at the tunnel entrance (x ~650, z ~3,670), 0.32-0.37%.
+  - 5.599B: 3.15-6.67%, none over the wall.
+  - 5.674B: 5/9 over the wall again, best 13.43%. Four end on the gate-6 climb at x -2,981..
+    -3,201, z 2,640-2,951.
+* The walk-back on the 2,300-row line was at row 794 by the cut (5.712B; from 2,299 at
+  5.448B). Gate 6 is not decided in 300M steps: the greedy reaches its foot, the line reaches
+  12.39%, and October's next line here needed ~500 u more energy.
+* The start collapses while a walk-back works a line's far end, and recovers as the walk-back
+  nears the start. abegy_2: the east half-pipe for 4 evals. abegy_3: the tunnel entrance for 1
+  eval. The control abpbc_1 (no bonus): 0.04-0.06% for 1.2B steps (2.04-3.25B) while k02 was
+  walked back, then 6.6% once it reached the start. A recipe dynamic, not this arm's. Yaw
+  sigma: abegy_2 0.11-0.15, abegy_3 0.17-0.20 then 0.10.
+
+### What it says
+
+* The energy stage finds this gate's landing at the recipe's search budget (5 min, 2,048 envs,
+  48 roots) in 1 of 2 searches. The miss had the same roots logic, on a line whose roots sat
+  1 s before a near-vertical landing. Its line is October's gate-4 surf, by the loop's own
+  stage. Taught with the loop's own energy rule, the greedy learned the landing (0/9 -> 8/9
+  energetic crossings in 0.38B steps). The loop's next search (a tree, no boost) then reached
+  the wall's rim, and within 0.08B steps of that the greedy cleared the wall: 7/9 to 12.0-12.2%,
+  October's gates 4 and 5. October needed ~830M steps of per-call energy shaping (K 3 -> 8,
+  not in v7) for gate 5 alone; here v7's own frontier-perturb rows had already carried
+  training past the wall at 4.35B, and the energy kept through the landing let the greedy
+  follow. The control, on the same weights with no energy stage, still lands on the floor
+  3.3B steps later (7.777B, 0/9 energetic crossings, raw <= 6.81%).
+* The recipe as it stands cannot use it: --auto-spine-recheck discards every energy spine.
+  Fix: ab/recheck-energy 25d3e1c2 (from c8595e54). An energy spine is judged by its own rule
+  (stale only when a quorum of the latest greedy eval already crosses its success line with
+  its energy); a depth spine is judged as before. Test on search 2's own eval rows; CPU
+  smoke of the recipe line with --auto-spine-energy 150 --demo-success-bonus 50 (rc 0). A
+  second smoke forced energy spines through the recheck; it kept them and the curriculum
+  took them, 11 times.
+* The cost of the pair: --auto-spine-energy needs --demo-success-bonus 50 on every map.
+  Under the bonus abegy_1's yaw sigma rose 0.027 -> 0.125 in 0.45B steps, while the
+  control's stayed at ~0.015. The start collapses seen in abegy_2/3 are not the bonus's: the
+  control had the same without it. The finished maps must be re-run before the pair joins the
+  recipe.
+* The GE ladder (x1.04-1.12) was not needed. All 12 ladder runs of abegy_1's two searches
+  ended on the hollow floor. The lines that mattered came from the energy stage (its root
+  x1.04 through the stage's own --energy-boost default), the tree (the rim line) and Monte
+  Carlo (the gate-6 line). So v7's `1.0;E1.0` can stay.
+* Instrument changes, all mine: sync search, delay 0, patience 1.5e8 then 1e9, timeout 4200,
+  ;E1.0 dropped; the hand restart that did what the recheck prevented; and the 300M-step
+  extension (abegy_3, operator-approved). One seed, one map, one fork.
+
+## 2026-11-15 01:46 UTC: PRE-LAUNCH sidistic from scratch with recipe v12
+
+PRE-LAUNCH: `ab12s_1` = sidistic FROM SCRATCH with recipe v12 (the 157 tokens of 1a0ff7b3, maxvel
+4000; the list equals cannonball's v12 list), code ab/recheck-energy 25d3e1c2, worktree ~/ar_m2/wt/ab12s, one
+new box (5080 class), tunnel :8644. Bars: v5 first finish 5,058.9M, fix round 8,380.7M. Cut (fixed now):
+the first finish + 2 evals, or 9.0B. Also: the disk of the droplet reached 99% (2.6 GB free); 70 worktrees
+of finished arms were removed (branches kept on origin), 14 GB free.
+
+## 2026-11-15 02:25 UTC: v12 breaks the unitfarmer2 dive (none by 1.0B) and stalls celestial at the fork - suspect the unscoped success bonus; PRE-LAUNCH unitfarmer2 with v11 (v12 without the energy pair)
+
+### v12 on unitfarmer2 (`abv8u_v12`): NO DIVE by its 1.0B cut; celestial v12 stuck at the fork
+
+* Unitfarmer2: 0 of 9 greedy episodes below z 0 in every eval to 1,057.5M; stopped by pid at
+  1,130.4M. Its search 1 (402M, tree) handed back a 760-state line to d 27,739 that the curriculum
+  learned (98.7% from state 0); the greedy frontier sat at 28,568 (the trough side), not in the pit.
+* Celestial (`ab7c_l12`, still running, cut 2.0B): grader 29.3-31.6% from 1.13B to 1.36B - the
+  fork (v5 finished at 529M, v3 at 755.5M).
+* Reading (not proven): `--demo-success-bonus 50` pays reaching the end of WHATEVER line the loop
+  holds, so on unitfarmer2 the held trough-side line outbids the novelty-driven dive and on
+  celestial it pins one fork side; sub-agent U saw the same bonus raise abegy's yaw sigma 0.027 ->
+  0.125. The energy stage needs a bonus because its lines are not deeper on the field; depth lines
+  are paid by the field. Asked of U: the bonus SCOPED to energy-stage lines (v13).
+
+### PRE-LAUNCH: `abv8u_v11` = unitfarmer2 from scratch with v11 (v12 without the energy pair)
+
+* The 153 tokens of v7 + novelty LO 0.05 + band yaw flags (= petrus's finishing arm ab7c_xnd,
+  d2f0c4a5, maxvel 3500), code ab/yawabs c8595e54, worktree ~/ar_m2/wt/ab11u (ab/ab11u 715cebde),
+  the 5080 box 60701154, tunnel :8643. What it answers: does the dive come back without the bonus
+  (v7: 378M), and does the rest of v13 (v11 + a scoped energy pair) carry unitfarmer2.
+* Cut (fixed now): 1.0B if no greedy below z 0; else 9B, or the first finish + 5 evals.
+
+## 2026-11-15 02:55 UTC: the unscoped bonus was what stopped the unitfarmer2 dive (v11 dives at 302.5M); the bonus is scoped to energy lines (U, 368122ea); PRE-LAUNCH recipe v13 from scratch on five maps
+
+### What v11 and v12 showed in the last hour
+
+* Unitfarmer2 v11 (`abv8u_v11`, v12 WITHOUT the energy pair): 9 of 9 greedy episodes in the pit from
+  302.5M (v7: 378M; v12, with the unscoped bonus: none by 1.06B). The bonus was what stopped the dive.
+* Celestial v12 (`ab7c_l12`): stuck at the fork (29-31%) to 1.36B, then past it - grader 92.4-92.7%
+  at 1.89-2.04B, median 92.5% at 2.04B - but no finish by its 2.0B cut (v5: 529M). Stopped.
+* Stopped as superseded (bundled, BUNDLE OK, not results): cannonball v12 at 2.62B, princessburglar
+  v12 at 2.01B, sidistic v12 at 1.17B, unitfarmer2 v11 at 0.48B.
+
+### The bonus, scoped (sub-agent U, ab/bonus-energy 368122ea, from the recheck fix 25d3e1c2)
+
+* `--demo-success-bonus-energy-only`: the bonus pays only while the held line is an ENERGY line
+  (from the energy stage, taught with --demo-success-energy, or an energy-rule stall cut); a depth
+  line is paid by the field alone, as in v7. Off: the old payment, byte-identical. Tests: 20 passed
+  (the gate's truth table and wiring; byte-identical decisions when the energy stage hands back
+  nothing; the scope on a crossed success line; refusals; the recheck and energy suites).
+
+### PRE-LAUNCH: recipe v13 candidate, from scratch on five maps at once
+
+* v13 = v7 (147 tokens, spawn rows kept) + `--int-coef-progress 2.5:0.05:0.1` + `--demo-front-temp
+  0.5 --demo-front-yaw-abs 0.066 --demo-front-ticks 40` + `--auto-spine-energy 150
+  --demo-success-bonus 50 --demo-success-bonus-energy-only` = 158 tokens, code ab/bonus-energy
+  368122ea, builder abl/launch/mkcfg_v13.py + mk_wave15.sh. No death charge. ONE list for every
+  map; only --maxvel follows the map (3500 unitfarmer2 / princessburglar, 4000 the rest).
+* CPU smoke of the complete v13 command line (unitfarmer2, 40,960 steps, wt/ab13u): rc 0.
+* Runs (seed 0, the five kept boxes): `abv8u_v13` unitfarmer2 (wt/ab13u 259ee440, :8643; cut 1.0B
+  no dive, else 9B / first finish + 5 evals); `ab8n_v13` cannonball (5090, wt/ab13c 0df9d79c, :8640;
+  cut 3.5B no wall pass, else 6B / first finish + 5); `ab7c_l13` celestial (wt/ab13l 22498f0d,
+  :8637; first finish + 2 evals or 2.0B); `abpbc_v13` princessburglar (wt/ab13b 5ba8b26e, :8642;
+  3.0B if not out of the room, else 12B / first finish + 5); `ab12s_v13` sidistic (wt/ab13s 70a8bf59,
+  :8644; first finish + 2 evals or 9B). Petrus and blue200 follow on the first free box.
+
+## 2026-11-15 04:26 UTC: celestial v13 - no finish by its 2.0B cut but a finishing line is held; cut moved to 2.5B
+
+* CUT CHANGED, said here (celestial v13, `ab7c_l13`; cut fixed in 93f8fb48: the first finish + 2 evals, or
+  2.0B): at 2.0B the loop held a FINISHING line - search 4 (1,754.8M, tree, 5,985 states, end d 0) - with
+  the greedy at grader 92.5% (median 92.5% at 2,039.0M) and 0 finishes. The run goes on to 2.5B, or the
+  first finish + 2 evals. Nothing else changes. Before it: the fork passed at 1.28-1.36B (31% -> 92.3%),
+  as v12's did late (v5: first finish 529.0M).
+
+## 2026-11-15 04:36 UTC: why celestial is slow under v12/v13 (sub-agent P): the novelty in force at the fork predicts the crossing (0.25: 0.15-0.68B; 0.05: 1.28-1.89B; 2.5: 2.11B / never); 92.5% is a paid fall into a pit beside an unpaid loop; search 4's finishing line ends in an edge touch the policy cannot repeat
+Sub-agent P, wave 15: why celestial is slow under the new recipes (v12 ab7c_l12, v13 ab7c_l13)
+against v5 (ab4u_c5, first finish 529M). Analysis only: no rental, budget $0. The live v13 run
+(162.213.119.141:42070) was only read: its launch log, run.json, searches k01-k04 without
+checkpoints, and the 1.81B, 1.96B, 2.04B, 2.11B and 2.19B evals, pulled to
+`~/ar_m2/runs/trough/ab7c_l13/`. Field: goalc_32. Finish: the manual box x 6,960.9-6,968,
+y 5,007-6,595, z -3,525..-2,209.
+
+### 1. What is at 92.5%: a pit the greedy flies into off the end of the upper ramp
+
+* The 92.5% misses all end the same way: min d 4,581-4,602 at (5,339, 1,861, z -5,380), then
+  they die at z -5,6xx (vz -1,9xx). That was 8 of 9 episodes at 2.04B, 6 of 9 at 2.11B and
+  4 of 9 at 1.96B.
+* Their last contact is at 39.7-40.3 s on an UPPER ramp: x 3,8xx-4,2xx, y -1,8xx..-6xx,
+  z -3,3xx..-3,4xx, 2,0xx-2,2xx u/s. They stay within ~300 u of the finishing line's path
+  (search 4) to 39.9-40.7 s, then fly on north-east off the ramp's end and fall into the pit.
+* The finishing route DROPS from that ramp to a lower one (z -5,44x along x ~3,900, y -30 to
+  +2,400). Search 4's line does it at rows 5,260-5,440 (40.3-41.7 s) with a loop south, west,
+  then north. Along that loop the field RISES 774 u (7,107 -> 7,881), unpaid by the ratchet.
+  The fall into the pit is paid from 7,1xx down to 4,58x.
+* v5's finishers take the lower ramp too: 36 u from search 4's line at 44.9 s. They launch from
+  it at 46.3-48.1 s, from (4,2xx-4,3xx, 4,2xx-4,6xx, z -4,5xx..-4,7xx) at 2,340-2,407 u/s
+  climbing, and enter the finish box's middle at z -2,636..-2,862.
+* The other v13 misses: 1-8 of 9 per eval die earlier at ~77% (x 7,0xx-7,4xx, y -5,2xx..-6,6xx),
+  and 1-3 at the fork.
+
+### 2. Why the curriculum cannot learn the last ~220 rows: the line's finish is an edge touch
+
+* Search 4 (1.75B, tree, 5,985 states, end d 0) finishes by a marginal air maneuver, not a fall
+  and not a timing trick.
+  * It rides the lower ramp to its far end, past the box's north edge: (5,820, 6,613, -4,557)
+    at row 5,830.
+  * Its last contact is at row 5,844. It then flies east and up and passes 300 u UNDER the box's
+    bottom edge (row 5,920: x 6,999, z -3,824).
+  * It strafes back west in the air (vx -1,172 at row 5,950) and touches the box at its lowest
+    17 u (row 5,984: z -3,508, the bottom is -3,525).
+  * v5's finishes cross the box 600-900 u above that edge, after a launch ~1.3 s earlier on the
+    same ramp (about the line's row 5,680).
+* The walk-back on it:
+  * 1.76B: row 5,949 at 100%.
+  * 1.78B: row 5,804 at 4%.
+  * 1.78B-2.20B: rows 5,749-5,824 at 4-37%, mostly 12-30%. It never moved past row 5,749.
+* From 1.7 s before the end (row ~5,760, on the lower ramp past the robust launch point), the
+  only finish left is the edge touch, and the policy repeats it 12-30% of the time.
+* So the walk-back never reaches the drop to the lower ramp (rows ~5,260-5,500), which is where
+  the greedy actually fails.
+
+### 3. The likeliest v13 piece: novelty LO 0.05 at the fork and at the drop
+
+| run | novelty in force when the greedy reached the fork (~30%) | cover >= 40% (past the fork) | first finish |
+|---|---|---|---|
+| ab4u_c5 (v5) | 0.25 (gate LO; 0.60 at 76M) | 0.15B | 0.53B |
+| ab7c_1 (v5 settings, newer code) | 0.25 (gate LO) | 0.15B | 0.76B |
+| ab6c_1 | 0.25 (constant) | 0.30B | 0.91B |
+| fxcel_t1 (frozen + Go-Explore, 10 ms) | 0.25 (constant) | 0.68B | 1.28B |
+| ab7c_l13 (v13) | 0.05 (gate LO, x1.2 under unstuck) | 1.28B | none by 2.19B |
+| ab7c_l12 (v12) | 0.05 (gate LO; it sat at 0-1% to 0.38B on 2.5) | 1.89B | none by 2.04B |
+| ab5c_1 | 2.5 (constant) | 2.11B | none by 2.49B |
+| ab3cc_1 (2.5 + the all-in groups) | 2.5 (constant) | never in 2.87B | none |
+
+* The table is U-shaped. With 0.25 at the fork, 4 of 4 runs cross it in 0.15-0.68B. With 0.05,
+  it takes 1.28B and 1.89B; with 2.5, 2.11B or never. The w5 entry found 2.5 too high (an
+  alternation between the mirrored sides); 0.05 is too low.
+* v13 reached the fork at 0.15B, when v5 and ab7c_1 were already past it, and sat there to
+  1.28B. Until search 1's line was adopted at 0.41B there was no held line, so the energy stage,
+  the success bonus (scoped to energy lines in v13) and the patience cap could not act.
+* The band flags (`--demo-front-temp 0.5 --demo-front-ticks 40 --demo-front-yaw-abs 0.066`) act
+  only for 40 ticks (0.3 s) after a band spawn. Before 0.41B that band is spine0, the map start,
+  10+ s before the fork.
+* So from 0.15B to 0.41B, v13's fork differs from v5/ab7c_1's only in LO (plus seed and code).
+* The end fits the same reading:
+  * The drop to the lower ramp is a loop the field charges 774 u for and the ratchet does not
+    pay; the novelty is what pays such a detour, and v13 pays 5x less than v5.
+  * v5, ab7c_1 and ab6c finished 0.38-0.61B after their fork crossings. v13 is at 0.91B after
+    it and counting.
+* v12's own extra loss (0.4B stuck at the start) does not bear on this.
+* Petrus finishing on LO 0.05 in 378M says petrus does not need novelty past 10% progress.
+  Celestial does.
+* One seed per run throughout.
+
+### 4. The single test
+
+* v13 with ONE change, `--int-coef-progress 2.5:0.25:0.1` (LO 0.25, as v5), from scratch on
+  celestial, one seed.
+* Read the step at which the greedy passes the fork (cover >= 40%): v5/ab7c_1 0.15B, ab6c 0.30B,
+  v13 1.28B. Then the drop and the finish: v5-like runs finished 0.4-0.6B after the fork.
+* Cut at the first finish + 2 evals, or at 1.2B.
+* Fork by ~0.3B: LO is the cause. A finish by ~1B as well: LO explains the end too. Fork after
+  ~1B: look at the band/energy pieces or the seed.
+* If LO is the cause, it conflicts with whatever chose 0.05 (the cannonball LO test, 14ab25d3),
+  and the same-value rule then needs one gate setting that serves both maps.
+* Search 4's edge-touch line is a separate weakness: a tree search keeps its first finishing
+  rollout however marginal, and the curriculum then sits on it. Nothing here tests a remedy.
+* Scripts: celends.py and the inline measurements, in
+  `/tmp/claude-1000/-home-steam-ar-pb-wt-pbx/4506c754-e96e-459e-bf18-9528f3f92771/scratchpad/abl/trough/`.
+
+## 2026-11-15 04:51 UTC: celestial v13 final (no finish by 2.5B) + PRE-LAUNCH celestial v13 with the novelty gate's LO 0.25
+
+### celestial v13 FINAL: no finish by its extended 2.5B cut
+
+* `ab7c_l13` stopped by pid at 2,700.6M: grader 92.5% best in most evals from 1.36B, 77-78% in
+  others, 0 finishes (v5: 529.0M). The finishing line of search 4 (an edge touch of the box, sub-agent
+  P 9830bdf5) was never learned past its last ~220 rows. Bundle ~/ar_m2/runs/ab7c (BUNDLE OK).
+
+### PRE-LAUNCH: celestial, v13 with ONE change: the novelty gate's LO back to 0.25 (`ab7c_lq`)
+
+* P's single test (9830bdf5): `--int-coef-progress 2.5:0.25:0.1` instead of 2.5:0.05:0.1 (lists
+  checked: that token only), code ab/bonus-energy 368122ea, worktree ~/ar_m2/wt/ab13lq (2f6e3f1f), on
+  the 5080 box 60637836, tunnel :8637. The arm also tests the band flags and the scoped energy pair on
+  celestial with the fork's novelty restored.
+* Read: the step at which cover passes 40% (the fork; v5 0.15B, ab6c 0.30B, v13 1.28B) and the first
+  finish. Cut (fixed now): the first finish + 2 evals, or 1.2B. Fork by about 0.3B = LO 0.05 is what
+  slowed celestial; then one novelty schedule has to serve celestial's fork and cannonball's wall (P is
+  building a piecewise gate).
+
+## 2026-11-15 04:53 UTC: novelty is a SHARE problem, not a coefficient problem (sub-agent P): the same 0.25 is ~20% of the return on celestial and ~85% on cannonball; piecewise gate built (ab/gate d2a38670) but not recommended; proposed: --int-share-max (a one-sided cap on novelty's share past the knee)
+Sub-agent P, wave 15, second task: a PIECEWISE novelty gate, so one schedule serves
+celestial's fork (needs ~0.25) and cannonball's wall zone (passed with 0.05). Built as asked
+(branch ab/gate from ab/bonus-energy 368122ea, default unchanged), with the points proposed
+below. My recommendation is NOT to rely on it: by the data below, a progress-keyed coefficient
+is the wrong axis. No box, $0.
+
+### The build (ab/gate d2a38670, pushed)
+
+* `--int-coef-progress` takes either form:
+  * `HI:LO:P`, parsed and evaluated exactly as before: the same tuple, through the unchanged
+    `int_coef_at`.
+  * A point list such as `0:2.5,0.1:0.25,0.5:0.25,0.9:0.05` (progress:coefficient, progress
+    strictly increasing in [0, 1], coefficients >= 0). It is linear between points and flat
+    before the first and beyond the last. No reading yet counts as progress 0.
+  * `0:HI,P:LO` equals `HI:LO:P` bit for bit (tested on 20,001 progress values).
+* What gets written:
+  * run.json writes a point list as `[[progress, coefficient], ...]`; the old form writes
+    `[HI, LO, P]` as before.
+  * The checkpoint state (coefficient and reading) and the restore are unchanged.
+  * record_ckpt keeps `int_coef_progress` in TRAIN_ONLY, and its `audit_cfg` passes both forms.
+* Tests: `tests/python/test_int_coef_points.py`, 9 tests, all passing.
+  * Unit tests: the parser for both forms and the refusals, the interpolation, the start value,
+    the two-point line equal to HI:LO:P, the record_ckpt audit, the wiring.
+  * CPU: the OLD form ON is bit-identical to the parent commit (traj files, progress.csv,
+    run.json and the gate's log lines). A point list is read at every greedy eval, written to
+    run.json, checkpointed and restored on a resume.
+  * The existing `test_int_coef_progress.py` passes unchanged, 7 of 7, its CPU runs included.
+    `test_yaw_entropy.py`'s unit tests pass; its two CPU tests skip because they need
+    princessburglar's map, which was not pointed at. Overall: 18 passed, 2 skipped.
+* CPU smoke of the complete v13 line with the proposed points:
+  * the launcher's 92 scratch pins, the 158 ab/ab13l tokens, the launch extra, and
+    `--int-coef-progress 0:2.5,0.1:0.25,0.86:0.25,0.9:0.05` overriding the recipe's
+    2.5:0.05:0.1, shrunk only by overrides at the end;
+  * it ran on unitfarmer2's map: celestial's face-id texture (--obs-texture) is not baked on
+    the droplet and the bake needs a GPU, which stopped the first attempt at startup;
+  * result: rc 0 over 61,440 steps. The gate was read at all 15 greedy evals (2.497-2.5, since
+    the CPU frontier stays near 0%). Two searches ran (one line adopted), and run.json carries
+    `[[0.0, 2.5], [0.1, 0.25], [0.86, 0.25], [0.9, 0.05]]` beside the v13 keys.
+
+### The data: the novelty's SHARE of the return, not its coefficient, separates the runs
+
+Measured from the step lines: novelty per episode / (|the rest of the return| + novelty),
+median per band of the gate's own frontier reading. All runs below use the v-recipes' novelty
+key unless marked frozen.
+
+| map | run | coefficient past 10% | share past 10% | outcome |
+|---|---|---|---|---|
+| celestial | ab4u_c5 (v5) | 0.25 | 23% fork band, 16% later | fork 0.15B, finish 0.53B |
+| celestial | ab7c_1 | 0.25 | 23%, 23%, 16% | fork 0.15B, finish 0.76B |
+| celestial | ab6c_1 | 0.25 constant | 15%, 23%, 22% | fork 0.30B, finish 0.91B |
+| celestial | ab7c_l13 (v13) | 0.05 | 2%, 3%, 3% | fork 1.28B, no finish by 2.2B |
+| celestial | ab7c_l12 (v12) | 0.05 | 1%, 2% | fork 1.89B, no finish |
+| celestial | ab5c_1 / ab3cc_1 | 2.5 constant | 92-96% | fork 2.11B / never |
+| cannonball | ab8n_cq (the quiet arm) | 0.05 | 17%, 17%, 20%, 19% | past the wall at 1.66B |
+| cannonball | ab8n_r (v5) | 0.25 | 84%, 84%, 85%, 86% | never past the wall |
+| cannonball | fxcan_t1 / m4sib_cb (frozen key) | 0.25 | 4-23% / 6-19% | finished 3.10B / 2.72B |
+| unitfarmer2 | ab4u_1, abuf2_all, ab7c_v7 (the dive, 0-10%) | 2.5 (HI) | 92%, 99%, 98% | dove; v7 finished at 7.93B |
+| unitfarmer2 | abu2n_1, ab6u_1/2, fxuf2, abv8u_1 (0-10%) | <= 0.25 | 0-17% | no dive |
+| unitfarmer2 | ab7c_v7 after its exit | 0.25 | 15%, 8%, 3% | finished |
+| petrus | ab4u_pet5 (v5) / ab7c_xnd | 0.25 / 0.05 | 2%, 2% / 0%, 0% | finished 0.30B / 0.38B |
+| blue200 | ab4u_b5 / ab7b_1 | 0.25 | 0% / 0% | finished 0.83B / 0.91B |
+| sidistic | ab8s_1 / fxsid_t1 (frozen) | 0.25 | 33-40% / 3-8% | finished 5.06B / 8.38B |
+
+* Past the start, the runs that moved sat at a 15-23% share on BOTH maps where novelty matters.
+  That is celestial's fork and end at 0.25, and cannonball's wall at 0.05. The stuck runs sat
+  at <= 3% (celestial at 0.05) or >= 84% (celestial at 2.5, cannonball at 0.25).
+* The same coefficient gives very different shares on different maps:
+  * 0.25 gives 16-23% on celestial and 84-86% on cannonball;
+  * 0.05 gives 1-3% on celestial and 17-20% on cannonball.
+
+  A cannonball episode is longer and crosses more cells: 37 novelty per episode at 0.25,
+  against celestial's 8.7. Its extrinsic per episode is smaller, 4-8 against 29-43.
+* At the start the dive needs the opposite: unitfarmer2 dove only with the novelty at 92-99% of
+  the return (HI 2.5) and never at 0-17%. Petrus and blue200 finish with 0-2% at either
+  coefficient: novelty does not matter there.
+
+### Why a progress-keyed schedule is the wrong fix (plainly)
+
+1. **The two stuck zones touch in progress.**
+   * Celestial's end zone reads 74-86% on the gate's own banked frontier (v13 1.36-2.11B;
+     ab7c_1 sat at 81% before its finishes).
+   * Cannonball's pocket and wall read 90-94% (ab8n_cq) and about 93% / 96.7% by the operator's
+     count.
+   * The two want coefficients 5x apart. Any knot that serves both sits in a ~4% gap measured
+     on two maps: CLAUDE.md 0b's constant re-tuned per map, in disguise. A new map whose hard
+     part reads 88% lands on whichever side of the knot by accident.
+2. **Cannonball's reading is bimodal.** The median of 9 greedy episodes jumps between gates:
+   ab8n_cq read 9%, 24%, 41%, 58%, 84% and 90-94% in successive evals (ab8n_r 17-91%). A late
+   knot would flip cannonball's novelty between 0.25 and 0.05 from eval to eval. The current
+   single knee at 10% never sees this, because almost every reading is above it.
+3. **The coefficient is not the quantity that transfers; the share is.** The table shows a
+   15-23% share past the start on every map where novelty mattered.
+
+### Proposed points (if the piecewise gate is run anyway)
+
+`0:2.5,0.1:0.25,0.86:0.25,0.9:0.05`
+
+| point | why | maps |
+|---|---|---|
+| 0:2.5 | the dive needs a ~90%+ share at progress 0-2% | unitfarmer2 (3 dives at HI, 0 of 5 below); celestial, cannonball and petrus all start at HI under v5/v7 and pass 10% |
+| 0.1:0.25 | v5's knee; past the start 0.25 is right where novelty is moderate, harmless where it is quiet | celestial's fork (16-23%: 0.15-0.30B against 1.28-1.89B at 0.05); unitfarmer2 after its exit (3-15%, finished); petrus and blue200 (0-2%, finished) |
+| 0.86:0.25 | keeps celestial's end zone (74-86%) at 0.25 | celestial only, so this one point is a single-map fit |
+| 0.9:0.05 | cannonball's wall zone (90-97%) at the quiet arm's coefficient | cannonball only, also a single-map fit |
+
+* Prediction: celestial behaves like v5 (fork by ~0.3B). On cannonball the coefficient flips
+  0.25 <-> 0.05 with the bimodal reading, and its middle (10-86%) runs loud (~85% share, v5's
+  level). Whether the wall is then passed is not predictable from v5's run, which never passed
+  it.
+* The operator's own example (`0:2.5,0.1:0.25,0.5:0.25,0.9:0.05`) gives celestial's end zone
+  0.07-0.12 (at 74-86%): v13's level. I expect it to fix the fork and keep the end stalled.
+
+### The recommendation: cap the novelty's share past the knee (est. 2-4 h with tests)
+
+* `--int-share-max S` (S = 0.25, one value for every map), on top of the gate:
+  * Below the gate's knee (progress < 10%) nothing changes: the dive keeps HI.
+  * Past the knee the coefficient is the gate's (LO 0.25) times a multiplier m in (0, 1].
+  * After every iteration m moves so that the novelty paid stays <= S/(1-S) x |the rest of the
+    return| over the same ticks.
+  * It is ONE-SIDED: m only pulls the coefficient down and relaxes back to 1, so maps where
+    novelty is already quiet (petrus, blue200 at 0-2%) are untouched.
+* Expected by the table:
+  * celestial at 0.25 stays uncapped (16-23%), with v5's fork and finish times;
+  * cannonball goes from ~85% toward 25%, near the quiet arm's 17-20%;
+  * the unitfarmer2 dive is unchanged (below the knee), and so is its post-exit (3-15%);
+  * sidistic at 33-40% is pulled to 25%.
+* `--int-match R` already measures this per iteration and rescales with a rate limit (x0.25-4
+  per iteration, clamped to [1e-4, 1e4]); the cap reuses that measurement.
+* The work:
+  * the flag and its refusals (as --int-match's);
+  * the multiplier folded into the base that --unstuck's (1 + T) multiplies, because --unstuck
+    otherwise overwrites the coefficient every iteration (it does so to --int-match today);
+  * the knee taken from the gate;
+  * the checkpoint key, the config key, record_ckpt TRAIN_ONLY, the step-line note;
+  * unit tests (the update, one-sidedness, the knee) and CPU tests (flag off bit-identical, a run
+    where the novelty dominates is pulled under the cap, the resume restores m).
+  * About 80-100 lines of trainer code and ~150 of tests.
+* The single run that would decide it: v13 with LO back to 0.25 plus `--int-share-max 0.25`,
+  from scratch, on cannonball and celestial. Read celestial's fork step and cannonball's wall
+  pass against ab8n_cq (1.66B).
+
+## 2026-11-15 05:19 UTC: cannonball v13 stopped (wall passed from 3.02B, no finish at 4.11B); the novelty share cap (P, ab/share fea35b06); PRE-LAUNCH recipe v14 (v13 with LO 0.25 + --int-share-max 0.25) on cannonball
+
+### cannonball v13 (`ab8n_v13`) stopped as superseded at 4.11B
+
+* First greedy episodes past the 205,440 u wall at 3,020.4M (2/9, route max 212,608), then 0-5/9 per
+  eval (5/9 at 3,699.9M); 0 finishes. The energy stage fired on cannonball: at 2.94-3.02B an energy
+  spine was held ("8/9 greedy episodes cross d <= 63,395 with energy height >= 6,417"), then search 4
+  (3.05B, Monte Carlo) handed back a line to d 6,509. Bundle ~/ar_m2/runs/ab8n (BUNDLE OK).
+
+### The novelty share cap (sub-agent P, ab/share fea35b06, from ab/gate d2a38670)
+
+* `--int-share-max S`: past the novelty gate's knee, a multiplier on the gate's coefficient (only
+  ever pulled down, relaxing back) keeps the novelty paid at most S of the return; below the knee the
+  gate is untouched (unitfarmer2's dive needs 92-99%); the capped value is the base --unstuck
+  multiplies. Off = byte-identical; 27 tests pass. P's case (46ed5238 + its body, next entry): the
+  SHARE carries across maps, the coefficient does not - 0.25 is ~20% of the return on celestial,
+  ~85% on cannonball; every run that moved past 10% progress sat under 25%, every loud stuck run above.
+  Open risk: sidistic v5 sat at 33-40% and finished.
+
+### PRE-LAUNCH: recipe v14 candidate
+
+* v14 = v13 with `--int-coef-progress 2.5:0.25:0.1` (LO back to 0.25) + `--int-share-max 0.25` =
+  160 tokens, code ab/share fea35b06, builder abl/launch/mkcfg_v14.py + mk_wave16.sh. ONE list for
+  every map; only --maxvel follows the map.
+* CPU smoke of the complete v14 line (unitfarmer2, 40,960 steps, wt/ab14u): rc 0 ("--int-share-max
+  0.25: past frontier progress 10% (the gate's knee) the gate's novelty coefficient is multiplied by
+  m in [1e-4, 1] ...").
+* First run: `ab8n_v14` = cannonball from scratch on the 5090 (60678705), wt/ab14c 69d6d404, :8640.
+  Read: the wall pass on the route (quiet arm 1.66B, v13 3.02B, v5 never), the `share-cap m` note
+  (should settle where novelty is ~25% of the return), the final descent, finishes. Cut (fixed now):
+  3.5B if no greedy past 205,440 u; else the first finish + 5 evals, or 6.0B.
+* Celestial: the LO 0.25 arm already running (`ab7c_lq`, 15df06a7) is v14 on celestial wherever the
+  cap does not engage (P: 16-23% share there); unitfarmer2 and princessburglar v13 runs stay below the
+  knee (10% progress) for most of their course, where v13 = v14.
+
+### Sub-agent P's share-cap entry
+Sub-agent P, wave 15, third task: `--int-share-max S`, a one-sided cap on the count novelty's
+share of the return past the novelty gate's knee. Branch ab/share from ab/gate d2a38670 (so the
+cap works with both gate forms), commits 522de909 + fea35b06, pushed. No box, $0.
+
+### What it does
+
+* `--int-share-max S` (0 < S < 1) needs `--int-coef-progress`.
+* Past the gate's knee (P of HI:LO:P; a point list's second point), a multiplier m in [1e-4, 1]
+  on the gate's coefficient moves after every iteration. The novelty paid over the iteration's
+  ticks must stay <= S/(1-S) x |everything else paid over them|.
+* The step is --int-match's: the square root of the needed factor, x0.25 to x4 per iteration.
+  It measures with the same quantities: the reward function's novelty paid that iteration
+  (int_per_ep x episodes) and the summed reward over the rollout's ticks.
+* ONE-SIDED: m only pulls the coefficient down, and relaxes back to the gate's value (1),
+  never above it. An iteration with nothing paid on one side (no episode ended) leaves m.
+* Below the knee, and before the first greedy reading, the gate's coefficient stands
+  untouched: unitfarmer2's dive needs the novelty at 92-99% of the return. m is kept for when
+  the reading is past the knee again.
+* Folded into the base --unstuck multiplies:
+  * the capped value is written into the unstuck base before --unstuck's per-iteration block
+    and at every gate reading, so the (1 + T) schedule multiplies it instead of overwriting it;
+  * --unstuck overwrites --int-match's rescaling every iteration today: that flag is
+    effectively off under the recipe's --unstuck.
+* Refusals: without --int-coef-progress; with --int-split (the novelty in its own stream);
+  with --reward-per-decision. --int-match is refused through the gate.
+* Off = byte-identical. config `int_share_max` only when on. m is checkpointed (state
+  `int_share_max`) and restored when the flag is passed again; the flag itself is not restored.
+* record_ckpt: `int_share_max` is TRAIN_ONLY, and `audit_cfg` passes it.
+* The step line carries `share-cap m X (novelty N vs rest R: S% this iter)`. The gate's eval
+  line shows `(the gate's c x m under --int-share-max)`.
+
+### Tests
+
+`tests/python/test_int_share_max.py`, 11 tests:
+
+* Unit tests:
+  * the step: one-sided, rate-limited, clamped, a negative rest counted by its size, and no
+    change when one side paid nothing;
+  * its fixed point on the measured map numbers: cannonball at 0.25 (37 vs 6) and the dive
+    (33.6 vs 3.1) are capped to exactly 25%; celestial at 0.25 (8.7 vs 29) and petrus (0.4 vs
+    22) stay at m = 1;
+  * the knee of both gate forms, the record_ckpt audit, and the wiring (the update before
+    --unstuck's block, the base, the checkpoint).
+* CPU:
+  * flag OFF with the gate ON is bit-identical to the parent commit (traj files,
+    progress.csv, run.json);
+  * the flag without the gate is refused;
+  * ON with a knee at 0, on 64-tick episodes, m is moved every active iteration exactly by
+    the rule on the iteration's own numbers: 1 -> 0.473 (60% share) -> 0.307 (44%) -> 0.345
+    (21%) -> 0.39 (21%). It is written to the checkpoint and restored on a resume.
+* Results: 27 passed in one run, CPU runs included: these 11, ab/gate's
+  `test_int_coef_points.py` (9) and `test_int_coef_progress.py` (7).
+* CPU smoke of the complete v13 line (the launcher's 92 scratch pins, the 158 v13 tokens, the
+  launch extra), with LO 0.25 (`--int-coef-progress 2.5:0.25:0.1`) and `--int-share-max 0.25`,
+  on unitfarmer2's map:
+  * rc 0 over 61,440 steps; the gate and the cap print their settings;
+  * all 30 iterations read `share-cap off (below the knee)`. A CPU run's frontier stays near 0%,
+    under the 10% knee; the active path is the CPU test above, with the knee at 0;
+  * two searches ran (one line adopted);
+  * run.json carries `int_share_max 0.25` and `int_coef_progress [2.5, 0.25, 0.1]` beside the
+    v13 keys.
+
+### The S I recommend: 0.25, and the shares behind it
+
+The novelty per training episode / (|the rest of the return| + novelty), median per band of
+the gate's frontier reading, from the step lines. All runs use the v-recipes' novelty key
+unless marked frozen.
+
+| map | runs that MOVED (share past 10% progress) | runs that STUCK |
+|---|---|---|
+| celestial | v5 23% / 16%; ab7c_1 23% / 23% / 16%; ab6c_1 15% / 23% / 22% (fork 0.15-0.30B, finished) | 0.05: v13 2-3%, v12 1-2% (fork 1.28-1.89B, no finish); 2.5: ab5c 92-93%, ab3cc 96% (fork 2.11B / never) |
+| cannonball | the quiet arm ab8n_cq (0.05) 17-20% (past the wall at 1.66B); frozen-key finishers fxcan 4-23%, m4sib 6-19% | v5 ab8n_r (0.25) 84-86% (never past the wall) |
+| unitfarmer2, after its exit | v7 ab7c_v7 15% / 8% / 3% (finished at 7.93B) | - |
+| petrus, blue200 | 0-2% at 0.25 and at 0.05 (finished either way) | - |
+| sidistic | v5 ab8s_1 33-40% (finished at 5.06B); fxsid (frozen) 3-8% (finished at 8.38B) | - |
+| unitfarmer2's dive (below the knee, NOT capped) | 92-99% (four dives) | 0-17% (five runs, no dive) |
+
+* With S = 0.25, every run that moved on celestial or cannonball stays under the cap, and so
+  do unitfarmer2 after its exit, petrus and blue200: the cap changes nothing for them.
+* Every loud stuck run is above it: cannonball at 0.25 (84-86%), celestial at 2.5 (92-96%).
+  The cap brings cannonball under LO 0.25 toward the quiet arm's ~20%.
+* Celestial's quiet stuck runs (0.05, 1-3%) are a coefficient problem the cap cannot touch: it
+  only lowers. They need LO back at 0.25, which the cap makes safe for cannonball.
+* The one moving run the cap WOULD change: sidistic's v5, pulled from 33-40% to 25%. Nothing
+  measured says whether that costs or helps; it is the open risk of this setting.
+* S = 0.2 would also cap cannonball at the quiet arm's level, but it would trim celestial's
+  fastest runs (23%); S = 0.4 would leave cannonball at twice the share that passed its wall.
+
+### The recipe to run
+
+* v13 with `--int-coef-progress 2.5:0.25:0.1 --int-share-max 0.25`, code ab/share fea35b06,
+  from scratch on cannonball and celestial.
+* Read celestial's fork step (v5 0.15B, v13 1.28B) and the operator's LO 0.25 arm ab7c_lq,
+  which the cap should leave unchanged there: celestial's share at 0.25 is 16-23%.
+* Read cannonball's wall pass against the quiet arm (1.66B) and the share-cap note: m should
+  settle where the share is ~25%.
+
+## 2026-11-15 05:46 UTC: celestial FINISHES with v13 + novelty LO 0.25 (first finish 755.5M) - the quiet novelty was what stalled it; PRE-LAUNCH the v14 regression on petrus, blue200, celestial
+
+### celestial, v13 with the novelty gate's LO 0.25 (`ab7c_lq`): FINISHES - LO 0.05 was the cause
+
+* Fork crossed early (grader 76.4% at 378.0M; v13 needed 1.28B); first greedy finish 1/9 at
+  755,499,008 steps (53.38 s), then 5, 1, 1, 3, 0, 6 of 9 to 1,208.5M; best 50.92 s. Stopped by pid at
+  1,276.6M (cut: first finish + 2 evals). v3 755.5M, v5 529.0M, v13 none by 2.5B. P's single test
+  (9830bdf5) decides it: the quiet novelty starved celestial's fork. Bundle ~/ar_m2/runs/ab7c (OK).
+* This arm is v14 on celestial wherever the share cap does not engage (P: celestial's novelty share at
+  0.25 is 16-23%, under the 25% cap); a v14 celestial run follows on this box to show it.
+
+### PRE-LAUNCH: the v14 regression on the fast maps, one after the other on the 5080 (60637836)
+
+* The 160 tokens of eba49ed4 (lists checked equal but for --maxvel), code ab/share fea35b06:
+  `ab7c_p14` petrus (wt/ab14p 47ef8bb6), then `ab7c_w14` blue200 (wt/ab14w 552ea70b), then `ab7c_l14`
+  celestial (wt/ab14l 8a3937a2); tunnel :8637. Cuts (fixed now): the first finish + 2 evals, or petrus
+  1.5B, blue200 2.5B, celestial 2.0B. Bars: v5 302.5M / 831.0M / 529.0M.
+
+## 2026-11-15 05:50 UTC: pb v13 stopped at its cut (still in the start room at 3.99B; box released); sidistic v13 stopped (behind v5, the quiet novelty); PRE-LAUNCH sidistic v14
+
+### princessburglar v13 and sidistic v13 stopped
+
+* `abpbc_v13` (pb, v13): still in the start room at 3,992.5M (grader 0.4% in every eval), past its
+  3.0B cut (93f8fb48); its search 1 line (0.54B) left the room but the walk-back never brought the
+  greedy out (v7 + band, `abpbc_1`, left at ~3.3B; one seed each). Box 60688276 RELEASED (budget:
+  the long pb runs cannot finish within the credit left). Bundle ~/ar_m2/runs/abpbc (OK).
+* `ab12s_v13` (sidistic, v13 = LO 0.05): cover 27.4% at 2.79B against v5's 45.9-65.6% at 2.0-2.9B -
+  the quiet novelty again (sidistic's novelty share at 0.25 was 33-40%). Stopped at 2,800.2M.
+
+### PRE-LAUNCH: `ab12s_v14` = sidistic from scratch with v14 (wt/ab14s 13dc74e1, the 160 tokens of
+eba49ed4) on the 4080S box 60720975, tunnel :8644. Cut (fixed now): first finish + 2 evals, or 9B
+(v5 first finish 5,058.9M). Note: the share cap pulls sidistic from 33-40% to 25% - P's open risk.
+
+## 2026-11-15 06:19 UTC: PETRUS FINISHES with recipe v14 (302.5M, 7/9; best 30.10 s)
+
+* PETRUS v14 (`ab7c_p14`, 2114a492): first greedy finish 7/9 at 302,514,176 steps (31.03 s), then 8, 5,
+  2, 8, 6, 5 of 9 to 755.5M; best 30.10 s. v5: 302.5M. Stopped at its cut (first finish + 2 evals);
+  bundle ~/ar_m2/runs/ab7c (BUNDLE OK). Next on this box: `ab7c_w14` = blue200 v14 (wt/ab14w).
+
+## 2026-11-15 07:01 UTC: CANNONBALL FINISHES with recipe v14 (first greedy finish 3/9 at 2,416,443,392 steps; best 78.21 s) - the first finish of the v-recipe line, earlier than the frozen and fix-round recipes
+
+Run `ab8n_v14`: recipe v14 (160 tokens = v7 + band yaw flags + energy stage with the bonus scoped to
+energy lines + novelty gate 2.5:0.25:0.1 + `--int-share-max 0.25`; code ab/share fea35b06;
+pre-launch eba49ed4) from scratch on surf_src_cannonball, seed 0, one RTX 5090 (60678705). Stopped
+by pid at 2,846.4M at its cut (the first finish + 5 evals). Finishes from the grader (score.py in
+wt/ab14c).
+
+### Result: CANNONBALL FINISHES WITH THE v-RECIPE LINE FOR THE FIRST TIME
+
+* **First greedy finish: 3 of 9 at 2,416,443,392 steps** (78.78 s). Then 0, 3, 3, 7, 5 of 9 to
+  2,793.9M: 21 of 54 after the first finish; the last two evals 7/9 and 5/9 (median 100%); best
+  **78.21 s**. Bars: frozen recipe 2,718.4M (76.52 s), fix round 3,095.9M (77.40 s); v5 and v7 never
+  passed the wall; v7 + novelty LO 0.05 (the quiet arm) passed it at 1.66B and stalled at 98.7%.
+* The share cap engaged as designed: `share-cap m` 0.43 at 1.79B and 0.22 at 2.72B (the gate's 0.25
+  multiplied down to about 0.05-0.11), novelty 5.7-6.5 per episode against a return of 19-24 (about
+  25%). On the route the greedy passed the wall 3/9 in each eval from about 2.4B, route max 231,357-
+  231,475 u of 231,680.
+* One seed. Box KEPT for the next v14 run. Bundle ~/ar_m2/runs/ab8n/ab8n_v14 (+ ckpts, auto; OK).
+
+### v14 so far
+
+| map | v14 first finish | bar (v5 unless said) |
+|---|---|---|
+| petrus | 302.5M (7/9) | 302.5M |
+| cannonball | 2,416.4M (3/9) | never (frozen 2.72B, fix 3.10B) |
+| celestial | 755.5M (1/9) with v13 + LO 0.25 = v14 where the cap is idle; a v14 run follows | 529.0M |
+| blue200 | running (`ab7c_w14`, 65-67% at 0.74B) | 831.0M |
+| sidistic | running (`ab12s_v14`) | 5,058.9M |
+| unitfarmer2 | v13 running (below the knee v13 = v14) | v7 7.93B |
+| princessburglar | not run with v14 from scratch (budget) | never |
+
+## 2026-11-15 07:02 UTC: PRE-LAUNCH unitfarmer2 from scratch with v14 on the 5090
+
+PRE-LAUNCH: `ab8n_u14` = unitfarmer2 from scratch with v14 (wt/ab14u 58da90ed, the 160 tokens with
+--maxvel 3500; CPU smoke rc 0 in eba49ed4) on the 5090 box 60678705, tunnel :8640. The v13 unitfarmer2 run
+(`abv8u_v13`, 4.4B, in the pit) continues beside it as a second read (v13 = v14 below the 10% knee). Cut
+(fixed now): 1.0B if no greedy below z 0; else 9B, or the first finish + 5 evals. Bar: v7 7.93B.
+
+## 2026-11-15 07:30 UTC: BLUE200 FINISHES with recipe v14 (982.0M, 9/9; best 12.14 s)
+
+* BLUE200 v14 (`ab7c_w14`): first greedy finish 9/9 at 981,991,424 steps (13.13 s), then 9, 8, 9, 9, 9, 9, 9
+  of 9 to 1,661.5M; best 12.14 s. v5 831.0M, fix round 1,435.0M. Stopped at 1.72B (past its cut, first
+  finish + 2 evals); bundle ~/ar_m2/runs/ab7c (OK). Next on this box: `ab7c_l14` = celestial v14 (wt/ab14l).
+
+## 2026-11-15 07:33 UTC: unitfarmer2 v13 run lost at its box deadline (missed extension; harvest saved its 4.0B checkpoint)
+
+### unitfarmer2 v13 (`abv8u_v13`) LOST at its box deadline - my missed extension
+
+* The 5080 box 60701154 was registered to 07:26:40 when v13 was launched on it (02:56); I did not extend it
+  after that, and the fleet watchdog destroyed it on time (07:26:54, confirmed gone). Its harvest at 07:07
+  saved ckpt_4001366016.pt (md5 df4d676a), run.json, progress.csv and the last two evals (4,605.9M and
+  4,681.4M: 9/9 in the pit, none out) to ~/RL_Surf/runs/research/abv8u_v13. The run reached about 4.75B:
+  dove at 529.0M (7/9) / 604.5M (9/9), in the pit after it, search lines on the trough side, no exit yet
+  (v7 exited at 7.10B). Not a result; v14 on unitfarmer2 (`ab8n_u14`) is the run that counts.
+* Same failure as the cannonball box on 2026-11-14 (907dea66). Rule kept in the operator file: every live
+  box's deadline is read at every wakeup and extended before it.
+
+## 2026-11-15 07:34 UTC: unitfarmer2 v14 - no dive by its 1.0B cut; cut moved to 2.0B (the first trough line was learned to 99.6% and steers the greedy)
+
+* unitfarmer2 v14 (`ab8n_u14`): NO greedy episode below z 0 by 981,991,424 (its 1.0B cut, 7fda5e6e).
+  CUT CHANGED, said here, to 2.0B (else as before): the 1.0B cut exists to catch a recipe that breaks the
+  dive (v8, v9, v12); v14 below the 10% knee is v13 (which dove at 529M) to within the gate's LO, and the
+  share cap is inactive there. What differs is this seed's first line: search 1 (482M, tree, 5,209 states
+  to the trough side, d 28,530) was walked back to row 68 at 99.6% - the greedy follows it and does not
+  dive. In v7 (378M) and v13 (529M) the first line's walk-back stalled (rows 250 / 281) and the greedy
+  dove. The patience cap releases the held line at about 1.48B. If no dive by 2.0B the run is stopped and
+  the dive's dependence on a well-learned first line is the recipe's open item on this map.
+
+## 2026-11-15 08:01 UTC: unitfarmer2 v14 DIVES (1.36B) and LEAVES THE PIT at 1.74B (grader 49.5% -> 53.9%), 5x earlier than v7's exit
+
+* unitfarmer2 v14 (`ab8n_u14`): the dive came at 1,359.5M (4/9 below z 0), 9/9 from 1,661.5M, and the
+  greedy LEFT THE PIT at 1,737.0M (6/9 above z 500, grader 49.5%) and 1,812.5M (9/9, 53.9%) - against
+  v7's exit at 7.10B. The dive came before the moved 2.0B cut (9b391dfd), so the run continues under its
+  launch rule: 9B, or the first finish + 5 evals. Held line at the exit: [0, 4280] of a 4,281-state line
+  at 67.9%. Sidistic v14 (`ab12s_v14`): cover 50.0% at 2.04B (v5 45.9% at 2.04B), search 5 at 1.99B.
+
+## 2026-11-15 08:24 UTC: CELESTIAL FINISHES with recipe v14 (680.0M; best 42.81 s) - v14 finishes four maps; PRE-LAUNCH princessburglar from scratch with v14
+
+* CELESTIAL v14 (`ab7c_l14`, with the share cap): first greedy finish 4/9 at 680,001,536 steps (45.86 s),
+  then 4, 0, 0, 4, 8, 9, 7 of 9 to 1,208.5M; best 42.81 s. v5 529.0M; v13 + LO 0.25 (cap off) 755.5M; v13
+  (LO 0.05) none by 2.5B. Stopped at 1.27B (past its cut); bundle ~/ar_m2/runs/ab7c (OK).
+* v14 now finishes FOUR maps from scratch with one list: petrus 302.5M, celestial 680.0M, blue200 982.0M,
+  cannonball 2,416.4M. Running: unitfarmer2 (out of the pit from 1.74B, grader 68-73% at 2.4-2.6B),
+  sidistic (cover 50% at 2.04B).
+
+PRE-LAUNCH: `ab7c_b14` = princessburglar FROM SCRATCH with v14 (wt/ab14b d138a732, the 160 tokens with
+--maxvel 3500; list equal to unitfarmer2's) on the 5080 box 60637836, tunnel :8637. Cut (fixed now): 4.0B if
+the greedy has not left the start room (v7 + band left at ~3.3B, v13 not by 4.0B); else 12B or the first
+finish + 5 evals. The credit left (about $19) cannot carry it to a finish on the gates seen so far; it runs
+to read how far v14 gets from scratch.
+
+## 2026-11-15 08:59 UTC: UNITFARMER2 FINISHES FROM SCRATCH with recipe v14 (first greedy finish 3.10B, best 37.41 s) - v14 finishes FIVE of seven maps with one list
+
+Run `ab8n_u14`: recipe v14 (160 tokens, code ab/share fea35b06; pre-launch 7fda5e6e), surf_unitfarmer2
+from scratch, seed 0, one RTX 5090 (60678705), --maxvel 3500. Stopped by pid at about 3.60B, past its
+cut (the first finish + 5 evals). Finishes from the grader (score.py in wt/ab14u).
+
+### Result: UNITFARMER2 FINISHES FROM SCRATCH WITH v14
+
+* **First greedy finish 1/9 at 3,095,920,640 steps** (37.55 s); then 4, 1, 9, 8, 9, 8 of 9 to
+  3,548.9M = 39 of 54 after the first finish; best **37.41 s** (the record, Fizz: 35.17 s).
+* The path: no dive by 1.0B (the first, trough-side line learned to 99.6%; cut moved, 9b391dfd); dive
+  at 1,359.5M (4/9) / 1,661.5M (9/9); out of the pit at 1,737.0M (grader 49.5%); 99.7% at 2,869.4M;
+  the finish at 3.10B. v7 (7.93B, best 46.05 s) for comparison.
+
+### v14: FIVE of seven maps finished from scratch with one list (only --maxvel follows the map)
+
+| map | first greedy finish | best time | earlier bar |
+|---|---|---|---|
+| petrus | 302.5M (7/9) | 30.10 s | v5 302.5M |
+| celestial | 680.0M (4/9) | 42.81 s | v5 529.0M |
+| blue200 | 982.0M (9/9) | 12.14 s | v5 831.0M |
+| cannonball | 2,416.4M (3/9) | 78.21 s | never with v5/v7; frozen 2.72B |
+| unitfarmer2 | 3,095.9M (1/9) | 37.41 s | v7 7.93B |
+| sidistic | running (cover 50% at 2.04B) | - | v5 5.06B |
+| princessburglar | running from scratch (`ab7c_b14`) | - | never |
+
+* One seed per map; the box (5090) is kept for the next step. Bundle ~/ar_m2/runs/ab8n/ab8n_u14 (OK).
+
+## 2026-11-15 10:33 UTC: SIDISTIC FINISHES with recipe v14 (4.00B) - RECIPE v14 FINISHES SIX OF SEVEN MAPS FROM SCRATCH WITH ONE LIST; princessburglar open (warm v14 instrument at 42.9%)
+
+Run `ab12s_v14`: recipe v14 (160 tokens, code ab/share fea35b06; pre-launch 11968305), surf_src_sidistic
+from scratch, seed 0, one RTX 4080 SUPER (60720975). Stopped by pid at 4,276.6M (its cut: the first finish
++ 2 evals); box RELEASED. Finishes from the grader (score.py in wt/ab14s; the goalc_32 field linked from
+~/RL_Surf_az/maps).
+
+### Result: SIDISTIC FINISHES WITH v14
+
+* **First greedy finish 1/9 at 4,001,890,304 steps** (120.07 s); then 0, 0, 1 of 9 to 4,228.4M (124.08 s).
+  v5 5,058.9M (114.87 s); fix round 8,380.7M. Before it: 97.9-98.0% (CP7) at 3.78-3.85B. The share cap
+  engaged here (m about 0.8 at 1.56B), which P had flagged as the open risk (v5 finished at 33-40%).
+
+### RECIPE v14 FINISHES SIX OF SEVEN MAPS FROM SCRATCH WITH ONE LIST
+
+| map | first greedy finish | best time | v5 / older |
+|---|---|---|---|
+| petrus | 302.5M | 30.10 s | 302.5M |
+| celestial | 680.0M | 42.81 s | 529.0M |
+| blue200 | 982.0M | 12.14 s | 831.0M |
+| cannonball | 2,416.4M | 78.21 s | never (frozen 2.72B, fix 3.10B) |
+| unitfarmer2 | 3,095.9M | 37.41 s | v7 7.93B |
+| sidistic | 4,001.9M | 120.07 s | 5,058.9M |
+| princessburglar | no finish | - | never |
+
+* v14 = v7 (147 tokens, spawn rows kept) + `--int-coef-progress 2.5:0.25:0.1 --int-share-max 0.25` (P) +
+  `--demo-front-temp 0.5 --demo-front-yaw-abs 0.066 --demo-front-ticks 40` (U) + `--auto-spine-energy 150
+  --demo-success-bonus 50 --demo-success-bonus-energy-only` (U) = 160 tokens; only --maxvel follows the
+  map (3500 unitfarmer2 and princessburglar, 4000 the rest). One seed per map; every finish from the grader.
+* Princessburglar: v14 from scratch (`ab7c_b14`) left the start room by about 1.96B (running); the warm v14
+  instrument from the wall-pass weights (`abw16_1`, sub-agent U) reaches 42.9% best (3/9) at 6.57B, mostly
+  by training, past October's round-2 end (20.4%).
+
+## 2026-11-15 13:55 UTC: princessburglar interim - v14 from scratch stuck at the x -1,005 wall about 390 u of energy short; the warm v14 instrument passes October's gates 17, 18 and 19 (64.9%)
+
+Interim; nothing here is final. Percentages and finishes are the grader's (score.py in wt/ab14b).
+
+### v14 from scratch (`ab7c_b14`, RTX 5080 box 60637836, pre-launch f811242a)
+
+| step | grader best / median | where the greedy ends |
+|---|---|---|
+| to 4,605.9M | 3.2% / 3.1-3.2% | east of the start room |
+| 4,681.4M-4,907.9M | 4.6-4.7% / 4.0-4.6% | |
+| 4,983.4M-7,625.8M | 6.5-6.9% / 6.4-6.9% | reaches the x -1,005 wall at t about 9-11 s, turns back east |
+
+* Searches: 4 (4.21B, Monte Carlo, 882 states) walked back to state 0 by about 5.1B; 5 (4.98B) stale by
+  89 u; 6 (5.41B): beam, Monte Carlo and GE stages 1-4 found nothing 200 u deeper, the ENERGY stage found a
+  line to 6.67% with +189 u over the held line (h 3,241), discarded as stale (8/9 greedy episodes already
+  cross d <= 53,440 with h >= 3,166); 7 (6.62B, Monte Carlo, 1,200 states, +204 u) ends at (-950, -2,989,
+  z 3,181), the wall approached higher; 8 running from 7.40B.
+* The wall, measured where each greedy episode first passes x -850 (energy height h = z + |v|^2/1,600):
+  this run at 7.63B arrives at z 3,150-3,171, horizontal speed 546-565, vz -38..+14, h 3,337-3,379 (8/9;
+  at 5.13B it reached the wall at z about 3,005 and low speed). The warm energy instrument's last eval
+  (abegy_3, 5.67B; 2cd67be3), where 5/9 clear the wall, arrived at z 3,312-3,319, speed 737-762, vz
+  +318..+365, h 3,715-3,761; its two failures arrived at h 3,037-3,065. So the from-scratch greedy is about
+  390 u of energy height short of the line that clears the wall; search 7 raised it by about 300 u.
+* The box is extended to 16:10 UTC; the cut stays as fixed (12B, or the first finish + 5 evals).
+
+### The warm v14 instrument (sub-agent U; `abw16_*`, RTX 5080 box 60770105)
+
+* Same 160 tokens from the abegy_3 wall-pass weights (md5 34feb8f8). October's gate 17 (the 56.6% shaft
+  climb) from 7.694B, flat about 1.0B; search 1 of abw16_3 (9.12B, Monte Carlo, 5,289 states to 57.0%);
+  then training took 8/9 to 61.2-61.4% at 9.798B (gate 17 passed). Search 2 (9.92B, tree, 10,620 states to
+  63.4%); 2/9 at 64.7-64.8% at 10.931B (gates 18 and 19 passed); best 64.91% at 11.002B (abw16_4).
+* Between, repeated collapses: up to 8/9 greedy episodes back at the 12.5% catch while the walk-back works
+  far rows of a long line, recovered each time within 1-3 evals.
+* Operator changes, said here: the 11.0B step cap was lifted at 13:10 UTC while bests grow; at 13:30 UTC
+  the 1.0B flat clock was set to run from the later of the last new best and the last adopted deeper line.
+  Stops: flat 1.0B, box $2.5 in total, credit $12, first finish + 2 evals. U's full body follows at its end.
+* Credit $14.29 at 13:54 UTC; reserve $10; no new rentals.
+
+## 2026-11-15 15:19 UTC: princessburglar FROM SCRATCH with v14 CLEARS THE x -1,005 WALL (9/9, grader 21.4% at 9.59B); the warm instrument reaches 94.8% (5/9); the scratch cut is moved
+
+Interim. Grader percentages (score.py in wt/ab14b); the wall read is abl/pbwall/wall_cmp.py.
+
+### `ab7c_b14` (v14 from scratch, RTX 5080 box 60637836)
+
+* Search 8 (8.10B) handed back an ENERGY line (beam + the energy stage, 1,065 states to 6.82%, h 3,601
+  = +233 u; kept by its own rule: 0/9 greedy episodes crossed with h >= 3,526). During its walk-back the
+  greedy fell to 3.1% / median 0.4% (8.46B), then came back to 6.8% (8.91B).
+* Search 9 (8.81B), Monte Carlo, handed back a 7,197-state line to d 50,338 (greedy 53,350): it crosses
+  x -850 at state 1,524 at z about 3,333, drops west to (-1,511, z 2,597) and crawls on to (-3,076,
+  z 2,502). Walked back to state 0 by 9.36B (91% success).
+* Grader: 16.1% (9.36B), 19.6% (9.44B, 9.51B), **21.4% best / 21.3% median (9.59B)**. In the 9.59B eval
+  all nine episodes pass x -850 at t 7.0-8.1 s at z 3,293-3,308, horizontal speed 673-750, vz +403..+440,
+  energy height h 3,688-3,761 (the warm wall-clearing profile of ccc67648: z ~3,315, h 3,715-3,761),
+  reach x -3,285..-3,292 at t 11 s and end back east at x 540-1,104, z about 2,400. At 7.63B they had
+  arrived at z ~3,160, h ~3,350, and turned back. Search 10 (9.41B) was stale by 12 u.
+* So the wall wanted HEIGHT at x -850 (z ~3,300 and rising), which the energy line raised by about 230 u
+  and the Monte Carlo line then carried over; the search loop got there with no operator action.
+* **CUT MOVED, said here, after this read** (the fixed cut was 12B or the first finish + 5 evals): the run
+  continues to the first finish + 5 evals, or no new grader best for 2.0B steps, or the credit reserve
+  (box.py refuses extensions past it). The box is registered to 19:48 UTC (on-box deadline 21:00) and is
+  extended further only within the reserve. Reason: 6.9% -> 21.4% in 0.6B steps after 4.6B steps at the
+  wall, and the warm instrument (next) passes every later gate it has met so far.
+
+### The warm v14 instrument (sub-agent U, `abw16_4`)
+
+* Best 66.3% (11.46B) -> 71.7% -> 78.5% (11.68B; past October's 74.4% block) -> 80.7% (11.76B) ->
+  83.0% (12.59B, 4/9) -> **94.8% (12.81B; 5/9 at 94.79-94.82% at 12.889B, banked median 94.79%)**. All
+  five stop at (x ~650, z ~-710), above the finish box (z ~-3,490). Search 1 of abw16_4 (11.46B -> 12.15B)
+  gave an ENERGY line (59.5%, +227 u), kept by its own rule, learned 5/9 within 63M steps; search 2
+  (12.32B, tree, 73.5%); search 3 running from 12.889B. Mostly training, between the searches.
+* Operator change at 14:57 UTC: the flat stop is dropped (the best was one episode while the banked median
+  was ~66%); stops now credit $12, box $2.5 in total, the first finish + 2 evals.
+* Credit $13.32 at 15:17 UTC; reserve $10.
+
+## 2026-11-15 15:27 UTC: PRINCESSBURGLAR FINISHED from the true start by a greedy policy (warm v14 instrument, 6/9 at 13.04B, best 64.27 s; grader-verified, clip-hull finish, fixed core) - NOT a from-scratch v14 result
+
+* Run `abw16_4` (sub-agent U), RTX 5080 box 60770105, code ab/share fea35b06 (contains the core table fix
+  6bd7f931 and the clip-hull finish rule). Eval at 13,040,091,136 steps: **6 of 9 greedy episodes finish**,
+  64.27, 64.37, 64.58, 64.86, 65.04, 65.46 s on our clock (7.667 ms ticks); the other three stop at 61.2%
+  (x2) and 6.6%. Verified by the operator with the grader (autoresearch/score.py run in wt/ab14b, which
+  counts a finish only inside the trigger's clip hull): "finishes 6/9 best 64.27 s", score 114.524.
+* The lineage, all champion-free (no demo, no record-derived line; every spawn line is the loop's own):
+  `abpbc_1` (recipe v7 + band yaw flags, FROM SCRATCH, ab/yawabs c8595e54) -> `abegy_1..3` (+ the
+  energy stage and success bonus, ab/recheck-energy 25d3e1c2; cleared the x -1,015 wall, 2cd67be3) ->
+  `abw16_1..4` (the full v14 list, from abegy_3's ckpt md5 34feb8f8). One weight lineage, about 13.0B steps
+  in all, but the recipe changed along it: this is a WARM result for the v14 machinery, not "v14 from
+  scratch finishes princessburglar". The from-scratch v14 run (`ab7c_b14`) is at 21.4% (a283a8da).
+* From the 12.5% plateau to the finish: training plus the loop's lines - three tree lines, one Monte Carlo
+  line and one adopted energy line (59.5%, +227 u, the first energy line in this lineage kept by its own
+  recheck; the scoped bonus paid for the first time), then the tree's 73.5% line. Best greedy: 56.98% (8.60B),
+  61.4% (9.80B), 64.8% (10.93B), 78.5% (11.68B), 83.0% (12.59B), 94.8% (12.81B), finish 13.04B.
+* Every earlier princessburglar finish of ours is sim-only (the 128-entity table bug, fixed 6bd7f931); this is
+  the first on the fixed core. The run stops after 2 more evals (its rule), U bundles and releases; U's full
+  body follows.
+
+## 2026-11-15 15:56 UTC: FINAL - the warm v14 princessburglar instrument (sub-agent U, abw16_1..4): first greedy finish 6/9 at 13.04B (64.27 s), WARM, not from scratch; full lineage, gates, searches, stops
+
+Sub-agent U, wave 16: princessburglar past gate 6? A WARM instrument from the wall-pass lineage on
+recipe v14's tokens. PRE-LAUNCH (written before the run; results appended below by the same
+hand).
+
+### The question
+
+v14 (v7 + the band flags + the energy stage with the scoped bonus + --int-share-max 0.25) finishes
+five of seven maps from scratch (ledger a9536fde). A pb v14 run from scratch is under way
+(ab7c_b14), but the credit cannot carry it to a finish. This run asks the cheaper question from
+the furthest pb policy we have: do v14's mechanisms carry the greedy past gate 6 (October's
+12.5% U-turn climb) and further? Read how far it gets, which gates stop it, and which search
+stage found each line.
+
+### The arm (one box <= $0.35/h, budget $1, one seed)
+
+* Weights: abegy_3's last checkpoint (md5 34feb8f8, ~5.747B). The lineage:
+  - abpbc_1, v7 + the band flags from scratch, to the gate-4 hollow;
+  - abegy_1 / abegy_2, the energy stage's surf line taught: the greedy cleared the x -1,015
+    wall at 5.445B, 7/9, and 9/9 at 5.448B;
+  - abegy_3, search 2's Monte Carlo line held: 5/9 over the wall at 5.674B, best 13.43% at the
+    foot of the gate-6 climb, after a start collapse.
+  It is preferred to abegy_2's ckpt_final (md5 ab7ab147) because it is further along on the
+  gate-6 line: abegy_3's walk-back was at row 234 of 2,300 at its end.
+* Every line in the lineage is the loop's own search on the lineage's own weights (the k04
+  tree, the energy stage's surf, the rim tree line, the MC line); no demo or record data.
+* Held line: abegy_2 search 2's MC line (2,300 rows to d 50,070 = 12.39%; md5 80405d3a, keys
+  228c3fa3) with --demo-tau0 234, where abegy_3 left it (a checkpoint does not carry the
+  curriculum position). SELF_STATES=1 with that provenance.
+* Code: ab/share fea35b06 (v14; my recheck fix 25d3e1c2 and scoped bonus 368122ea inside).
+* Flags: ab7c_b14's own 162 tokens (wt/ab14b), minus --envs 1024 (box.py's resume passes it
+  itself), --obs-normal 1, --simba 1 (the checkpoint restores them) and --auto-spine-scratch,
+  plus the held line's three flags: 161 tokens. Everything else is v14 as it runs from scratch.
+  That includes async search, --auto-spine-delay 3e8 (counted from the resume, so no search
+  before +300M), patience 3e8 with patience-tau, the banked frontier, the recheck, and the
+  scoped bonus (the MC line is a depth line, so no bonus until an energy spine is held).
+* The weights were trained under v7 and then the abegy settings (unscoped bonus, ladder, sync
+  search). v14 differs in the novelty share cap, the scoped bonus and `1.0;E1.0`. The first
+  evals show how the policy takes the change.
+* box.py launch --resume --steps 1.5e9: the trainer stops itself 1.5B steps after the resume.
+  Watchdog with the harvest spec and pid file, tunnel 8631, the box released when the run
+  ends.
+
+### Reads
+
+* Per greedy eval on goalc_32 (d0 57,149): raw deepest %, the contact-banked median, and how
+  many of 9 are past 7.5% (over the x -1,015 wall), 12.5% (gate 6), 13.6% and 16%. Where the
+  episodes end.
+* The walk-back on the held line, and every later line.
+* Each search: trigger (quorum or patience), which stage handed the line back (tree, MC, GE
+  held / contact / E, energy stage, fallback), its end (d, position), and refusals.
+* October's gates past 12% on the old core (its own lines; for reading positions only):
+  - 12.5%: the U-turn climb at x ~-3,250..-3,490 up to z ~3,000-3,080, "energy again
+    (~500 u)";
+  - 13%: a fall catch under that climb, z ~2,933;
+  - 15.36%: an impact at (-1,965, -2,516, 2,991);
+  - 16%: a fall catch at x -2,050..-2,250;
+  - an impact before 18.57%;
+  - round 2 ended at 20.414%.
+
+### Predictions, stated now
+
+* The greedy re-crosses the wall within the first evals (9/9 at abegy_3's first eval). It may
+  dip once while the walk-back moves (the start collapses seen in abegy_2, abegy_3 and the
+  control).
+* The first search comes at >= +300M (the delay). Its tree or MC from the true start reaches
+  the climb's foot (12.4-13.4%). Whether a line goes up the climb depends on energy: if it is
+  energy-limited (October: ~500 u short), the energy stage is the stage that can hand back a
+  line there.
+* Likely stop: the 13% fall catch, or the climb itself within 1.5B.
+
+### Results (written after the runs)
+
+**Plainly: a WARM result on the fixed core. It is NOT a from-scratch v14 result.** The greedy's
+first finish came 7.30B steps after a resume from a 5.74B-step pb lineage. That lineage ran v7 +
+the band flags, then the abegy energy instrument, before v14's tokens were put on it. Every
+segment ran on code that contains the core table fix 6bd7f931 (checked: an ancestor of 01293a30
+and of fea35b06). Every line any segment held was the loop's own search on the lineage's own
+weights from the true spawn: no demo, record or human data at any point (SELF_STATES=1 with the
+provenance below). What v14 does on pb from scratch is ab7c_b14's question, not this run's.
+
+**The finish.** Verified by the operator at 15:28 UTC with the grader (score.py in wt/ab14b,
+clip-hull finish): traj_13040091136 = 6/9 finishes, best 64.27 s, score 114.524. My count from
+the recorder footers: 64.27, 64.37, 64.58, 64.86, 65.04, 65.46 s. The other three stopped at the
+61% stop (2) and at 6.6% (1, by the x -1,015 wall). The next two evals finished 1/9 each (64.26 s
+at 13.116B, 64.58 s at 13.191B; my count, not graded), with 5/9 back at gate 6 (a collapse,
+below). A first finish, not a consolidated one.
+
+**The lineage: steps, code, what ran, the line held (all the loop's own), the weights out.**
+
+* abpbc_1: 0 -> 4,447,010,816, FROM SCRATCH. Code ab/abpbc 01293a30 (= ab/yawabs c8595e54 +
+  the wave-10 config). v7 + the three band flags (--demo-front-temp 0.5 --demo-front-yaw-abs
+  0.066 --demo-front-ticks 40). Lines: its own searches (--auto-spine-scratch; run.json
+  demo_file null). Out: ckpt_latest at 4.447B, md5 a7b6c380, copied read-only (abpbc_1 itself
+  ran on as the w11 control).
+* abegy_1: 4,447,010,816 -> 5,012,193,280. Code 01293a30. The w11 energy instrument: abpbc_1's
+  tokens + --auto-spine-energy 150 + --demo-success-bonus 50 (unscoped) + the GE ladder
+  1.0,1.04;1.08;1.12 + sync search (delay 0, patience 1.5e8, timeout 4200). Held: abpbc_1's
+  k04 tree line at tau 0. Out: ckpt_latest at 4,991,221,760, md5 c866e906.
+* abegy_2: 4,991,221,760 -> 5,447,352,320. Code 01293a30, the same arm, holding abegy_1 search
+  2's energy-stage line (taught by hand; the old recheck had discarded it). The greedy cleared
+  the x -1,015 wall at 5.445B. Out: ckpt_final, md5 ab7ab147.
+* abegy_3: 5,447,352,320 -> 5,747,769,344. Code 01293a30, the same arm, holding abegy_2
+  search 2's MC line (2,300 rows to 12.39%, md5 80405d3a). Out: ckpt_latest at 5,739,905,024,
+  md5 34feb8f8.
+* abw16_1..4 (this wave): 5,739,905,024 -> 13,222,019,072 (the last save; last logged step
+  13,223,067,648). Code ab/share fea35b06 (v14, with 25d3e1c2 and 368122ea), v14's 161 tokens
+  as in the pre-launch section. Each continuation resumed the previous segment's ckpt_final
+  with the same tokens. The held line was swapped for the one the loop held at the end
+  (auto/current.json), starting at the walk-back's last row:
+  - abw16_1: 5.740 -> 7.240B, held abegy_2 k02's MC line at tau 234. Out: 62095f1c.
+  - abw16_2: 7.240 -> 8.741B, held abw16_1 search 1's tree line (2,177 rows, 21.0%, md5
+    68a39191) at tau 0. Out: d78f9f6c.
+  - abw16_3: 8.741 -> 11.001B, held abw16_2 search 1's tree line (5,340 rows, 56.3%, md5
+    789de43f) at tau 934. Out: d8f4cfa9.
+  - abw16_4: 11.001 -> 13.223B, held abw16_3 search 2's tree line (10,620 rows, 63.4%, md5
+    e8431e2f) at tau 9,879. Out: ckpt_latest 2a9e08f7 (13,222,019,072).
+  Each held line's md5 matches the bundled auto/k*/spine.npy it was copied from.
+
+**Boxes and money.**
+
+* RTX 5090 60765514 (Anhui, CN, $0.571/h, operator-approved): ready in 45 s, but `git clone`
+  from github.com timed out on port 443 on every try, and deploy_box.sh gave up after 42 min.
+  Released, $0.41; machine 140700 blocklisted (reason no_github). The worktree's offer_query
+  now excludes CN (`geolocation notin [CN]`).
+* RTX 5080 60770105 (Minnesota, $0.309/h): 09:49 to 15:39 UTC (349 min), $1.80, 369-389k
+  steps/s. Bundled first, released at 15:39:02 UTC, gone from vastai and from the fleet
+  registry, tunnel 8631 stopped.
+* Wave total $2.21, under the $2.5 box-cost stop. Account credit $13.01 at 15:46 UTC.
+
+**Stops: the pre-registered ones, then the operator's changes in order.**
+
+* Pre-registered: 1.5B steps (box.py --steps 1.5e9), budget $1, one box <= $0.35/h.
+* Before 09:49 UTC: a 5090 at $0.571/h approved (inside the 5090 cap). After it failed: "keep
+  w16 with your $0.55 stop" (the $1 less the 5090's $0.41 and a margin), plus the CN exclusion.
+* During abw16_1 (time not logged): run on past the 1.5B end, to ~8.74B in all. Stop earlier if
+  the greedy's best is flat for 1.0B steps or the credit falls under $12. Box stop $1.75.
+* After the 56.59% eval (11:23 UTC): continue as abw16_3 to 11.0B or to the first finish + 2
+  evals. The flat and credit stops kept; the box stop raised to $2.5 in total.
+* 13:10 UTC: the 11.0B cap lifted while the run keeps making new bests (abw16_4). Stops: flat
+  1.0B, box $2.5, credit $12.00, first finish + 2 evals. Extend the box before every deadline.
+* 13:30 UTC: the 1.0B flat clock runs from the LATER of the last new greedy best and the last
+  ADOPTED search line deeper than that best.
+* 14:57 UTC: the flat stop DROPPED. The 80.67% best was one episode, the banked median was
+  about 66%, and search 2's adopted 73.5% line lay between them. It would not have fired
+  anyway: the next best (82.99% at 12.587B) came 0.83B steps after the 80.67% one (11.757B).
+* The run ended on "first finish + 2 evals": the finish at 13.040B, evals at 13.116B and
+  13.191B, SIGTERM at 15:32:21 UTC.
+
+**The greedy from the true start.** Grader field goalc_32 (d0 57,149). Each row: the best raw %
+of 9, how many reach it, where they stop as (x, z) or (x, y, z), and what moved it.
+
+* 5.740B (the resume): 15.10%, 8/9 past 12.5%; stop: the 13% fall catch, z ~2,932.
+* 5.891B: 18.79%, 7/9 at 18.7%, stop (-78, 2,515). Training (no search before 6.04B).
+* 5.967-6.042B: 20.54%, 9/9 at 20.4%: October's round-2 catch, z ~2,380-2,405. Training.
+* 6.269B: 26.71%, 9/9 at 26.1-26.7%, far east (x ~3,480, z ~3,190). abw16_1 search 1's TREE
+  line (21.0%, adopted 6.151B), then training.
+* 6.420-6.495B: 29.21%, 8/9, (x ~2,770, z ~2,600). Training.
+* 6.571-6.873B: 44.40%, 9/9 at 44.0-44.2%, (x ~-1,055, z ~2,598). Training.
+* 6.948-7.175B: 47.20%: the ~47% catch (x ~-1,600..-2,600, z ~2,600). Training.
+* 7.618B: 53.61%, 9/9 at 50-53.6%. Training (abw16_2's search 1 still running).
+* 7.694B: 56.59%, 9/9 at 56.5%: October's gate 17 (the 56.6% shaft climb), z ~1,185-1,205.
+  abw16_2 search 1's TREE line (56.3%, adopted 7.657B).
+* 7.69-9.72B: a 2.0B-step plateau at 56.6-57.0% (single 61.3% episodes at 8.892B and 9.572B):
+  gate 17.
+* 9.798B: 61.41%, 8/9 at 61.2-61.4%: the 61% stop (x ~-1,810..-2,050, y ~2,420-2,640,
+  z ~2,363), before October's gate 18 (61.5% gap hop). abw16_3 search 1's MONTE CARLO line
+  (57.0%, adopted 9.243B), then training.
+* 10.931B: 64.77%, 2/9 at 64.7-64.8% (a fall from (-3,320..-3,420, 2,540-2,640, ~2,300) to
+  z ~2,065), 6/9 at the 61% stop. abw16_3 search 2's TREE line (63.4%, adopted 9.924B).
+* 11.153-11.455B: 66.34%, 6/9 at 66.0-66.3% at 11.455B (banked median 64.37%); a ledge at
+  (-3,320..-3,390, 3,050-3,470, z ~2,369): the 66% stop. Training.
+* 11.530-11.757B: single deeper episodes: 71.68% (-1,245, 2,910, 1,722), 78.46% (1,177, 1,319,
+  1,243), 80.67% (2,247, 1,643, 1,478); 5/9 at 71.7-78.5% at 11.681B (banked median 69.71%).
+  Training.
+* 11.832-12.512B: best 61.5-76.0%, banked median 12.4-64.4% (two collapses). abw16_4 search 1's
+  ENERGY line (59.5%, +227 u) adopted 12.146B; search 2's TREE line (73.5%) adopted 12.324B.
+* 12.587B: 82.99%, 4/9 at 82.9-83.0% at (2,130-2,150, 2,695-2,730, ~1,460), 56.4-56.5 s;
+  83.27% at 12.738B. Training on the 73.5% tree line.
+* 12.814B: 94.79% (1/9, at (678, 2,706, -709)); 3/9 at 92.6-92.9% (641-756, 2,686-2,899,
+  ~270). Training, now past the held line's end.
+* 12.889B: 94.82%, 5/9 at 94.79-94.82% (641-663, 2,707-2,744, -700..-713), banked median
+  94.79%: 2,800 u above the finish. Training; search 3 fires.
+* 13.040B: FINISH 6/9 (64.27-65.46 s), the episodes ending in the finish box (767-778,
+  2,688-2,695; last row z ~-3,430); 2/9 at the 61% stop, 1/9 at 6.6%; banked median 98.43%.
+  Training (search 3 still running, no line).
+* 13.116B, 13.191B: 1/9 finish each; 5/9 back at gate 6 (12.3-12.7%).
+
+**Searches (all async beside the training, v14's stages).**
+
+* abw16_1 search 1 (6.042B): tree, 2,177 states to 21.0%, adopted.
+* abw16_1 search 2 (6.269B): tree 26.13%, MC 26.1% after its cut, GE held / contact / E all
+  26.1%. The ENERGY STAGE fired: 23.89%, +186 u over the line. The fixed recheck discarded it as
+  stale (7/9 already cross d <= 43,596 with h >= 3,707).
+* abw16_2 search 1 (7.543B): tree, 5,340 states to 56.3%, adopted.
+* abw16_2 search 2 (7.694B): the tree ended in a fatal flight and was cut back to 49.3%; MC
+  missed the bar by 25 u (24,757 against 24,732); GE, rooted on the weaker tree line, reached
+  ~49.6%. The ENERGY STAGE fired again: 45.1%, discarded as stale (9/9 already cross it with
+  h >= 3,579).
+* abw16_3 search 1 (9.119B): Monte Carlo, 5,289 states to 57.0%, adopted.
+* abw16_3 search 2 (9.798B): tree, 10,620 states to d 20,922 (63.4%: past October's gates 18
+  and 19), adopted.
+* abw16_3 search 3 (10.931B, patience: 1.01B steps on the held line, whose end was then banned
+  as a dead end): cut by abw16_3's planned end at 11.001B. Its tree stage outlived the trainer
+  and finished at 13:51 UTC with a 71.26% line (d 16,424, 6,375 states). Nothing adopted it;
+  abw16_4 held search 2's 63.4% line.
+* abw16_4 search 1 (11.455B, 6/9 past the line; 1,949 s): tree cut back to its last contact
+  at 61.86%; MC cut at 64.38%, 8 u past the greedy frontier (the bar is 200 u); GE held 62.04%,
+  contact 62.21%, E roots held 61.21%, E roots contact no line. The ENERGY STAGE (roots before
+  the line's losses of -220, -59 and -53 u; a cell >= 150 u above the line's energy over
+  56.90-61.91%) found a line to 59.54% with h 2,732, +227 u over the policy's line, 5,258
+  states. ADOPTED at 12.146B as an energy spine (success only with h >= 2,657). The scoped
+  bonus paid for the first time at 12,146,201,600, 6.4B steps into the wave.
+* abw16_4 search 2 (12.210B, the ENERGY quorum: 5/9 cross d <= 23,224 with h >= 2,657): tree,
+  cut back to its last contact at d 15,126 (73.53%, 7,314 states). Adopted at 12.324B as a
+  depth spine (the bonus unpaid again).
+* abw16_4 search 3 (12.889B, 5/9 past the line, the greedy's median at 94.79%): tree 62.59%;
+  MC 9,700 states to 94.87% (45 u past the greedy, under the 200 u bar); GE held 63.08%,
+  contact 63.19%; GE stage 3 (energy roots) still running at the stop. No line. It outlived
+  the SIGTERM; I stopped it by PID at 15:38 UTC (ops, below).
+* In all: six lines adopted: TREE four (21.0%, 56.3%, 63.4%, 73.5%), MONTE CARLO one (57.0%),
+  ENERGY STAGE one (59.5%). Two energy lines were discarded as stale, correctly: the greedy
+  already crossed them with the energy. GE (held, contact, E roots) handed back nothing in the
+  four searches it ran in.
+
+### What it says
+
+* **The answer: yes, and to the finish.** v14's tokens carried this lineage's greedy from the
+  foot of gate 6 (13%) to the first greedy finish at 13.040B: +7.30B steps, ~5.5 h on one RTX
+  5080, 6/9. Gate 6 itself fell to training alone within 151M steps of the resume (18.8% at
+  5.891B, 20.5% at 5.967B), before the first search. The last 26.5% of the route (73.5% ->
+  100%) had no line: 0.72B steps of training after the 73.5% tree line took the greedy past
+  the line's end to the finish. Search 3's MC line (94.87%) came when the greedy was already at
+  94.8%.
+* **The gates that held it longest.** Gate 17 (56.6-57.0%) held for 2.0B steps (7.69-9.72B)
+  and broke after the MC line. The 61% stop (x ~-1,900, y ~2,500, z ~2,363) is the most
+  persistent gate of the run: from 9.798B on, 42 of 46 evals had episodes ending there, 150 of
+  414 episodes (36%), and 2 of the 9 in the finishing eval. A 66% ledge held from 11.15B to
+  12.5B. Past 73.5%, the stops (83%, 92.7%, 94.8%) each held for one to three evals.
+* **The energy stage and the scoped bonus.** The stage fired in three searches. Twice its line
+  was discarded as stale (correctly, by the 25d3e1c2 recheck); once it was adopted (59.5%), the
+  only line search 1 had: tree, MC and GE were all under the bar. The scoped bonus was unpaid
+  for 6.4B steps (depth lines), paid for 178M steps on the energy line, and unpaid again from
+  12.324B. Whether the energy line mattered for the finish cannot be separated in one run: its
+  quorum fired the search whose tree line (73.5%) the greedy then walked to the finish.
+* **Collapses.** In 9 of the 89 evals from 6.571B on, the banked median was back at ~12.1-12.4%
+  (most episodes stopping at gate 6 again): 7.92, 9.572, 9.647, 10.025, 10.855, 11.908, 12.134,
+  13.116 and 13.191B. Each came while a walk-back was on a long line's far rows, and the greedy
+  came back within one or two evals each time (the start collapse of abegy_2, abegy_3 and the
+  control). Both evals after the first finish are collapses (5/9 at gate 6, still 1/9
+  finishing), so the finish rate is not yet stable.
+* **The predictions.** Right: the greedy re-crossed the wall at once (8/9 past 12.5% at the
+  resume eval); it dipped while the walk-back moved (nine times, not once); the first search
+  came at +302M. Wrong: the first search's tree went to 21.0%, not to the climb's foot, because
+  training had already passed it; the energy stage was not the stage at the climb (training
+  climbed it; the stage's one adopted line came at 59.5%); and the "likely stop" (13% catch or
+  the climb within 1.5B) was 47.2% within 1.5B.
+* **Caveats.** Warm, one seed, one box. This shows that v14's mechanisms can carry this
+  lineage's weights to the finish. It does not show that v14 from scratch reaches gate 6
+  (ab7c_b14's question), nor which of v14's changes were needed: these weights also learned
+  under v7 and the abegy settings. The finishing eval's own weights are not on disk (below).
+
+**Bundle.** ~/ar_m2/runs/abw16/ (316 MB). For abw16_1..4: the launch logs, run.json,
+progress.csv, every greedy eval (100 files, traj_*.jsonl.gz), auto/current.json, and every
+search's logs, spines + keys and summaries. 218 files, md5 = box for each, against a manifest
+made on the box (bundle_md5.txt; BUNDLE OK at 15:38 UTC). The trajectories were gzipped after
+the check, and each decompresses to its manifest md5 (100/100). Checkpoints (steps read from
+each file's pickle opcodes; nothing unpickled on the droplet):
+* ckpt_13001818112.pt, md5 71833210: the 13.0B milestone, 38M steps BEFORE the finishing eval;
+* ckpt_keep_13110870016.pt, md5 03aa7a21: a copy of ckpt_latest made at 15:27 UTC, 71M steps
+  after it;
+* ckpt_latest.pt, md5 2a9e08f7, step 13,222,019,072: the last save. The SIGTERM stop writes no
+  ckpt_final.
+The 13.040B weights themselves are gone: the trainer keeps only ckpt_latest between milestones,
+and it was overwritten before the stop. Whether the 13.0B milestone finishes is unchecked (the
+box was released). abw16_1..3's ckpt_final (62095f1c, d78f9f6c, d8f4cfa9) were not kept.
+
+**Ops (generic, none built).**
+
+* The trainer's exit does not stop its async search. atexit kills auto_spine.py only on a
+  normal exit, and not its beam / GE child: abw16_3's tree stage ran ~2.5 min past that
+  segment's end. A SIGTERM stop runs no atexit at all: abw16_4's search 3 and its GE child
+  ran on until I killed them by PID 6 min later, and the first bundle pass caught ge3.log
+  changing under the md5 check (1 mismatch; it passed after the kill). A fix candidate: start
+  the search in its own session and kill its process group on exit and on SIGTERM.
+* At 13:53:09 UTC a continuation re-registered the watchdog from the rent's created + hours: a
+  deadline 63 min in the past, for 3 s until the extend. The box survived. My script now
+  re-registers from the registry's current deadline.
+
+## 2026-11-15 21:15 UTC: PRINCESSBURGLAR FINISHES FROM SCRATCH WITH RECIPE v14 (first greedy finish 17.29B, best 64.79 s) - ONE RECIPE FINISHES ALL SEVEN MAPS FROM SCRATCH
+
+Run `ab7c_b14`: recipe v14 (code ab/share fea35b06, which contains the core table fix 6bd7f931 and
+the clip-hull finish rule; pre-launch f811242a) from scratch on surf_princessburglar_b26, seed 0, one
+RTX 5080 (box 60637836), launched 08:25 UTC. No warm start, no demo, no record data; every line the
+curriculum held was the loop's own search from the true spawn. No operator action changed its
+training: the only changes were to its CUT (a283a8da, 16:52 rule note in the status log, below).
+Finishes from the grader (autoresearch/score.py run in wt/ab14b; a finish counts only inside the
+finish trigger's clip hull).
+
+### Result
+
+| eval step | finishes | best time | grader best / median |
+|---|---|---|---|
+| 17,213,947,904 | 0/9 | - | 93.6% / 83.6% |
+| **17,289,445,376** | **3/9** | 65.15 s | 100% / 12.5% |
+| 17,364,942,848 | 2/9 | 65.27 s | 100% / 12.6% |
+| 17,440,440,320 | 5/9 | 64.81 s | 100% / 100% |
+| 17,515,937,792 | 4/9 | 65.05 s | 100% / 66.7% |
+| 17,591,435,264 | 1/9 | 65.15 s | 100% / 28.6% |
+| 17,666,932,736 | 5/9 | **64.79 s** | 100% / 100% |
+
+* First greedy finish at 17,289,445,376 steps; 20 of 54 greedy episodes finish over the six evals
+  from it; best 64.79 s (our clock, 7.667 ms ticks). The warm v14 instrument's best was 64.27 s
+  (45773829). Stopped by its cut (the first finish + 5 evals) at 17,732,468,736 (21:14 UTC).
+* The way there (grader best): room exit ~1.96B; 3.2% to 4.6B; 6.5-6.9% at the x -1,005 wall from
+  4.98B to 9.36B; 21.4% at 9.59B (search 8's energy line + search 9's Monte Carlo line; a283a8da);
+  26.4% (10.72-11.63B); 43.7% (12.38B, after search 14's beam line); 47.4% (13.82B); 56.6% at gate 17
+  from 14.27B (the shaft climb; held 2.1B steps, as in the warm run); 61.6% (16.38B) -> 65.9%
+  (16.61B) after search 18's beam line was walked back to the spawn; 78.1% (16.99B), 83.3%
+  (17.14B), 93.6% (17.21B), finish 17.29B. 22 searches; the lines it held came from the tree/beam,
+  Monte Carlo and energy stages; several energy lines were discarded as stale by their own rule.
+* Cut changes, all said before they applied: 15:18 UTC the fixed 12B cut was moved after the 21.4%
+  read to "first finish + 5 evals, or 2.0B flat, or the credit reserve" (a283a8da); the flat clock
+  used a 0.1-point threshold for a new best and restarted at an adopted deeper line (as for U's
+  instrument, 13:30 UTC); neither fired.
+
+### RECIPE v14 FINISHES ALL SEVEN MAPS FROM SCRATCH WITH ONE LIST
+
+| map | first greedy finish | best time |
+|---|---|---|
+| petrus | 302.5M | 30.10 s |
+| celestial | 680.0M | 42.81 s |
+| blue200 | 982.0M | 12.14 s |
+| cannonball | 2,416.4M | 78.21 s |
+| unitfarmer2 | 3,095.9M | 37.41 s |
+| sidistic | 4,001.9M | 120.07 s |
+| **princessburglar** | **17,289.4M** | **64.79 s** |
+
+* The seven runs' recipe lists are byte-identical (158 tokens, md5 6e2a72ca over the list without
+  --maxvel); only --maxvel follows the map (3500 unitfarmer2 and princessburglar, 4000 the rest).
+  Same code, fea35b06, in all seven (each worktree differs from the others only in
+  autoresearch/config.json: map, field, start, maxvel, offer query). One seed per map, from scratch,
+  champion-free (CLAUDE.md sections 0 and 0b), every finish from the grader.
+* Caveats: one seed per map; princessburglar's finish rate is not yet stable (1-5 of 9 per eval, with
+  start collapses between); times are on our clock from spawn; no human-record comparison is made here.
+
+## 2026-11-15 21:18 UTC: ab7c_b14 bundled and released; no box is up
+
+* BUNDLE OK (md5 = box for every checkpoint, run.json, progress.csv, the launch log, the 235 evals and
+  the search spines): ~/ar_m2/runs/ab7c/ab7c_b14 (evals gzipped after the check; their pre-gzip md5s in
+  traj_md5_before_gzip.txt), ckpts_b14 (19 checkpoints: the 1B milestones to 17.0B, ckpt_latest and
+  ckpt_keep_finish.pt, both md5 91461827 = the weights after the 17.667B eval, 5/9 finishing; the
+  SIGTERM stop writes no ckpt_final), auto_b14 (all search lines and logs).
+* Box 60637836 destroyed at 21:16:48 UTC (box.py release); vastai lists 0 instances, the fleet
+  registry 0 rows; tunnel 8637 stopped. Credit $35.88 at 21:18 UTC.
+
+## 2026-11-15 21:36 UTC: CORRECTION to 45773829 - the warm v14 finish was NOT our first real princessburglar finish
+
+* 45773829 said: "Every earlier princessburglar finish of ours is sim-only (the 128-entity table bug, fixed
+  6bd7f931); this is the first on the fixed core." That is wrong, and I repeated it to the user. The
+  corrected-core fork-and-flush lineage (pbfr, 2026-10-29, warm from the old-core incumbent r38) finished
+  on the fixed core: first real greedy finish 2/9 at 69.26 s at 68,837M lineage steps (12:42 UTC), 9/9 at
+  66.62 s the same day, 9/9 at 64.15 s after expert iteration (pbfr1b2), and the expert loop pbEXIT3 reached
+  a 9/9 policy at 62.108 s (r15); the user reproduced its doorway staircase in CS 1.6 (legal). Sources:
+  ~/meta_analysis/reports/princessburglar.md sections 3-4 and 10, ~/ar_pb/wt/b2/autoresearch/NOTES.md 4548.
+* What stands: the sim-only finishes are the OLD-core ones (before 6bd7f931). The v14 results of today are
+  the first princessburglar finishes on the fixed core by ONE unchanged recipe: from scratch (c1d4d88e,
+  17.29B) and the warm instrument (45773829, 13.04B). They are slower than the pbfr / pbEXIT3 policies
+  (64.79 s and 64.27 s vs 64.15 s and 62.108 s), which had the expert loop's speed training on top.
+* Cause: I read CLAUDE.md's "EVERY princessburglar finish before the fix" as "every earlier finish".
+
+## 2026-11-15 22:02 UTC: PRE-LAUNCH - recipe v14 unchanged on surf_za_loop from scratch (abzl_1), the first map v14 was not developed on
+
+The first test of recipe v14 on a map it was not developed on. Written before the launch.
+
+### The question
+
+Recipe v14 finishes all seven development maps from scratch with one list (c1d4d88e). Those maps were
+also the testbed v1-v14 were chosen on. surf_za_loop was never run by any v-recipe: does the same list
+finish it from scratch with no change but the map?
+
+### The run: `abzl_1`
+
+* Recipe v14 unchanged: the 158 tokens of every v14 run (md5 6e2a72ca over the list without --maxvel)
+  + `--maxvel 3500`, the value the za_loop program ran this map with (its server physics; uf2 and pb
+  use the same). Code ab/share fea35b06; worktree ~/ar_m2/wt/abzl, branch ab/abzl 0e79ef6e (config
+  only: map, field, start_d 6,361.8, time cap 900 s, maps tarball zl_maps.tar.gz md5 9c633af8). Launch
+  extra unchanged (`--auto-spine-mcts-args '--mcts-mix-rule sib --mcts-mix-floor 0.05
+  --mcts-mix-horizon 256 --mcts-mix-warm 2'`). From scratch, seed 0, no warm start, no demo; every
+  curriculum line is the loop's own search.
+* Kept as v14 has them, said here because the za_loop program changed them for this map: v14's tick
+  (`--tick-ms 7.63`, realised 7.667 ms; the program ran 7 ms, the record's frame time) and v14's
+  episode cap (`--ep-ticks 30000` = 230 s at 7.667 ms; the program ran 130,000 ticks = 910 s). The
+  record (krs) is 450.46 s on our clock (491.65 s listed); the program's policies finished in
+  130-170 s, under the cap; an early policy that needs longer than 230 s to pump its way up cannot
+  finish inside it.
+* Box: one RTX 5080 / 4080S / 4080 (<= $0.45/h), watchdog with the harvest spec and pid file,
+  dashboard tunnel :8645.
+
+### The reference: the za_loop fork-and-flush program (2026-10-31 to 11-02)
+
+* One lineage (zlr1b4 -> zlr2b1 -> zlr3b2), from scratch, with the recipe changed every round by four
+  agents and by hand: energy-stall timers, per-call energy shaping, a GE line as the first spine,
+  --auto-spine, a death charge, --ratchet-contact, --front-contact, then energy-ranked policy beams
+  and a second backward curriculum on a finishing line (--finish-line). First greedy finish at
+  12,431M lineage steps (1/9, 168.25 s), 9/9 at 13,564M (143.76 s). The expert loop after it: search
+  line 125.405 s, policy r14 93% at a 135.46 s finishers' mean. Source:
+  ~/meta_analysis/reports/za_loop.md sections 3-4 and 9.
+
+### Reads, cut and budget (fixed now)
+
+* Reads: the greedy grader % (score.py run in wt/abzl), which loop the greedy climbs, the searches
+  (stage, where each line ends), the energy height reached; finishes only from the grader.
+* Cut: the first greedy finish + 5 evals; or no new grader best (>= 0.1 point) for 2.0B steps,
+  counted from the later of the last new best and the last adopted deeper line, and not before
+  4.0B; or 20B steps (1.6x the program's 12.43B lineage).
+* Budget: about $0.35-0.45/h, 20B steps about 14 h, about $6; credit $35.88 at 21:55 UTC, reserve $10.
+* CPU smoke of the complete command line (the launcher pins + 160 tokens + the launch extra, za_loop,
+  40,960 steps, wt/abzl): done, no error; "finish: any of 5 trigger models *15-*19" read from the map.
+
+## 2026-11-15 22:38 UTC: abzl_1 grader config fixed (measurement only); za_loop v14 at 10% by 0.6B
+
+* The za_loop config was built from the unitfarmer2 one and kept its `start_d_span` [30,647.5,
+  30,660.0], which only autoresearch/score.py reads: it REJECTED every za_loop eval ("not the map
+  start"). The span is removed (za_loop has one spawn, start_d 6,361.8; the za_loop program's config
+  has none): ab/abzl bf229355, config only. The trainer does not read the key; the run is unchanged.
+* Grader best (median): 0.6% (151M), 3.4% (227M), 6.5% (302M), 9.0% (378M), 9.7% (529M), 10.2%
+  (604M), 10.1% (680M). The greedy climbs about 530 u, then falls into the bottom teleport (z -4,000)
+  at t 11-18 s. Search 1 (302M) was stale by 135 u. Novelty is about 85% of the return below the 10%
+  knee (int 9.7 of rew 11.5 per episode). The za_loop program at the same depth: 10.85% at 302M and
+  24.03% at 529M (the first loop climbed, on a Go-Explore line taught as a spine).
+
+## 2026-11-15 22:49 UTC: PRE-LAUNCH (sub-agent P) - recipe v15 candidate = v14 + --ratchet-contact 1, from scratch on petrus (abk1_1)
+
+P wrote this before the 22:48 UTC launch; committed here after it, unchanged.
+
+Sub-agent P, wave 17: recipe v15 candidate = v14 + `--ratchet-contact 1`, from scratch, one seed,
+one map at a time (the user, via the operator, 2026-11-15: "run the contact rule on other maps.
+Start with simple one."). Petrus first; celestial and blue200 only if petrus finishes.
+
+### Pre-launch (written before the petrus launch)
+
+* Recipe v15 candidate is v14 plus 2 tokens.
+  * v14: 158 tokens + `--maxvel` per map, md5 6e2a72ca without --maxvel (space-joined), as in
+    c1d4d88e.
+  * v15 = v14 + `--ratchet-contact 1`: 160 tokens without --maxvel (md5 1c3427b4), 162 with it.
+  * What the rule does: the race ratchet pays a record only on ticks where the map holds the
+    player up - walkable ground, or a surfable face pushing back (vz gives back more than one
+    gravity step). A flight over open air is paid at the landing that reaches it.
+  * za_loop's October program needed it; it was never run on another map, and v14 lacks it.
+* Builder: abl/launch/mkcfg_v15.py (mkcfg_v14 + the 2 tokens, asserts 162) and mk_wave17.sh
+  (code origin/ab/share fea35b06).
+* Petrus run abk1_1: branch ab/abk1 4768b60c (config only), worktree ~/ar_m2/wt/abk1.
+  * The first 160 tokens are byte-identical to v14's petrus config (ab14p).
+  * --maxvel 4000; launch extra unchanged (`--auto-spine-mcts-args '--mcts-mix-rule sib
+    --mcts-mix-floor 0.05 --mcts-mix-horizon 256 --mcts-mix-warm 2'`).
+* Grader config checked: map maps/surf_petrus_lite.bsp, field goalc_32, start_d 35,940,
+  start_d_span [35,916, 35,940]. These equal ab14p's and the fix round's fxpet_cfg.json; every
+  other config key equals ab14p's.
+* CPU smoke of the complete line (92 launcher pins + 162 tokens + the launch extra,
+  abl/smoke/full_smoke_v1.py):
+  * rc 0 over 40,960 steps;
+  * the trainer prints the contact rule, and the step line carries its read-out (`rc` / `all`
+    / `paid`);
+  * it ran on unitfarmer2's map, because --obs-normal needs a face-id map that petrus,
+    celestial and blue200 do not have baked on the droplet, and that bake needs a GPU.
+* Box: one RTX 5080/4080-class at <= $0.45/h through ab_w2_retry.sh. The watchdog is registered
+  with the harvest spec and pid file, the dashboard runs on the box, tunnel :8646.
+* Cut: the first greedy finish (autoresearch/score.py in wt/abk1) + 2 evals, or 1.0B steps
+  (3x v14's petrus first finish, 302.5M).
+* Reference v14 petrus (ab14p): first greedy finish 302.5M, best 30.10 s.
+* Budget: <= $4 for the whole wave, at most 2 of my boxes at once (fleet cap 5; 1 live at
+  launch). Credit $35.61 at 22:45 UTC, reserve $10.
+* Read-outs:
+  * the first finish step and the best time against v14;
+  * the training return and the novelty share;
+  * the contact read-out: a surf map whose paid record stalls far behind the all-state record
+    would say the contact test misses surf faces.
+
+## 2026-11-16 01:14 UTC: FINAL (sub-agent P) - v15 candidate = v14 + --ratchet-contact 1 is NOT better than v14 on petrus, celestial, blue200; v14 kept
+
+P's body from its petrus result on (its first pre-launch section is 27333233). The "Pre-launch 2"
+section was written before the celestial and blue200 launches and is folded only now.
+
+### Petrus v15 (abk1_1): FINISHES, at 2.75x v14's step
+
+* Box 60847417 (RTX 5080, $0.387/h, South Carolina), launched 22:48 UTC; stopped by pid at
+  1,010.3M (23:33 UTC) at its cut (first finish + 2 evals = the 982.0M eval). Bundle
+  ~/ar_m2/runs/abk1 (abk1_1, ckpts_1, auto_1; BUNDLE OK). Box kept for celestial.
+* Greedy evals (score.py in wt/abk1): 20.3% (76M), 23.2%, 22.8%, 22.4%, 22.4% (378M),
+  45.4% (453.5M), 45.6%, 45.6%, 49.0% (680M), 81.9% (755.5M), FINISH 3/9 at 830,996,480
+  (33.63 s), 5/9 (32.78 s), 7/9 at 982.0M (32.26 s). Best 32.26 s.
+* v14 on the same map, code, seed and card class (ab7c_p14, graded the same way): 37.5% (76M),
+  63.7% (151M), 99.9% (227M), FINISH 7/9 at 302.5M (31.03 s), then 8, 5, 2, 8, 6, 5 of 9; best
+  30.10 s. v15 first finish 2.75x later, best 2.16 s slower.
+* Where v15 lost the time:
+  * 151-378M: 9 of 9 greedy episodes die at 22% at about (1,000, 2,000, z -470), around 10 s
+    in. That is a jump onto a ledge ~150 u higher at (850, 2,850): v14's episodes take off
+    there (vz +385) and land at z -208. v14's 227M eval has 1 of 9 at that spot and 8 of 9
+    past it, with no search line held.
+  * v15 left it only through the loop: search 1 (424.7M, tree, 2,426 states, end d 22,265 =
+    38%) gave eval 45% at 453.5M.
+  * 453.5-604.5M: 8 of 9 end at a fail spot at 45.6% (-3,100, -1,830, z -770) until search 2
+    (570.4M, tree, 2,992 states, end 48%). Then 49.0%, 81.9% and the finish.
+* The contact rule does count surf faces on petrus.
+  * Per ended training episode, the paid (contact) record trailed the all-state record by
+    0.3-1.4 points on average per 250M bin (e.g. 22.3/29.3% vs 22.5/29.3% at 279M,
+    87.3/97.2% vs 88.3/99.9% at 803M); the largest gap in any iteration was 1.8 points.
+  * 64-87% of ended training episodes per 250M bin were paid some contact progress (as low as
+    22% in single iterations).
+* Novelty per training episode 0.19-0.27 against a return of 10-11 (about 2%, as v14's petrus);
+  the share cap never engaged (m 1). Training win rate 35-39% at 0.89-0.99B.
+* One seed. The slowdown is consistent with paying a flight only at its landing: the 22% gate
+  is a jump whose airborne approach the all-state ratchet pays tick by tick and the contact
+  ratchet pays at once on landing, or not at all when the jump falls short.
+
+### Pre-launch 2 (written before the celestial and blue200 launches)
+
+* Petrus finished, so the two planned air-heavy maps follow, recipe unchanged (v15 candidate,
+  code fea35b06, launch extra unchanged, seed 0, from scratch); bus post 20261115T233410Z.
+* celestial, run `abk1_cel`: box.py names a run after the box's agent, so not abk2_1 as the bus
+  post said; worktree and branch ab/abk2 029d596d (first 160 tokens = v14's ab14l).
+  * --maxvel 4000; grader start_d 61,052, span [61,052, 61,220] (= ab14l).
+  * On the petrus box 60847417, redeployed and extended 2.3 h; the watchdog was re-registered
+    with harvest + pid until 01:54 UTC. Tunnel :8646. Launched 23:35 UTC, record gate passed.
+  * Cut: first greedy finish + 2 evals, or 2.0B (3x v14's 680.0M). v14: 680.0M, best 42.81 s.
+* blue200, run `abk3_1`: worktree and branch ab/abk3 d6e22099 (first 160 tokens = v14's ab14w).
+  * --maxvel 4000; grader start_d 2,672, span [2,506, 2,840] (= ab14w).
+  * Planned: a second RTX 5080/4080-class box at <= $0.45/h for 3.2 h, watchdog + harvest + pid,
+    tunnel :8647.
+  * Cut: first greedy finish + 2 evals, or 3.0B (3x v14's 982.0M). v14: 982.0M, best 12.14 s.
+* CPU smokes of both complete lines (92 pins + 162 + extra): rc 0 over 40,960 steps each (on
+  unitfarmer2's map; the face-id bake for these maps needs a GPU).
+* Budget so far: petrus about $0.30; with these two about $2.5 of <= $4.
+
+### Celestial v15 (abk1_cel): FINISHES, at 2.44x v14's step
+
+* Run: on box 60847417 (the petrus box), launched 23:35 UTC.
+  * Stopped by pid at 1,854.4M (00:55 UTC), its cut: first finish + 2 evals = the 1,812.5M
+    eval.
+  * Bundle ~/ar_m2/runs/abk1 (abk1_cel, ckpts_cel, auto_cel; BUNDLE OK).
+  * Box released 00:58 UTC and gone in vastai; tunnel stopped.
+* Greedy evals (score.py in wt/abk2):
+  * 1.6% (0.5M), 7.1%, 28.8%, 42.9%, 56.1% (302.5M), 75.5% (378.0M);
+  * then 75.0% at every eval to 1,133.0M, except 78.4% (680.0M) and 83.5% (1,057.5M);
+  * 98.8% (1,208.5M), then 99.0-99.5% to 1,586.0M;
+  * FINISH 1/9 at 1,661,468,672 (49.83 s), 0/9 at 1,737.0M, 2/9 at 1,812.5M (48.48 s).
+  * Best 48.48 s.
+* v14 on the same map, code, seed and card class (ab7c_l14, graded the same way):
+  * 75.0% from 302.5M, 82.9% at 453.5M;
+  * FINISH 4/9 at 680.0M (45.86 s); 4/9, 0/9, 0/9, then 4/9 at 982.0M (43.37 s);
+  * the ledger's v14 best is 42.81 s.
+  * v15's first finish came 2.44x later, and its best time is 5.67 s slower.
+* Where v15 lost the time. Both runs stall at the same two places, and the way past each one is
+  a flight.
+  * The 75% gate: the surfed route ends on a dead-end platform at about (6,700, -6,415, z
+    -2,400), d ~15,300, reached at ~33.7 s. Both runs' 75.0% plateaus are episodes stuck there.
+    * The way on: turn back until d rises to ~18,000, then take a 2.7-3.9 s flight at
+      2,150-2,450 u/s. Every episode past the gate in either run did this 6-19 s after its
+      record of ~15,290 on the platform.
+    * A good flight lands at d 12,300-12,700, z ~-4,200; a bad one ends in the air at z ~-3,160,
+      after 415-540 u of d below the platform's record.
+    * v14: 7 of 9 on the platform at 378.0M; at 453.5M, 2 of 9 past (the other 7 died earlier).
+    * v15: 7 of 9 on the platform at 1,133.0M; at 1,208.5M, 3 of 9 landed past it and 4 ended
+      in the air.
+    * Only new records pay. The all-state rule pays a failed flight its 415-540 u below the
+      record; the contact rule pays nothing until a flight lands.
+  * The finish is a rising flight into the trigger.
+    * v15: from the takeoff at about (5,970, 6,580, z -4,480), d 1,350-1,520, at
+      2,460-2,530 u/s; it reaches the trigger at z ~-3,430 while still climbing (vz +720).
+    * v14: from an earlier takeoff, d 2,920-3,020, at ~2,390 u/s; it reaches the trigger at z
+      -2,860 to -3,110, vz +340 to +360.
+    * Search line 1 ends at the takeoff in both runs: v15 at 417.9M (beam, 7,316 states, end
+      d 1,304); v14 at 421.0M (beam, 6,287 states, end d 1,297).
+    * v15's misses fall short of the trigger in the air. In the 1,510.5M eval they take off
+      from the same spot at 280-1,250 u/s and peak 600-1,260 u short of it. In the 1,812.5M
+      eval they peak 420-540 u short.
+    * In the code (rewards.py, sup = contact & ~ended), an ended row never moves the paid
+      record. So a flight that ends in the trigger is paid by the success bonus alone, where
+      the all-state ratchet pays its approach tick by tick.
+* The contact rule counts celestial's surf faces.
+  * Per ended training episode, the paid record trails the all-state record by 0.5-0.9 points
+    on average in every 250M bin; the largest gap in any iteration is 2.4 points.
+  * 45-73% of ended training episodes are paid some contact progress.
+* The novelty share sat at the `--int-share-max 0.25` ceiling from 500M to the cut.
+  * It was capped in 289 of 477 iterations at 250-500M, then in every iteration from 500M to the
+    cut, with m 0.26-0.44 (share mean 25.0-25.1%).
+  * v14 on celestial (ab7c_l14) was capped in 204 and 114 of 477 iterations at 250-750M, 4 at
+    750-1000M, and none after its finishes (share 12-13%).
+  * Under the contact rule the paid extrinsic return is smaller, so uncapped novelty would have
+    taken a much larger share. On petrus and blue200 the share was 2-3% and 0% in both recipes.
+* The training win rate was 0% until 1.25B, then 0.9-3.1%.
+* Search 2 (1,057.5M) ran for 2,002 s beside the training. Its energy spine was discarded as
+  stale at 1,815.6M.
+
+### Blue200 v15 (abk3_1): FINISHES, one eval before v14
+
+* Run: box 60856189 (RTX 5080, $0.309/h, Minnesota), launched 00:19 UTC.
+  * Two earlier rents failed and were destroyed: machine 57939 stayed `loading` past 330 s, and
+    machine 150794 (RTX 4090) failed deploy_box.sh's GPU health check. Both are blocklisted on
+    ab/abk3 675d62bf.
+  * Stopped by pid at 1,105.7M (01:05 UTC), its cut: first finish + 2 evals = the 1,057.5M
+    eval.
+  * Bundle ~/ar_m2/runs/abk3 (abk3_1, ckpts_1, auto_1; BUNDLE OK).
+  * Box released 01:06 UTC and gone in vastai; tunnel stopped.
+* Greedy evals (score.py in wt/abk3):
+  * 17.2% (0.5M), then 38.6-42.9% at every eval from 76.0M to 831.0M;
+  * FINISH 9/9 at 906,493,952 (15.06 s), 9/9 at 982.0M (14.80 s), 9/9 at 1,057.5M (14.05 s).
+  * Best 14.05 s.
+* v14 (ab7c_w14, graded the same way):
+  * 61.2-66.8% at every eval from 76.0M to 906.5M;
+  * FINISH 9/9 at 982.0M (13.13 s), 9/9 at 1,057.5M (12.86 s), 8/9 at 1,133.0M (12.21 s);
+  * the ledger's v14 best is 12.14 s.
+  * v15 finished one eval earlier (0.92x v14's step), and its best time by first finish + 2
+    evals is 1.84 s slower.
+* The plateaus differ, and the difference is a death dive.
+  * Both runs' greedy dies at the same takeoff, about (1,450, -530, z 420-470), d ~1,750-1,800.
+  * v14 at 906.5M: 9 of 9 leave it at 645-720 u/s and fly 1.13-1.27 s toward the goal, d
+    ~1,780 -> 975-1,085, then end in the air at z ~275. The all-state ratchet pays those
+    ~750 u of d.
+  * v15 at 831.0M: 9 of 9 leave it (one from 370 u further along) at 501-634 u/s and are down
+    at z ~293 within 0.4-1.1 s, min d 1,667-1,766. The contact rule pays nothing for a flight
+    that never lands.
+* Search 1 found the same line in both runs, a line to d ~108: v15 at 450.4M (beam+ge, 7,054
+  states) and v14 at 465.6M (beam+ge, 8,632 states). The finishing route takes 12-17 s.
+* The two recipes enter the finish differently.
+  * v15: all 27 finishing episodes enter on contact (the last contact is within 0.1 s of the
+    end, at d 0), at 354-729 u/s.
+  * v14 (982.0-1,133.0M): its finishers take a last flight of 0.1-0.7 s from d 44-436, at
+    784-945 u/s.
+  * This is consistent with the contact rule paying no shaping for a final flight into the
+    trigger. One seed.
+* The contact rule counts blue200's surf faces.
+  * The paid record trails the all-state record by 0.1-1.8 points on average per 250M bin; the
+    largest gap in any iteration is 4.9 points, at 500-750M.
+  * 92-99% of ended training episodes are paid some contact progress.
+* Novelty is 0.0-0.4 per episode against a return of 23-119 (a 0% share; v14 also 0%). The cap
+  never engaged. The training win rate was 0% at 0-250M, then 9%, 56%, 71% and 95% by 250M bin.
+
+### Verdict: v15 (v14 + `--ratchet-contact 1`) is not better than v14 on these three maps
+
+All runs are one seed, from scratch. "+2" is the best time by the first finish + 2 evals.
+
+| map | v14 first finish | v15 first finish | v15/v14 | best by +2: v14 / v15 |
+|---|---|---|---|---|
+| petrus | 302.5M (7/9) | 831.0M (3/9) | 2.75x | 30.34 / 32.26 s |
+| celestial | 680.0M (4/9) | 1,661.5M (1/9) | 2.44x | 44.62 / 48.48 s |
+| blue200 | 982.0M (9/9) | 906.5M (9/9) | 0.92x | 12.21 / 14.05 s |
+
+* **First finish.** v15 is 2.4-2.75x later on two maps. On the third it is one eval earlier,
+  which is inside the gate noise this file documents.
+* **Time.** At first finish + 2 evals, v15 is 1.8-3.9 s slower on all three maps.
+* **Contact is counted on surf faces on all three maps.** Per 250M bin, the paid record trails
+  the all-state record by at most 1.8 points on average. The largest single-iteration gap is
+  4.9 points (blue200).
+* **Where it costs.** Every slowdown sits at a flight. The all-state ratchet pays a flight as it
+  goes; the contact rule pays only at a landing.
+  * The flights: petrus's jump onto a ledge at 22%, celestial's turn-back flight at 75%, and
+    celestial's rising flight into the trigger.
+  * Under the contact rule, a flight that ends in the air pays no shaping. That covers both a
+    fall and an entry into the finish trigger, because an ended row never moves the paid
+    record.
+* **Where it helps.** It stops paying death dives. Blue200's v14 plateau (61-67%) was a 1.2 s
+  dive to the death floor; v15's plateau sits at the takeoff (39-43%). This did not change when
+  the map was first finished.
+* **Side effect.** On celestial the novelty share stayed at the 25% cap from 500M to the cut
+  (m 0.26-0.44). The cap held it there, so `--int-share-max 0.25` did its job.
+* **Recommendation.** Keep v14 as the recipe; do not adopt v15. The contact rule remains a fix
+  for maps like za_loop, where October needed it.
+  * If it is kept for such maps, one generic change would remove the finish-trigger part of its
+    cost: pay the pending flight when an episode ends in the trigger. Not built, not tested.
+* **Cost.** About $1.17 of <= $4.
+  * Petrus + celestial box: 2.20 h at $0.387/h = $0.85.
+  * Blue200 box: 0.82 h at $0.309/h = $0.25.
+  * Two failed rents: $0.06.
+  * Credit was $33.53 at 01:08 UTC (fleet-wide).
+  * No box of mine is up. Tunnels 8646 and 8647 are stopped. The operator's 60843051 is the only
+    live instance.
+
+## 2026-11-16 03:23 UTC: abzl_1 (v14 on za_loop) plateaus at ~26-28%; the cut moves to 10B on the user's word; the missing-ingredient study starts
+
+* Grader best 28.0% at 3.47B; every eval from 3.32B to 7.32B reads 25.7-28.0% (median 24.7-27.5%).
+  The za_loop program at the same steps: 57.4% (1.09B), 64.7% (4.03B), 98.3% (11.1B), first finish
+  12.43B. Searches 5 (beam, 3.96B), 6 (Monte Carlo, 5.66B, 9,599 states) and 7 (beam, 7.47B) each
+  handed back a line 330-420 u past the greedy; the walk-backs reached the spawn without moving the
+  greedy. In the 4.30B eval 4/9 episodes ended ALIVE at t 69.8-70.0 s, cut by --eval-patience 30
+  while swinging below their record; the training stall share reads 28-64%.
+* The user (03:20 UTC): run to 10B; if it does not improve, find the ingredient the za_loop program
+  had and v14 lacks, test whether it hurts the other maps, and keep the goal of ONE recipe (za_loop
+  may be left out of the big pool if no generic ingredient works). So the cut is now 10B steps (the
+  flat rule would have stopped it at 9.47B after search 7's line). Box extended to 06:22 UTC.
+* The contact rule, one candidate, is already measured and rejected (99c98925).
+
+## 2026-11-16 03:48 UTC: za_loop missing-ingredient analysis (sub-agent P, offline): v14 is not PAID for pumping the second trough
+
+Sub-agent P, wave 18 (offline, no rental): what blocks recipe v14 on surf_za_loop at ~27%, what
+the za_loop program had at the same spot, and three one-ingredient arms. Task from the operator,
+2026-11-16 ~03:25 UTC, after the user: "find out the missing ingredient that allowed us to pass
+[za_loop] previously, but now we don't have it ... then see how it affects other maps ... the big
+goal is to unite the recipe."
+
+Data: abzl_1 evals synced to 7.32B (~/ar_m2/runs/abzl/abzl_1), its launch log and run.json (read
+from the box), its search lines k05-k07 (spine.npy, allow_pickle=False); the program's lineage
+zlr1b4_e2 / e3 / e13 (~/ar_loop/runs/zlr1b4, run.json, launch logs, evals); the round-1 notes
+(~/ar_loop/archive/r1/zlr1b2/NOTES.md); v14's evals and logs on the seven maps (~/ar_m2/runs/ab7c,
+ab8n, ab12s). Every % is autoresearch/score.py in wt/abzl (start_d 6,361.8). Energy height
+E = z + |v|^2/1600. Tools in abl/w18/tools (zlep, hpipe, ecurve, stepsum, cfgdiff, erearm, epot,
+erec).
+
+### 1. Where v14 stops, and why
+
+* **The spot is the second trough.** It is a half-pipe at y ~ -400..-880, swinging x -1,800..2,800,
+  with its bottom near z -2,550. The record's route reaches it at ~70 s (17.5%, b2's notes).
+  * v14's greedy arrives at 28-31 s with E ~ -1,760, and sets its record at a swing top at the
+    pipe's east or west end: 25-28%, z -1,700..-1,820.
+  * The plateau dates from 3.25-3.47B (24.0, 27.5, 27.8, 28.0%). Every eval from 3.55B to 7.32B
+    reads 24.6-27.7%.
+  * In the program's lineage this trough spans ~17-36%. The lineage was in it from 0.45B to
+    0.86B (16.4 -> 36.4%) and past it by 0.94B (46.9%).
+* **It pumps briefly, then leaves.** Measured from the first tick with a record >= 22%:
+
+| greedy eval | arrives | best-E gain, 10 s / 20 s | record 20 s on (max) | in the pipe 20 s on |
+|---|---|---|---|---|
+| program E2 529M | 30-39 s | +19 / +10 u/s | 22.9% (24.0) | 3/9 |
+| program E3 560M | 24-28 s | +54 / +34 u/s | 25.8% (26.3) | 2/9 |
+| program E3 635M | 24-30 s | +58 / +48 u/s | 28.9% (30.9) | 1/9 |
+| program E3 786M | 24-30 s | +53 / +52 u/s | 31.7% (32.7) | **9/9** |
+| v14 3.47B | 30 s | +40 / +32 u/s | 27.5% (28.0) | 0/9 |
+| v14 4.30B | 30-31 s | +30 / +20 u/s | 25.7% (25.8) | 0/9 |
+| v14 5.66B | 28-32 s | +28 / +19 u/s | 25.1% (26.2) | 0/9 |
+| v14 7.32B | 28-29 s | +29 / +16 u/s | 25.1% (26.6) | 0/9 |
+
+  ("In the pipe 20 s on" counts episodes alive 20 s after arriving that never left y -1,400..0
+  in between. At 4.30B, 7/9 are alive at that point, but all of them have left the pipe.)
+  * v14's pump has weakened as training went on: +40 -> +29 u/s over 10 s from 3.47B to 7.32B.
+* **How the episodes end:**
+  * 4.30B: 4/9 cut by --eval-patience 30 at 69.8-70.0 s, alive but swinging in the troughs
+    below after leaving the pipe. The other 5/9 fall into the bottom teleport at 49-56 s.
+  * 7.32B: 9/9 fall, at 37-45 s, 2.5-8.0 s after their record.
+  * Example, 7.32B ep0: record 25.2% at 33.9 s at the east end (2,232, -800, -1,916). On the
+    return swing it goes north out of the pipe (y -422 -> +341 -> +3,334) and falls into the
+    teleport at 40.9 s.
+  * The program's 786M ep0 keeps every swing inside y -416..-823. Its E goes -1,752 -> -817 over
+    20 s and its record 22.3 -> 29.6%.
+* **Training (step lines, per 500M):**
+  * Stall-killed episodes are 33-37% until 3B and 46-54% after. Almost all the rest end in a
+    fall: truncation 0%, win rate 0-0.16%.
+  * The energy term pays nothing. The band bonus (`--energy-pot 3 --energy-pot-front 0.01
+    --energy-pot-front-bonus 1`) reads en +0..16 u/ep, at most 0.05 reward.
+  * Novelty was 69-94% of the return until 3.0B, then held at ~25% by the share cap
+    (m 0.41-0.56). The novelty gate's knee reads the greedy's contact-banked progress, which
+    stayed below 10% until 3.0B.
+* **The search loop hands back lines the greedy already flies.**
+  * Lines k05 (beam, 3.96B), k06 (MC, 5.66B) and k07 (beam, 7.47B) end at 24.9 / 26.3 / 25.7%,
+    at the pipe's swing tops, with E -1,558 / -1,367 / -1,476. That is no more energy than the
+    greedy's own.
+  * The greedy's grader best when each was handed back was 26.5 / 26.2 / 26.0%.
+  * The lines are "330-420 u past the greedy" only against its contact-banked frontier (d 5,106 =
+    19.7%), so a depth stage always returns one.
+  * As a result the energy stage (`--auto-spine-energy 150`, which runs only when no deeper line
+    exists) never ran. Every beam and MC stage ranks on d (auto_spine.py passes `--score d`).
+
+### 2. How the program passed the same spot
+
+* **Same grader, same spot, one lineage:**
+  * E2: 16.4% (453M), 24.0% (529M).
+  * E3: 26.3 (560M), 30.9 (635M), 33.6 (711M), 35.1 (786M), 36.4 (862M), 46.9 (937M),
+    55.3 (1,013M), 57.4% (1,088M).
+* **It passed by RL alone.**
+  * E3 is E2 + `--auto-spine` only (cfgdiff). E3's first search line was adopted at 1,071.6M,
+    when the greedy was already at 55%.
+  * The pipe was climbed holding E2's spine: a Go-Explore line from the true spawn that ends at
+    9.48%, in the first trough.
+  * At 529M the program's greedy looked like v14's (+19 u/s, 22.9%). ~30M steps later it pumped
+    at +54 u/s.
+* **Its training (step lines, E2/E3 to 1.1B):**
+  * Energy height gained per episode +1,217..3,351 u and lost 500..1,300 u. At K 12 per call that
+    is +9..25 reward net per episode, 19-51% of the return (45-69).
+  * 4-19% of episodes stall-killed.
+  * Novelty 0.2-5.0 per episode (1-7%).
+  * No death charge: `--fail-pen 3` came at E8, after 57%.
+* **What E2/E3 ran differently from v14** (run.json diff, abl/w18/tools/cfgdiff.py):
+
+| group | program E2/E3 | v14 on za_loop |
+|---|---|---|
+| energy pay | `--energy-pot 12` per call, gains paid and losses charged | K 3, once at a band: ~0 |
+| energy clock | `--energy-stall 32`: E records re-arm stall + patience | off |
+| death | `--fail-pen 0` (3 from E8, after 57%) | none |
+| novelty | 0.25 flat, view 8, speed 3 | 2.5 gated to 0.25, view 0, speed 8, cap 0.25 |
+| unstuck | max 0.2, reach eval, patience 2e8 | max 0.5, reach res, 2e7 (stuck 3.07B) |
+| caps | ep 910 s (130,000 ticks) | 230 s (30,000 ticks) |
+| tick | 7.0 ms | 7.63 ms ([8,8,7]) |
+| first spine | Go-Explore line from the true spawn (E2) | the loop's own lines |
+| search | auto-spine, beam + GE, 4,096 envs, delay 5e7 | MCTS / MC / beam / GE, delay 3e8 |
+
+### 3. Which differences matter at this spot
+
+* **Pay for pumping: STRONG.**
+  * Nothing in v14's reward pays staying in the pipe: the ratchet pays only new field records,
+    the energy term pays ~0, and with no death charge a fall ends the time penalty (0.1/s).
+  * From 3.47B on, 0/9 of its greedy episodes stay in the pipe for 20 s, and its pump has
+    weakened.
+  * The program paid the pump at K 12 x 47 u/s = 0.56/s, more than 5x the time penalty. Its
+    policy learned to pump in the pipe within ~30-100M steps of arriving, with no new search line.
+* **Energy clock: MEDIUM.**
+  * v14's training stall share rose from ~35% to ~50% when the greedy reached the pipe (3B); the
+    program's was 4-19%.
+  * The program never ran the pay without the clock, so the evidence does not separate the two.
+  * A clock alone does not pay staying; it only stops cutting the episodes that stay.
+* **Death price: MEDIUM.** v14's greedy at 7.32B dies 2.5-8 s after its record, every time.
+  Without a death charge, that is the cheapest ending once no further record is in reach.
+* **Not the block at 27%:**
+  * The episode cap: the greedy ends at 37-70 s and training episodes average 15-29 s. It matters
+    later, since the program's first finishes took 168 s.
+  * The tick: 7.63 ms gives 9.6% less air acceleration per second than 7 ms. v14 pumps at
+    31-55% of E3's rate, and E2 at 7 ms pumped only +19 u/s.
+  * Already rejected or later-stage: the contact rule (round 2; rejected 99c98925),
+    `--fail-pen 3` (after 57%), energy-ranked beams and `--finish-line` (round 3), and the hand
+    placements.
+* **Novelty delayed the arrival but is not the plateau.**
+  * At 69-94% of the return for 3.0B steps, it put v14 in the pipe at ~3.25B against the
+    program's ~0.5B. The cap has held it at 25% for the 4B steps since, and the plateau stays.
+  * Not proposed: its constants are what unitfarmer2's dive needs (the ablation round).
+* **Generic vs map-specific (CLAUDE.md 0b):**
+  * Generic, one value set once:
+    * `--energy-stall 32` (32 = the eval patience's own threshold);
+    * energy pay (K 12, carried from pb/uf2, not tuned here);
+    * the time-neutral death charge (`--fail-pen 2` = time_pen_tick / (1 - gamma_tick));
+    * Go-Explore from the true spawn, `--auto-spine`, energy-ranked beams, `--finish-line`.
+  * Map-tuned or by hand, kept out:
+    * `--ep-ticks 130000`, `time_cap_s 900`, `--max-ticks 25000`;
+    * `--fail-pen 3`, `--front-temp 0.5`, `--score-energy 30` (picked on za_loop);
+    * the curriculum band moved by hand (rc4), spine swaps (rc5/rc6), GE cell sizes per branch.
+  * `--tick-ms 7` is server physics like `--maxvel` (the record's frames), not a training signal.
+
+### 4. Three arms: v14 + ONE ingredient each, from scratch on za_loop, seed 0, the strongest first
+
+Shared for all three:
+* **Smoke:** a CPU smoke of the complete line with abl/smoke/full_smoke_v1.py (launcher pins +
+  tokens + the launch extra, wt/abzl, 40,960 steps).
+* **Main read:** the pipe's best-E gain rate (abl/w18/tools/hpipe.py; v14 +16..32 u/s over 20 s,
+  E3 +48..52); the grader best above 28.0% (v14's best); the training stall share and energy term.
+* **Cut:**
+  * null if no grader best is above 28.0% by 4.5B (v14 reached 28.0% at 3.47B);
+  * otherwise the standing za_loop rule: first finish + 5 evals; or no new best >= 0.1 point
+    for 2.0B steps, not before 4.0B; or 20B.
+
+**Arm 1: energy records paid (the ratchet form of `--energy-pot`). Needs a port.**
+* **Tokens.** Replace `--energy-pot 3 --energy-pot-front 0.01 --energy-pot-front-bonus 1` with
+  `--energy-pot 12 --energy-pot-front 0 --energy-pot-front-bonus 0 --energy-ratchet 1` (162 tokens
+  with --maxvel 3500).
+* **What it pays.** K x the rise of the episode's energy-height record / 1000, and never a charge.
+  This is commit 4439aab8 on ar/zlr1b2 (RL_Surf_loop; ~20 lines in rewards.py), never on
+  ab/share.
+* **Code needed:**
+  * the flag, checkpoint restore, and record_ckpt TRAIN_ONLY;
+  * a test: records only, never negative, ended rows re-anchor, off = bit-identical.
+* **Measured on recorded greedy episodes, at K 12:**
+  * It would pay za_loop v14 1,741 u of records per episode (+20.9) and the program's E3
+    2,914 u (+35.0).
+  * On the seven maps it pays 130-411 u (+1.6..4.9 per episode). Almost all of it is the start's
+    acceleration: 0-1 u after the first 5 s on petrus, celestial, sidistic and unitfarmer2, 39 u
+    on cannonball, 180 u on blue200 (median; princessburglar 0, max 128).
+* **Why the ratchet, not the program's per-call form.** Per-call K 12 also charges every loss.
+  On v14's recorded finishing greedy it would net per episode: -15.8 petrus, -73.9 celestial,
+  -79.5 cannonball, -9.4 unitfarmer2, +3.8 blue200; sidistic's eval read -42.6. The race shaping
+  is 100 per map. On za_loop from scratch the per-call form made the program's A1 dive into the
+  kill plane in 3-5 s (zlr1b2 notes).
+* **Smoke checks:**
+  * the unit test;
+  * the trainer prints the ratchet rule;
+  * the step line's en +a/-b: +a > 0 once the agent gains energy, -b is still counted but never
+    paid.
+* **Expected read.** The pipe gain rate over 20 s at or above +40 u/s, episodes still in the pipe
+  20 s on, and the grader past 28%. Possibly an earlier arrival than v14's 3.25B (the first
+  troughs are paid too).
+* **How it could hurt:**
+  * A small start bonus (+1.6..2.9) for accelerating before leaving the start, and +2.2 on
+    blue200's climbs.
+  * Blue200 shows it first among the cheap maps: v14 first finished it at 982M, and it has the
+    most energy after the start.
+  * Princessburglar's start room is the slow-map risk: speed farming in the room, bounded at
+    ~2.9 per episode; the stall kill still applies.
+
+**Arm 2: `--energy-stall 32` (exists in v14's code).**
+* **Tokens.** + `--energy-stall 32` (162 with --maxvel).
+* **What it changes.** Training stall kills and the eval patience also re-arm when the episode's
+  best E rises 32 u above its value at the last energy re-arm.
+* **Measured on v14's greedy evals:**
+  * On six maps no greedy episode has a field gap of 15 s or more. On princessburglar the 30 s
+    gaps (the patience cut in the room) are not broken by energy records. The rule would change
+    no greedy flight.
+  * Energy re-arms after the first 5 s, median per episode: 0 on petrus, celestial, sidistic,
+    unitfarmer2 and princessburglar; 1 on cannonball; 6 on blue200. On za_loop: 49 (v14 4.30B)
+    and 85 (the program's E3 786M).
+  * v14's training stall share is 0.2-7.4% on celestial, blue200, cannonball, sidistic and
+    unitfarmer2, and 54-98% on princessburglar. Petrus's log has no stall read-out.
+* **Smoke checks.** rc 0; the trainer prints "--energy-stall 32: an energy-height record ...".
+* **Expected read.** The training stall share falls from ~50% toward the program's 4-19%, then
+  the pipe gain rate and grader as above.
+* **How it could hurt.** A pump or bhop farm is no longer stall-killed while its energy keeps
+  rising. Princessburglar shows it first: its training episodes are 54-98% stall-killed in the
+  start room, but its greedy gains no energy there today.
+* **Its weakness.** It pays nothing for staying, so alone it may only lengthen the episodes that
+  leave the pipe.
+
+**Arm 3: `--fail-pen 2`, the time-neutral death charge (exists).**
+* **Tokens.** + `--fail-pen 2` (162 with --maxvel).
+* **Where 2.0 comes from.** time_pen_tick / (1 - gamma_tick) = 0.000766667 / 0.000383356 at
+  v14's tick (the same at any tick). It is the discounted value of the time-penalty stream, so
+  WHEN to die is neutral (the derivation in zlr1b2 A2). No map constant. The program ran 3 from
+  E8 (57.9 -> 64.7%); 10 stopped the pumping.
+* **Why.** v14's greedy dies 9/9 just after its record. With a time penalty and no death charge,
+  that is the cheapest ending.
+* **Smoke checks.** rc 0; fail_pen 2.0 in run.json.
+* **Expected read.** Fewer greedy deaths after the record, and episodes that stay and swing (the
+  eval patience then cuts them unless they keep improving). The grader past 28% only if staying
+  turns into pumping.
+* **How it could hurt.** Every death costs 2.0, and in v14's code that includes falls, nets AND
+  stall kills. Risky flights get dearer to try:
+  * petrus's 22% ledge jump (v14 first finish 302.5M) shows it first;
+  * then celestial's 75% turn-back flight and unitfarmer2's start dive.
+  * On princessburglar every stall kill in the room would cost 2.0.
+
+**If only one runs: arm 1, after the port** (about 40 min; I can build it before the 10B read).
+* The program never ran the pay without the clock. If arm 1 passes 28% but stalls in a later
+  structure, arm 1 + arm 2 is the program's pair.
+* No-code fallback for arm 1: the program's per-call form (`--energy-pot 12
+  --energy-pot-front 0 --energy-pot-front-bonus 0`). It carries the downhill charges above and
+  would show them first on celestial (-73.9 per finishing episode). Not recommended for a joint
+  recipe.
+
+### Also found (not arms)
+
+* **A loop defect, generic, not built.**
+  * The search judges a line's end by raw field d, but the greedy's frontier by its
+    contact-banked d.
+  * On a map whose records are set at air apexes, the depth stages therefore return lines the
+    greedy already flies, and the energy stage never gets its turn.
+  * Fix candidates: judge both on the same measure, or run an energy-ranked beam wave beside the
+    depth wave (meta-analysis Stage C).
+* **The eval patience is not what ends v14's greedy now.** 9/9 fall at 7.32B. At 4.30B it cut
+  4/9 that had already left the pipe and stopped gaining energy.
+
+## 2026-11-16 03:58 UTC: PRE-LAUNCH (sub-agent P) - three za_loop arms, v14 + ONE ingredient each (zlA energy-record pay, zlB --energy-stall 32, zlAB both), launch only if abzl_1 has not improved by 10B
+
+## PRE-LAUNCH wave 19: three za_loop arms, v14 + the za_loop program's energy ingredients
+
+Sub-agent P, 2026-11-16. Written BEFORE any launch. Nothing is rented; the operator decides at the
+10B read of abzl_1 (~05:20 UTC). Arm 3 of w18 (`--fail-pen 2`) is deferred.
+
+### The question
+
+w18 (ledger 33ea6c5d) found where v14 stops on surf_za_loop.
+* v14 plateaus at 25-28% in the second trough, a half-pipe it has to pump. It arrives at ~30 s,
+  pumps briefly at +28..40 u/s, sets its record at a swing top, and leaves the pipe: from 3.47B on,
+  0/9 episodes stay in it for 20 s.
+* The program's lineage climbed the same pipe by RL alone: 24% at 529M to 57% at 1.09B, with no new
+  search line, pumping at +53..58 u/s.
+* That lineage was paid per call for energy-height gains (K 12) and had `--energy-stall 32`.
+  v14 pays ~0 for energy (its band bonus) and has no energy clock.
+* The program never ran one without the other.
+
+Each arm adds one of the two ingredients, and one arm adds both, so a single round separates them.
+
+### The code: ab/eratchet 97dffa6f (= ab/share fea35b06 + one commit)
+
+* **The new flag.** `--energy-ratchet 1` is a form of `--energy-pot K`. It pays only NEW records of
+  the episode's energy height h = z + |v|^2 / 2g, K x (h - best so far) / 1000, and charges nothing
+  for a loss.
+  * It is a port of the za_loop program's 4439aab8 (ar/zlr1b2), which was never on ab/share.
+  * An ended row re-anchors on the next spawn. The total per episode is bounded by
+    K x (h max - h at spawn).
+  * The en read-out still counts the losses (not charged).
+  * It is refused without `--energy-pot K > 0` and with `--energy-pot-front B > 0`.
+  * A checkpoint restores it, and record_ckpt declares it TRAIN_ONLY.
+* **Off (the default) is byte-identical.** There is no config key, no state, and no branch taken.
+* **tests/python/test_energy_ratchet.py: 11 passed.**
+  * 5 rule tests: records pay; losses are free; a regain pays once; the loss is in the read-out;
+    an ended row re-anchors; the sum is bounded by the record; off is the per-call form.
+  * 2 wiring and record_ckpt tests.
+  * 4 CPU runs on unitfarmer2's map:
+    * the flag off is byte-identical to fea35b06 with v14's band form AND with the per-call form:
+      the config dump, every eval trajectory, every progress.csv row;
+    * the refusals;
+    * on: the config key, the announce line, the en read-out, and a bare resume restores it.
+* **`--energy-stall`** is already on ab/share (zlr1b4's 5d07d0df lineage): energy records re-arm
+  the training stall kill and the eval patience. v14 runs it off.
+
+### The three arms (from scratch, seed 0, no checkpoint, no demo, every line the loop's own)
+
+Each config is abl/launch/fxzl_cfg.json:
+* map maps/surf_za_loop.bsp, field goalc_32, start_d 6,361.8 (no span), time cap 900 s;
+* maps tarball zl_maps.tar.gz.
+
+Built by abl/launch/mkcfg_w19.py via mk_wave19.sh. The builder ASSERTS that each list equals
+abzl_1's own 160 v14 tokens outside the arm's change (md5 6e2a72ca over v14 without --maxvel).
+`--maxvel 3500`, and the launch extra is unchanged:
+`--auto-spine-mcts-args '--mcts-mix-rule sib --mcts-mix-floor 0.05 --mcts-mix-horizon 256
+--mcts-mix-warm 2'`.
+
+| arm | owner, branch (commit) | tokens | md5 w/o --maxvel | the change against v14 |
+|---|---|---|---|---|
+| zlA | abzla, ab/abzla 85e7faba | 162 | f9dbcf95 | band tokens -> the energy ratchet, K 12 |
+| zlB | abzlb, ab/abzlb df4bd052 | 162 | f0a7318b | + `--energy-stall 32` |
+| zlAB | abzlab, ab/abzlab 9c871783 | 164 | 2c73c5b3 | both |
+
+* **zlA** replaces, IN PLACE, `--energy-pot 3 --energy-pot-front 0.01 --energy-pot-front-bonus 1`
+  with `--energy-pot 12 --energy-pot-front 0 --energy-pot-front-bonus 0 --energy-ratchet 1`.
+* **zlB** appends `--energy-stall 32`.
+* **zlAB** does both.
+* **Constants, each set once, none read off za_loop:**
+  * K 12 is the program's value, carried from the pb and uf2 best policies.
+  * 32 is the eval patience's own field threshold.
+* **Measured on v14's recorded greedy (w18), the ratchet at K 12 would pay:**
+  * 1.6-4.9 per episode on the seven maps, almost all for accelerating at the start;
+  * about 21 per episode on za_loop.
+  * `--energy-stall` would change no greedy flight on the seven maps.
+
+### CPU smokes of the complete lines (40,960 steps, wt/<owner>, the za_loop map)
+
+abl/smoke/full_smoke_v1.py runs the launcher's 92 pins + the arm's tokens + the launch extra (2),
+on each arm's own worktree and core build.
+* **All three: rc 0** (tokens 92 + 162 / 162 / 164 + 2). Each worktree's git status stayed clean
+  (no zones.json rewrite), and the map files are symlinks to ~/RL_Surf_loop/maps (no bake).
+* **zlA:**
+  * prints "--energy-ratchet: the energy term pays only NEW records ...";
+  * run.json has energy_pot 12, energy_ratchet 1, and no energy_pot_front or _bonus keys;
+  * the step line reads en +1/-13u/ep: records paid, losses counted but not charged.
+* **zlB:**
+  * prints "--energy-stall 32: an energy-height record (...) re-arms the training stall kill and
+    the eval patience clock", and v14's band lines unchanged;
+  * run.json has energy_pot 3, energy_pot_front 0.01, energy_pot_front_bonus 1, energy_stall 32;
+  * en +0/-0u/ep: no band yet in a smoke.
+* **zlAB:** both announce lines; run.json has energy_pot 12, energy_ratchet 1, energy_stall 32;
+  en +1/-13u/ep.
+* **Shared:** maxvel 3500, tick 7.63, stall 15 s and eval patience 30 s, as in v14.
+
+### Reads, cut, budget
+
+* **Reads:**
+  * the grader % (score.py in each wt/<owner>);
+  * the pipe's best-E gain rate (abl/w18/tools/hpipe.py: v14 +16..32 u/s over 20 s, the program's
+    E3 +48..52) and how many episodes are still in the pipe 20 s on (v14 0/9, E3 at 786M 9/9);
+  * the training stall share (v14 ~50%, the program 4-19%);
+  * the en read-out and the novelty share;
+  * where the greedy ends.
+* **Cut:**
+  * null if no grader best is above 28.0% (v14's best) by 4.5B;
+  * otherwise the za_loop rule: the first finish + 5 evals; or 2.0B steps with no new grader best
+    (>= 0.1 point), counted from the later of the last best and the last adopted search line;
+    or 20B.
+* **What the round can say:**
+  * only zlA moves: the pay is the missing ingredient;
+  * only zlB moves: the clock;
+  * only zlAB moves: the pair is needed;
+  * none moves: the energy ingredients are not enough at v14's other settings (next suspects in
+    w18: the search's depth-only rank and its contact-banked frontier).
+  * One seed each, so a pass is a pass and a null is a null at this seed.
+* **Budget.**
+  * 3 boxes (RTX 5080 class, <= $0.45/h) x ~3.2 h to 4.5B at abzl_1's ~1.4B steps/h is ~$1.3
+    each, ~$3.9 in all.
+  * Past 4.5B only an arm that beat 28% continues.
+  * 3 boxes + the operator's 1 = 4 of the fleet's 5.
+  * Watchdog with harvest spec and pid file; dashboard tunnels on :8646-8648.
+* **Other maps, if an arm is adopted later (w18):**
+  * zlA would show any harm first on blue200 (the most energy after the start); princessburglar's
+    start room is the slow-map risk.
+  * zlB would show it first on princessburglar (54-98% of its training episodes are stall-killed
+    in the start room).
+
+## 2026-11-16 05:12 UTC: FINAL abzl_1 - recipe v14 unchanged on surf_za_loop from scratch: NO FINISH, flat at 25-28% from 3.32B to 10.15B
+
+* Grader best 28.0% (3.47B); every eval from 3.32B to 10.12B reads 25.3-28.0%. Stopped by pid at
+  10,148,642,816 (05:10 UTC), the 10B cut set on the user's word (522040a7). 8 searches; lines 2-8
+  (Monte Carlo 2, 3, 6; beam 5, 7, 8) were adopted 300-420 u past the contact-banked greedy frontier,
+  walked back to the spawn, and none moved the greedy past its own 28% record (P's analysis,
+  33ea6c5d: they end at or behind it, and the energy stage never ran). The za_loop program at the same
+  steps: 64.7% at 4.03B, 98.3% at 11.1B, first finish 12.43B.
+* Verdict: the held-out test of v14 fails on za_loop. P's analysis (33ea6c5d) names the missing
+  piece: the program PAID for pumping (per-call energy, 19-51% of its return) and its stall clock
+  counted energy (--energy-stall 32); v14 pays neither inside za_loop's half-pipe. The three arms of
+  ca5f0883 test that (zlA energy-record pay, zlB --energy-stall 32, zlAB both), launched now.
+* BUNDLE OK (md5 = box): ~/ar_m2/runs/abzl/abzl_1 (evals gzipped after the check, pre-gzip md5s in
+  traj_md5_before_gzip.txt), ckpts_1 (11 checkpoints incl. ckpt_latest), auto_1. Box 60843051
+  destroyed 05:11 UTC; tunnel 8645 stopped. Cost about $2.8 (7.1 h at $0.387/h).
+
+## 2026-11-16 07:30 UTC: PRE-LAUNCH (sub-agent P) - cross-map test of arm A (v14 with energy-record pay) from scratch on petrus and blue200
+
+P wrote this before the petrus launch (07:28 UTC); committed here after it, unchanged.
+
+## PRE-LAUNCH wave 20: za_loop arm A's ingredient (the energy ratchet) on petrus and blue200
+
+Sub-agent P, 2026-11-16 ~07:30 UTC. Written BEFORE the launch; the operator's GO came at ~07:20 UTC.
+
+### The question
+
+* **What arm A does on za_loop.** It replaces v14's band energy bonus with the energy ratchet:
+  `--energy-pot 12 --energy-pot-front 0 --energy-pot-front-bonus 0 --energy-ratchet 1` pays new
+  records of the episode's energy height and never charges a loss.
+  * On za_loop it climbed past v14's 28% plateau.
+  * zlA reached the second trough at 755.5M against v14's 3.25B. The operator's read at ~07:20
+    UTC was 34.2% at 3.02B.
+* **What we need to know.** Does the ratchet cost anything on maps v14 already finishes?
+* **The two maps, the cheapest and most telling:**
+  * petrus, where the contact rule's cost showed first (99c98925);
+  * blue200, the map with the most energy gained after the start (w18: 180 u per episode after the
+    first 5 s, against 0-39 u on the other finished maps).
+
+### The runs (from scratch, seed 0, no checkpoint, no demo, every line the loop's own)
+
+* **Code:** ab/eratchet 97dffa6f, the same as the za_loop arms.
+* **Recipe:** 162 tokens, the same list as zlA (md5 f9dbcf95 without --maxvel).
+  * abl/launch/mkcfg_w20.py asserts that it equals the map's own v14 list (ab14p / ab14w,
+    md5 6e2a72ca) outside the in-place change.
+  * --maxvel 4000; the launch extra is unchanged.
+
+| run | map | branch (commit) | start_d, span (= v14's) | v14 first finish |
+|---|---|---|---|---|
+| abrp_1 | petrus_lite | ab/abrp f81ac95d | 35,940 [35,916, 35,940] | 302.5M, 30.10 s |
+| abrw_1 | edgeflow_blue200 | ab/abrw 4a22197d | 2,672 [2,506, 2,840] | 982.0M, 12.14 s |
+
+* **CPU smokes of both complete lines:** 92 pins + 162 + 2 extra, 40,960 steps, rc 0.
+  * Both print the ratchet line and read en +1/-10u/ep.
+  * They ran on unitfarmer2's map: --obs-normal needs a face-id map, and petrus and blue200 have
+    none baked on the droplet (the bake needs a GPU), as in w17.
+
+### Reads, cut, budget
+
+* **Reads:**
+  * the first greedy finish step and the best time (score.py in wt/abrp, wt/abrw);
+  * the en read-out (records paid per episode) and the novelty share;
+  * where the greedy stalls before its first finish.
+* **Comparison** (v14 and the contact rule, both graded the same way):
+  * petrus v14 302.5M (7/9), best by first finish + 2 evals 30.34 s; contact 831.0M (2.75x),
+    32.26 s;
+  * blue200 v14 982.0M (9/9), 12.21 s; contact 906.5M (0.92x), 14.05 s.
+* **Prediction from w18 (v14's own greedy, K 12):**
+  * The ratchet would pay ~130 u per episode on petrus (+1.6), all in the first 5 s, and ~411 u
+    on blue200 (+4.9), 180 u of it after the first 5 s. Never a charge.
+  * Expect no change on petrus beyond seed noise; blue200 is where a cost or a gain would show.
+* **Cut:** the first greedy finish + 2 evals, or 3x v14's first-finish step: petrus 1.0B,
+  blue200 3.0B.
+* **Budget:**
+  * <= $2 for the two: petrus ~1.2 h and blue200 ~2.4 h at <= $0.45/h, ~$1.6.
+  * Boxes via ab_w2_retry.sh on ports 8649 and 8650, watchdog with harvest + pid, record gate.
+  * The fleet is then 5 boxes (3 za_loop arms + these 2), the cap.
+
+## 2026-11-16 09:53 UTC: FINAL (sub-agent P) - energy-record pay (za_loop arm A's ingredient) shows no cost on petrus and blue200
+
+P's w20 body from its results on (the pre-launch part is 0919fae9).
+
+### Petrus (abrp_1): FINISHES at 0.75x v14's step, best time within noise
+
+* **Run.** Box 60894634 (RTX 4080S, $0.313/h, healthy). Launched 07:28 UTC, record gate passed.
+  * Stopped by pid at 407.4M, its cut: the first finish + 2 evals = the 378.0M eval.
+  * Bundle ~/ar_m2/runs/abrp (abrp_1, ckpts_1, auto_1; BUNDLE OK).
+  * Box released 07:52 UTC, gone in vastai; tunnel stopped.
+  * Cost about $0.15.
+* **Greedy evals** (score.py in wt/abrp):
+  * 0.8% (0.5M), 45.6% (76.0M), 83.9% (151.5M);
+  * FINISH 6/9 at 227,016,704 (30.64 s), 2/9 at 302.5M (31.21 s), 4/9 at 378.0M (30.64 s).
+  * Best 30.64 s.
+* **Against v14 and the contact rule** (ab7c_p14 and abk1_1, graded the same way):
+  * v14: 37.5% (76M), 63.7% (151M), 99.9% (227M), FINISH 7/9 at 302.5M; best by the first
+    finish + 2 evals 30.34 s.
+  * The ratchet's first finish came at 0.75x v14's step, 0.30 s slower (one seed: inside the
+    noise).
+  * The contact rule (99c98925): 831.0M (2.75x), 32.26 s.
+* **Why it costs nothing here.** The ratchet pays only energy-height records. On petrus they are
+  the start's acceleration (w18: ~130 u per episode on v14's greedy, none after the first 5 s), so
+  it does not touch the route.
+
+### Blue200 (abrw_1): no box between 07:24 and 08:00 UTC
+
+* **Rent tries.** ab_w2_retry tried every 3 min from 07:24 UTC; every try ended "no offer passes
+  (whitelist, caps, blocklist)".
+* **What blocks it is the CPU filter, not the card class.**
+  * abrw's gpu_tiers already include the slower classes (RTX 5070 Ti / 4070S Ti, the class zlAB
+    runs on, and 3090), each under its price cap.
+  * The offer query requires cpu_cores_effective >= 32, because scratch training is CPU-bound:
+    a 16-thread box ran ~10x slower.
+  * At ~08:00 UTC all 14 tier-GPU offers on the market failed it: 10-16 threads, or the one
+    32-thread 4090 at $0.457/h, over its $0.45 cap.
+* **The plan.**
+  * Keep retrying.
+  * If zlB's 4.5B budget stop fires (~08:30 UTC), bundle zlB and redeploy its RTX 5080 box with
+    ab/abrw, the w17 reuse path. The run is named `abzlb_b200`, because box.py names runs after
+    the box's agent.
+  * The fleet stays at 3 boxes. The card used is recorded below.
+* **The operator agreed (~08:05 UTC).** The reuse is automated by abl/w20/reuse_b200.sh. Once
+  zlB's budget stop fires:
+  * zlB is bundled (BUNDLE OK required, up to 3 tries);
+  * if blue200 got its own >= 32-thread box first, zlB's box is released;
+  * otherwise the abrw retries are stopped and ab_reuse.sh redeploys zlB's RTX 5080 box with
+    ab/abrw as `abzlb_b200`, then extends it 2.8 h, launches it through the record gate, and
+    re-registers the watchdog with harvest + pid. Tunnel :8647.
+* **Blue200 got its own box before zlB's stop.** The rent succeeded on a retry at 07:55 UTC:
+  box 60897309, an RTX 4080S at $0.313/h with 64 threads. It is the machine the petrus box ran
+  on (144328), back on the market after petrus was released at 07:52.
+  * Launched as abrw_1; record gate passed 08:00 UTC; watchdog with harvest + pid; tunnel :8650.
+  * Stop armed at 3.0B, to be moved to the first finish + 2 evals.
+  * reuse_b200.sh therefore takes its other branch: after zlB's stop and bundle it releases
+    zlB's box. The fleet is 4 boxes, then 3.
+
+### Blue200 (abrw_1): FINISHES 9/9 at 1.69x v14's step, best time within noise
+
+* **Run.** Box 60897309 (RTX 4080S, $0.313/h, 64 threads), launched 08:00 UTC.
+  * Stopped by pid at 1,862.3M, its cut: the first finish + 2 evals = the 1,812.5M eval.
+  * Bundle ~/ar_m2/runs/abrw (abrw_1, ckpts_1, auto_1; BUNDLE OK).
+  * Box released 09:52 UTC, gone in vastai; tunnel stopped. Cost about $0.61.
+* **Greedy evals** (score.py in wt/abrw):
+  * 26.4% (0.5M), then 65.2-68.2% at every eval from 76M to 1,586.0M, the death-dive plateau
+    v14 also had (61-67%);
+  * FINISH 9/9 at 1,661,468,672 (13.76 s), 9/9 at 1,737.0M (12.80 s), 9/9 at 1,812.5M
+    (12.41 s).
+* **Against v14:** v14 finished 9/9 at 982.0M, 1,057.5M and 1,133.0M, with a best by the first
+  finish + 2 evals of 12.21 s.
+  * The ratchet is 1.69x later and +0.20 s slower (one seed: inside the noise).
+  * The contact rule (99c98925) was 906.5M (0.92x), 14.05 s.
+* **Why later: the search loop's timing, not the energy term.**
+  * Search 1 (394M, Monte Carlo, 1,400 states) handed back a line ending at d 1,037 (61%), the
+    death dive.
+  * The finishing line (search 2, beam + Go-Explore, 9,307 states, end d 65) arrived at 999.3M.
+    v14's equivalent arrived at 465.6M.
+  * The curriculum then walked the line back to the spawn in ~650M steps (v14: ~520M).
+  * The ratchet paid en +51..+100 u per episode on blue200, 0.6-1.2 reward at K 12.
+
+### Verdict (one seed per map)
+
+* **The energy ratchet showed no cost on either map.**
+  * Petrus: the first finish at 0.75x v14's step, best +0.30 s.
+  * Blue200: 1.69x later through search timing, best +0.20 s.
+* **Where it pays.** On both maps it pays ~1-2 reward per episode, almost all for the start's
+  acceleration. That is the w18 prediction (130-411 u per episode on v14's greedy).
+* **Contrast with the contact rule.** Its cost showed at once on petrus (2.75x, +1.9 s). The
+  ratchet's did not.
+* **Cost.** w20 total about $0.76 of <= $2: petrus $0.15, blue200 $0.61.
+
+## 2026-11-16 10:11 UTC: PRE-LAUNCH (sub-agent P) - wave 21: energy-record pay from scratch on celestial, unitfarmer2, cannonball, sidistic, princessburglar
+
+P wrote this before the first launch (10:08 UTC); committed here after it, unchanged.
+
+## PRE-LAUNCH wave 21: the energy-record pay (za_loop arm A) on the five remaining maps
+
+Sub-agent P, 2026-11-16 ~10:00 UTC. Written BEFORE the launches (the operator's GO, ~09:55 UTC).
+
+### The question
+
+w20 (6d357cb0) found no cost on petrus or blue200, one seed each. Does the same hold on the other
+five maps v14 finishes from scratch? Cannonball (the long one) and princessburglar (the slowest,
+17.3B) are the strongest tests.
+
+### The runs (from scratch, seed 0, no checkpoint, no demo, every line the loop's own)
+
+* **Code:** ab/eratchet 97dffa6f.
+* **Recipe:** 162 tokens, the same list as zlA and w20 (md5 f9dbcf95 without --maxvel).
+  * abl/launch/mkcfg_w21.py asserts it equals the map's own v14 list (ab14*, md5 6e2a72ca)
+    outside the in-place change.
+  * It also asserts that the map config's map, field, start_d, span and maps tarball equal the
+    v14 run's.
+  * The launch extra is unchanged.
+
+| run | map | branch (commit) | maxvel | start_d, span | v14 first finish |
+|---|---|---|---|---|---|
+| abrl_1 | celestial | ab/abrl 8a8e0bdd | 4000 | 61,052 [61,052, 61,220] | 680.0M, 42.81 s |
+| abru_1 | unitfarmer2 | ab/abru 2ab9fe46 | 3500 | 30,647.5 [30,647.5, 30,660] | 3,095.9M, 37.41 s |
+| abrc_1 | cannonball | ab/abrc 732c7e5a | 4000 | 199,004 [198,980, 199,028] | 2,416.4M, 78.21 s |
+| abrs_1 | sidistic | ab/abrs 301248f1 | 4000 | 99,675 (no span) | 4,001.9M, 120.07 s |
+| abrb_1 | pb_b26 | ab/abrb 9c055461 | 3500 | 57,149 (no span) | 17,289.4M, 64.79 s |
+
+* **Boxes.** Cannonball runs on an RTX 5090 only, no CN host (fxcan's gpu_tiers and
+  offer_query, as before). The others take the usual tiers.
+* **CPU smokes of all five complete lines:** 92 pins + 162 + 2 extra, 40,960 steps, rc 0 x5. Each
+  prints the ratchet line and reads en +1..30/-8..11u/ep.
+  * celestial and cannonball ran on unitfarmer2's map (no face-id bake for them on the droplet);
+  * unitfarmer2, sidistic and princessburglar ran on their own maps.
+
+### Order, cut, budget
+
+* **Now:** celestial, unitfarmer2, cannonball (tunnels :8651-8653).
+* **Next, as boxes free:** sidistic, then princessburglar. zlAB's flat stop has moved to ~6.68B
+  (search 5 adopted a line at 4.68B), so it frees a box at ~11:55 UTC, not ~10:50. zlA keeps
+  running.
+* **Cut:** the first greedy finish + 2 evals, or 2x v14's first-finish step: celestial 1.36B,
+  unitfarmer2 6.19B, cannonball 4.83B, sidistic 8.0B; princessburglar 1.5x = 26B.
+* **Budget:**
+  * <= $12 for w21. Credit $27.22 at ~09:55 UTC, reserve $10.
+  * Launching stops (and the operator is told) if the credit would cross $13.
+  * Fleet <= 5 boxes.
+* **Reads:** the first greedy finish step and the best time by the first finish + 2 evals
+  (score.py in each run's worktree), against v14 and the contact rule's numbers where they exist.
+
+## 2026-11-16 16:05 UTC: FINAL (sub-agent P) - wave 19: three za_loop arms (energy-record pay, energy clock, both)
+
+The pre-launch text of this entry is at ca5f0883; what follows is the run record from the launch on, unchanged from P's body.
+
+### Launched (2026-11-16, after abzl_1's 10B read: no improvement, stopped at 10.149B)
+
+* **Bus post:** 20261116T051032Z_claude_4d57d8 (proposal). Every launch passed the record gate
+  (greedy, stoch and mixed recordings plus the POV render).
+
+| arm | run | box | card, $/h | gate passed | tunnel |
+|---|---|---|---|---|---|
+| zlA | abzla_1 | 60883032 | RTX 5080, 0.387 | 05:14 UTC | :8646 |
+| zlB | abzlb_1 | 60883092 | RTX 5080, 0.387 | 05:14 UTC | :8647 |
+| zlAB | abzlab_1 | 60883156 | RTX 4070S Ti, 0.184 | 05:16 UTC | :8648 |
+
+* **zlAB is on a different card class.**
+  * deploy_box's GPU health check passed (healthy). It runs at ~271k fps, against 374-385k on the
+    5080s.
+  * The cut is in steps, so it costs hours only.
+  * Cross-card greedy rollouts are not bit-comparable (CLAUDE.md, lidar march): the three arms
+    are compared on steps and on qualitative reads, not on any single eval.
+* **Deadlines (extended at 05:21 UTC):**
+  * zlA and zlB to 09:33 UTC (4.5B at ~08:30); zlAB to 10:51 UTC (4.5B at ~09:55).
+  * The watchdog was re-registered for each with the same harvest spec and pid file; the on-box
+    deadline equals the registry's.
+* **Null rule, automated (abl/w19/stop_null.sh, one per arm).**
+  * Once the trainer passes 4.5B and the 4,454.9M eval is graded, the trainer is stopped by its
+    pid file if no grader best is above 28.0%.
+  * An arm past 28% is left to the standing za_loop rule.
+
+### Operator decisions after the launch (2026-11-16 ~07:20 UTC)
+
+* **The operator's read at ~07:20 UTC:** every arm is past v14's 28.0%, and every arm is below
+  the program's 57-65% at the same steps.
+  * zlA 34.2% (3.02B), zlAB 33.9% (2.05B), zlB 30.7% (2.90B).
+  * The pre-registered null rule therefore stops none of them.
+* **zlB, the operator's budget decision (not a pre-registered rule).** At zlB's 4.5B read it is
+  stopped if its grader best by 4.5B is below zlA's best by 4.5B (step-matched).
+  * Automated by abl/w19/stop_vs.sh, which replaces zlB's stop_null.sh.
+  * Otherwise zlB continues under the za_loop rule.
+* **zlA and zlAB continue under the za_loop rule:** the first finish + 5 evals; or 2.0B without a
+  new best (>= 0.1 point), counted from the later of the last best and the last adopted line;
+  or 20B.
+  * zlA's box was extended at 07:20 UTC to 11:32 UTC (watchdog re-registered).
+  * zlAB's deadline is 10:51 UTC, to be extended before then.
+
+### The 4.5B reads
+
+* **zlA (the energy ratchet): best 37.0% by 4.5B, first reached at the 4.00B eval.**
+  * The 4.45B eval reads 35.3%, median 32.8%. Searches 2-4 adopted beam lines at 0.86B, 2.00B
+    and 3.13B (ends 24%, 29%, 33%).
+  * It continues under the za_loop rule. Its 2.0B-flat stop falls at ~6.0B unless it makes a
+    new best or adopts a new line. The box runs to 11:32 UTC.
+* **zlB (--energy-stall alone): best 32.0% by 4.5B, below zlA's 37.0%.**
+  * The operator's budget rule stopped it by pid at 4,524.1M (08:29 UTC).
+  * Bundle ~/ar_m2/runs/abzlb (abzlb_1, ckpts_1, auto_1; BUNDLE OK). Box 60883092 released
+    08:30 UTC, gone in vastai; tunnel stopped.
+  * It sat at the spawn until search 1's line at 554M: every training episode was stall-killed
+    at 15 s.
+* **zlAB (both): its 4.5B read comes at ~09:55 UTC (the slower card).**
+  * At 2.72B, one of 9 greedy episodes left the second trough northward (45.6%).
+  * The other 8 top out at ~35% at the trough's west end, pumped to E -100..-170. v14 topped out
+    at E -1,300..-1,500 in the same pipe.
+
+### zlAB stopped by the operator (2026-11-16 ~10:53 UTC; a budget decision, not pre-registered)
+
+* **Why.** The pair (ratchet + --energy-stall) was not ahead of the ratchet alone: zlAB 57.4%
+  against zlA 59.1%. Its question is answered for now, and its slot went to princessburglar's
+  w21 run.
+* **zlAB's climb.** 23.0% (529M), 28.8% (680M), 45.6% (2.72B, one episode out of the second
+  trough), then 52.2% (~4.76B), 53.9%, 55.5%, 56.9% and 57.4% (~5.42B).
+* **Housekeeping.** Stopped by pid at 5,628.2M. Bundle ~/ar_m2/runs/abzlab (abzlab_1, ckpts_1,
+  auto_1; BUNDLE OK). Box 60883156 released 10:56 UTC, gone in vastai; tunnel stopped.
+* **zlA continues under the za_loop rule.** Best 59.1% (7.52B) after 52.9% at 5.06B (search 5's
+  Monte Carlo line at 4.92B) and 58.8% at 6.42B. Its box runs to 13:17 UTC.
+
+### zlA hard-capped at 15.14B by the operator (2026-11-16 ~14:41 UTC, decided at ~13.2B)
+
+* **The decision.** zlA stops at 15.14B (~16:00 UTC). New search lines and new bests no longer
+  move the stop; only a greedy finish does, and then the first finish + 2 evals is the stop.
+  Automated by abl/w21/cut_stop.sh (cap 15,140,000,000), which replaces the za_loop flat stop.
+* **Reason 1: the lines are not progress.** Searches 8-11 adopted Monte Carlo lines at 8.16B,
+  9.96B, 11.35B and 13.14B. All end at d 2,666-2,852 (55-58%), behind the greedy's own 61.5-63.1%.
+  * They count as "deeper" only against the contact-banked frontier (d ~3,900 = 39%), the loop
+    defect from w18.
+  * Each adoption restarted the 2.0B flat clock without the greedy moving.
+* **Reason 2: the best barely moves.** It went up +1.6 points in 4.8B steps (61.5% at 8.31B,
+  63.1% at 11.25B).
+* **Reason 3: the budget.** Running to 20B (~$2.7) would breach the $13 credit floor once pb
+  (~$3.6 to 20.7B), sidistic (~$1.2), cannonball (~$1.0) and unitfarmer2 (~$0.4) are counted.
+* **Timing.** Decided at ~13.2B, before any read past it. The box stays extended to 17:17 UTC.
+
+### zlA FINAL: no finish by the 15.14B hard cap
+
+* **Run.** Box 60883032 (RTX 5080, $0.387/h), launched ~05:13 UTC.
+  * Stopped by pid at 15,145.1M (15:58:20 UTC). That is the hard cap; the stop waited
+    until the last eval at or below the cap (15,100.0M) was graded.
+  * The cut watcher was replaced at ~15:29 UTC (abl/w21/cut_stop2.sh, mode `extend`). The old one
+    compared eval steps as text, so past 10B "first finish + 2 evals" could not have fired.
+    Nothing had fired, and no finish had been seen.
+  * Bundle ~/ar_m2/runs/abzla (abzla_1, ckpts_1, auto_1; BUNDLE OK). Box released 16:03 UTC,
+    gone in vastai; tunnel stopped. Cost about $4.20.
+* **Greedy evals** (score.py in wt/abzla): 201 to 15,100.0M, 0 finishes.
+  * The best climbed 34.8% (2.72B), 37.0% (4.00B), 52.9% (5.06B), 58.8% (6.42B), 61.5% (8.31B)
+    and 63.1% (11.25B).
+  * After 11.25B, 51 evals read 52.6-62.4%; the 15,100.0M eval read 54.8%.
+* **Searches.**
+  * 1 (415M) was stale (its line did not beat the greedy by then).
+  * 2-4, 6 and 7 (0.86B-6.33B) handed back lines that passed: ends d 4,841 down to 2,876.
+  * 5 (4.92B) and 8-11 (8.16B-13.14B) were patience fallbacks (the cross-run paragraph below).
+    After 5 the best jumped 35.4% -> 52.9%. After 8 it went 59.1% -> 61.5% (8.31B), and after
+    9-11 it gained +1.6 more (63.1% at 11.25B).
+  * 12 (14.72B) found no line. 13 started at 15.02B and ended with the stop; it held two
+    fallbacks again (best d 2,808 against the held 2,708).
+* **Against v14 and the program.**
+  * v14 (abzl_1): flat at 25-28% to 10.15B, no finish.
+  * The za_loop program's lineage: 57% at 1.09B, by RL alone in the same pipe.
+  * zlA passed v14's plateau by 2.72B and reached 63.1%, but never finished. Paying for
+    energy-height records restores the climb out of the second trough, not a finish.
+
+### Cross-run: the line-adoption defect (the same paragraph is in the w21 body)
+
+* **It is the designed patience fallback, not a comparison bug.** Every instance below has the
+  same mechanism:
+  * The greedy never passed the held line's success line, so the trainer ran a PATIENCE search.
+  * No stage beat the held line's end by the gain (200 u of d) (`--auto-spine-current-ref`).
+  * auto_spine.py then handed back its fallback, the deepest line that beats only the greedy
+    frontier. Each search's log ends "no stage found a line past the current line's end: the
+    fallback is handed back".
+  * The trainer adopts a fallback exactly like a pass: it never reads the result's `fallback`
+    flag. The held line is replaced and "the curriculum restarts at its end".
+* **The bar can sit far behind the greedy.** "The greedy frontier" is the MEDIAN over the 9
+  episodes of each one's deepest contact-banked d, not the best episode.
+  * zlA: it sat at d ~3,900 (39%). At the same evals the grader read 57-60% for the median
+    episode and 61.5-63.1% for the best.
+  * pb at search 4 it was accurate: the greedy had fallen back to the spawn (the median at the
+    start d 57,149, the best episode 0.1%).
+* **The instances:**
+  * unitfarmer2 search 3 (2.71B), after line 2 "failed its curriculum" (2.11B): the failed-line
+    fallback (ab/ff), an archive line at d 29,378, 952 u behind line 2 (28,426).
+  * princessburglar search 4 (4.10B), after line 2 failed (2.34B): a Monte Carlo line at
+    d 56,913, 1,800 u behind line 2 (55,113).
+    * Line 2 reached the pit. Line 4 ends in the room at the crouch tunnel's mouth (0.4%):
+      ahead of the greedy then (0.1%), at the place its episodes had reached before 2.64B.
+  * za_loop zlA searches 8-11 (8.16B-13.14B): Monte Carlo lines at d 2,784, 2,852, 2,666 and
+    2,708.
+    * Each is within the gain of the line it replaced: 92 u past, 68 u behind, 186 u past and
+      42 u behind.
+    * All four are behind the best greedy episode.
+    * Each adoption restarted the curriculum, and the za_loop flat clock, at the same place.
+  * zlA search 5 (4.92B) was a fallback too: 81 u past line 4 and ~160 u behind the best greedy
+    episode (34.5% against 37.0%).
+    * The next eval jumped from 35.4% to 52.9% (median 34.5% -> 51.0%), zlA's largest step.
+* **Why it is generic.** No map enters it, and the same rule runs in v14: it is not the
+  ratchet's.
+* **Candidates (none built or tested):**
+  * a fallback that ends within the gain of the held line is not a new line: keep the held one
+    (zlA);
+  * a fallback must also beat the greedy's BEST episode by the gain, not only the median. That
+    would refuse zlA's 8-11 (55-58% against a best episode of 61.5-63.1%). For pb's search 4 and
+    uf2's search 3 it is not measured here.
+  * **Both would also have refused zlA's search 5**, the fallback that came right before zlA's
+    largest step. The d of a line's end does not say whether its path is new. A fix needs a test
+    arm, not only a rule.
+* **What it did not decide.** On unitfarmer2 and princessburglar the policy had not learned the
+  deeper held line either: it was marked failed before the swap, and there was no exit from the
+  pit or the room before or after. The fallbacks cost curriculum time; whether they cost a finish
+  is not shown.
+
+### Verdict of wave 19 (one seed per arm)
+
+* **Energy-record pay (zlA)** is the ingredient that moves v14 on za_loop: 25-28% -> 63.1%, no
+  finish in 15.14B steps.
+* **The energy clock alone (zlB)** stalled at the spawn until search 1 and reached 32.0% by 4.5B,
+  against zlA's 37.0% at the same step. Stopped there by the operator's budget rule.
+* **Both (zlAB): ahead of the pay alone at matched steps.**
+  * The operator's stop (10:53 UTC) compared the two at equal wall clock: zlAB 57.4% at 5.4B,
+    zlA 59.1% at 7.5B on a faster card.
+  * At the same step (74 matched evals to 5.51B), zlAB led in 47 and zlA in 25. 22 of zlA's
+    leads fell between 2.19B and 4.61B, where both sat mostly at 31-37%.
+  * zlAB first passed 50% at 4.76B (52.2%), zlA at 5.06B (52.9%). By 5.51B the best was 57.4%
+    against 53.8%.
+  * It also ran at half the price ($0.184/h against $0.387/h).
+  * One seed, stopped at 5.63B. Whether the energy clock adds to the pay is OPEN, not answered.
+* **Costs (box time):** about $6.53 in all.
+  * zlA $4.20 (RTX 5080, 05:12-16:03 UTC).
+  * zlB $1.28 (RTX 5080, 05:12-08:31 UTC).
+  * zlAB $1.05 (RTX 4070S Ti, 05:13-10:56 UTC).
+
+## 2026-11-16 16:25 UTC: FINAL (sub-agent P) - wave 21: energy-record pay on five maps
+
+The pre-launch text is at 3163e507; what follows is the run record from the launches on,
+unchanged from P's body.
+
+### Launches and changes (2026-11-16)
+
+* **Bus post:** 20261116T100028Z_claude_02514d.
+* **celestial abrl_1:** box 60909963 (RTX 5080, $0.301/h). Record gate passed 10:08 UTC; tunnel
+  :8651.
+* **unitfarmer2 abru_1:** box 60910348 (RTX 5080, $0.337/h). Record gate passed 10:09 UTC;
+  tunnel :8652.
+* **cannonball abrc_1:** no box. From 10:05 UTC no RTX 5090 offer passed (5090 only, no CN,
+  >= 32 threads, <= $0.60/h); the retries go on.
+* **sidistic abrs_1:** box 60913086 (RTX 4080, $0.363/h, Taiwan). Record gate passed 10:41 UTC;
+  tunnel :8654. It took the fifth slot while cannonball could not rent.
+* **princessburglar abrb_1:**
+  * **Why it launched now.** The operator (10:53 UTC) stopped zlAB to give pb its slot and set
+    pb's cut to the first finish + 2 evals, or 1.2x v14 = 20.7B.
+  * **First box: an RTX 3090.** Box 60915304, $0.356/h, record gate passed 11:02 UTC. It ran
+    255k steps/s, against ~390k on a 5080-class card.
+  * **Restarted at the operator's call (11:05 UTC).** At ~20B steps the 3090 costs ~1.8x more
+    per step, about +$2 and +6 h.
+    * Stopped at 80.2M and bundled to ~/ar_m2/runs/abrb/attempt1_3090. The md5s match except
+      the empty search glob (no search had run yet). Box released 11:07 UTC.
+    * Re-rented as abrb_1 on 5080 / 4080S / 4080 only (ab/abrb 071fea32, config only, recipe
+      unchanged).
+    * Fallback: after 10 tries (~30 min) without such an offer, the full tiers come back and a
+      3090 is taken ("time matters more than the ~$2").
+
+### Celestial (abrl_1): FINISHES at 0.78x v14's step, +3.05 s
+
+* **Greedy evals** (score.py in wt/abrl):
+  * 6.5% (0.5M), 25.6% (76M), 41.9%, 65.1%, 75.0% (302.5M), 91.6% (378M), 63.7% (453.5M);
+  * FINISH 2/9 at 529,006,592 (53.30 s), 1/9 at 604.5M (47.67 s), 3/9 at 680.0M (54.36 s).
+* **Against v14** (ab7c_l14):
+  * v14 first finished 4/9 at 680.0M (45.86 s), then 4/9 (44.62 s) and 0/9. Its best by the first
+    finish + 2 evals was 44.62 s.
+  * The ratchet's first finish came at 0.78x v14's step, and its best is +3.05 s.
+  * At matched steps: at 680.0M the ratchet read 54.36 s, v14 45.86 s.
+  * One seed. It is the ratchet's first time-cost signal (petrus +0.30 s, blue200 +0.20 s).
+* **Run.** Stopped by pid at 715.1M. Bundle ~/ar_m2/runs/abrl (BUNDLE OK). Box released
+  10:50 UTC, gone in vastai; tunnel stopped.
+
+### Cannonball (abrc_1): no box (10:05 UTC onward)
+
+* **Rent tries.** 30+ by 12:30 UTC, every one ending "no offer passes".
+* **Why: fxcan's own filters.**
+  * The filters are RTX 5090 only, <= $0.60/h, cpu_cores_effective >= 24, cpu_ghz >= 2.5, no CN.
+  * At 12:30 UTC 34 verified 5090 offers existed. The one under $0.60 with enough threads was in
+    China ($0.433, excluded); the rest failed on threads or price. US offers with enough threads
+    sat just over the cap ($0.663-0.735).
+* **48 GB cards, checked only, at the operator's request.** None passed at <= $0.50/h with the
+  same CPU filter: RTX A6000 $0.482 has 6 threads, A40 $0.602 runs 2.2 GHz, RTX 6000 Ada is
+  $0.668 or more, L40S $0.873.
+* **Measured steps/s today:** 5090 ~500k (v14 cannonball), 5080 ~390k, 4080S ~259k, 4070S Ti
+  ~276k, 3090 ~205-255k.
+* **The operator's ruling.** The $0.60 cap is the user's standing rule (never rent above the
+  market cap), and only the user can lift it; the operator asked the user. Retries continue at the
+  cap with the same filters, chained in rounds of 40 tries (abl/w21/abrc_retry_chain.sh).
+
+### Unitfarmer2's verdict rule, fixed by the operator before the 3.5B read (~12:40 UTC)
+
+* **The 3.5B no-exit read is an early warning only.** It is reported, but pb is not stopped on
+  it. Across recipes unitfarmer2's pit exit has ranged from 1.74B (v14) to 7.10B (v7).
+* **The verdict is the launch cut.** A finish by 6.19B (2x v14's 3.10B) means no clear cost; no
+  finish by 6.19B is a clear cost, and pb is then stopped early.
+* **Box.** abru's box was extended at 12:43 UTC to 15:55 UTC (watchdog re-registered); 6.19B
+  falls at ~15:05 UTC.
+* **Reading unitfarmer2 physically, not by the grader %.**
+  * The ratchet run dove into the start pit 9/9 from the 302.5M eval (8/9 at 227M), where v14
+    first dove 9/9 at 1.66B. The grader read 5.9% throughout, because the pit sits deeper in d
+    than the start.
+  * Episodes that climb a pit wall above z 500 without reaching the route are not exits. A real
+    exit reaches the route: v14's exit eval read 49.5%.
+
+### Cannonball (abrc_1): FINISHES at 0.59x v14's step, +2.32 s
+
+* **Run.** Box 60931662 (RTX 5090, $0.497/h, Michigan, healthy), rented in retry round 3 at
+  13:53 UTC. Record gate passed 13:56 UTC.
+  * It ran ~476k steps/s and was stopped by pid at 1,662.5M, its cut: the first finish +
+    2 evals.
+  * Bundle ~/ar_m2/runs/abrc (BUNDLE OK). Box released 14:58 UTC, gone in vastai; tunnel
+    stopped. Cost about $0.54 (box time 13:53-14:58 UTC at $0.497/h; an earlier draft said
+    $0.83).
+* **Greedy evals** (score.py in wt/abrc):
+  * 28.6% (302.5M), 48.6% (378M), 77.7% (529M), 93.2% (604.5M), then 67.0-96.8% from 0.98B to
+    1.36B;
+  * FINISH 2/9 at 1,434,976,256 (80.82 s), 5/9 at 1,510.5M (80.76 s), 6/9 at 1,586.0M
+    (80.53 s); the stop also caught 4/9 at 1,661.5M (79.72 s).
+* **Against v14** (ab8n_v14, graded the same way):
+  * v14: 3/9 at 2,416.4M (78.78 s), 0/9 at 2,491.9M, 3/9 at 2,567.4M (78.21 s); best by the
+    first finish + 2 evals 78.21 s.
+  * The ratchet's first finish came at 0.59x v14's step, with more finishes per eval (2/5/6
+    against 3/0/3), but its best is +2.32 s.
+  * The second time-cost signal after celestial (+3.05 s). One seed each.
+
+### Unitfarmer2 (abru_1): NO finish by the 6.19B cut - a clear cost
+
+* **Run.** Box 60910348 (RTX 5080, $0.337/h), ~290-315k steps/s.
+  * Stopped by pid at 6,195.0M (15:36:20 UTC), its cut (2x v14's 3.10B).
+  * Bundle ~/ar_m2/runs/abru (abru_1, ckpts_1, auto_1; 83 evals; BUNDLE OK). Box released
+    15:42 UTC, gone in vastai; tunnel stopped. Cost about $1.89.
+* **Greedy evals** (score.py in wt/abru): 83 to 6,191.3M (the stop caught the last), 0 finishes.
+  Best 5.9% at 151.5M, before the dive; 1.8-3.0% at every eval after it.
+* **Physically** (abl/w21/uf2pit.py on every eval):
+  * Into the start pit 3/9 at 151.5M, 8/9 at 227M, then 9/9 at every eval from 302.5M.
+  * In 12 evals, 1-9 episodes climbed a pit wall back above z 500. None reached the route: those
+    evals read 1.8-3.0%, where v14's exit eval read 49.5%.
+  * v14 dove 9/9 at 1.66B, left the pit at 1.74B and first finished at 3.10B. The ratchet dove
+    5.5x sooner and never got out in 6.19B steps.
+* **Searches** (start d 30,647.5):
+  * 1 (404M, beam) and 2 (1.06B, beam + Go-Explore) handed back lines ending at d 28,845 and
+    28,426.
+  * 3 (2.71B) handed back a fallback ending at d 29,378, 952 u behind line 2, and the trainer
+    adopted it (see the line-adoption paragraph below).
+  * 4-6 found no line; 7 was running at the cut.
+* **Where the return goes** (read-only diagnostic at ~5B, at the operator's request):
+  * The ratchet pays about nothing inside the pit: ~207 u of energy-height records per episode,
+    all on the descent.
+  * Novelty is 82-92% of the return (the gate sits below its knee) and the stall share is 61-66%.
+    v14 in the pit: novelty 59%, stall 23%.
+* **Verdict.** Under the operator's rule, no finish by 6.19B is a clear cost. pb was then stopped
+  early.
+
+### Princessburglar (abrb_1): stopped early at 6.08B by the operator's rule; never left the room
+
+* **Why it stopped.** The operator's standing w21 rule: a clear cost on unitfarmer2 stops pb
+  early. The operator agreed at ~15:39 UTC.
+  * Killed by pid at 6,079.1M (15:40 UTC).
+  * Bundle ~/ar_m2/runs/abrb (abrb_1, ckpts_1, auto_1; 81 evals; BUNDLE OK). Box 60916939
+    released 15:41 UTC, gone in vastai; tunnel stopped.
+  * Cost about $1.37, plus $0.05 for the first box (the 3090).
+* **Greedy evals** (score.py in wt/abrb): 81 to 6,040.3M, 0 finishes, 0.1-0.4% throughout. The
+  0.4% came first at the 0.5M eval.
+* **Physically** (abl/room/route.py):
+  * The read is the furthest row of the room-exit reference line that an episode passes within
+    96 u of. Rows 0 to ~1,650 are the room, ~1,650-1,800 the crouch tunnel, ~2,800 the drop and
+    2,996 the pit.
+  * In 81 evals no episode passed row 1,606; the crouch tunnel starts at ~1,650.
+  * Single episodes reached the tunnel's mouth (rows 1,600-1,606) from the first eval to 2.64B.
+  * The median sat mid-room (rows ~1,050-1,130) from 76M to 0.76B, then fell back. From 2.87B to
+    the stop it sat at the spawn (rows 215-235): the greedy lost its own room route before
+    search 4.
+  * v14 first left the room at ~1.96B and finished at 17.29B. The frozen recipe left it at 2.94B,
+    fix-round try 3 at 1.36B.
+* **Searches** (start d 57,149):
+  * 1 (545M) and 2 (1.30B), beam + Go-Explore, handed back lines ending at d 55,363 and 55,113.
+    Both pass the whole reference line to the pit (row 2,996).
+  * 3 (3.04B) found no line.
+  * 4 (4.10B) handed back a Monte Carlo fallback ending at d 56,913 (0.4%), at row 1,606, before
+    the crouch tunnel: the tunnel's mouth, which the greedy's own episodes had reached. The trainer
+    adopted it in place of line 2.
+  * 5 (5.83B) found no line.
+* **Read.** This is a stop by rule, not a verdict on princessburglar. By 6.08B (0.35x v14's
+  17.29B) the ratchet run had not left the start room.
+
+### Cross-run: the line-adoption defect (generic; the strongest lead for a next step)
+
+* **It is the designed patience fallback, not a comparison bug.** Every instance below has the
+  same mechanism:
+  * The greedy never passed the held line's success line, so the trainer ran a PATIENCE search.
+  * No stage beat the held line's end by the gain (200 u of d) (`--auto-spine-current-ref`).
+  * auto_spine.py then handed back its fallback, the deepest line that beats only the greedy
+    frontier. Each search's log ends "no stage found a line past the current line's end: the
+    fallback is handed back".
+  * The trainer adopts a fallback exactly like a pass: it never reads the result's `fallback`
+    flag. The held line is replaced and "the curriculum restarts at its end".
+* **The bar can sit far behind the greedy.** "The greedy frontier" is the MEDIAN over the 9
+  episodes of each one's deepest contact-banked d, not the best episode.
+  * zlA: it sat at d ~3,900 (39%). At the same evals the grader read 57-60% for the median
+    episode and 61.5-63.1% for the best.
+  * pb at search 4 it was accurate: the greedy had fallen back to the spawn (the median at the
+    start d 57,149, the best episode 0.1%).
+* **The instances:**
+  * unitfarmer2 search 3 (2.71B), after line 2 "failed its curriculum" (2.11B): the failed-line
+    fallback (ab/ff), an archive line at d 29,378, 952 u behind line 2 (28,426).
+  * princessburglar search 4 (4.10B), after line 2 failed (2.34B): a Monte Carlo line at
+    d 56,913, 1,800 u behind line 2 (55,113).
+    * Line 2 reached the pit. Line 4 ends in the room at the crouch tunnel's mouth (0.4%):
+      ahead of the greedy then (0.1%), at the place its episodes had reached before 2.64B.
+  * za_loop zlA searches 8-11 (8.16B-13.14B): Monte Carlo lines at d 2,784, 2,852, 2,666 and
+    2,708.
+    * Each is within the gain of the line it replaced: 92 u past, 68 u behind, 186 u past and
+      42 u behind.
+    * All four are behind the best greedy episode.
+    * Each adoption restarted the curriculum, and the za_loop flat clock, at the same place.
+  * zlA search 5 (4.92B) was a fallback too: 81 u past line 4 and ~160 u behind the best greedy
+    episode (34.5% against 37.0%).
+    * The next eval jumped from 35.4% to 52.9% (median 34.5% -> 51.0%), zlA's largest step.
+* **Why it is generic.** No map enters it, and the same rule runs in v14: it is not the
+  ratchet's.
+* **Candidates (none built or tested):**
+  * a fallback that ends within the gain of the held line is not a new line: keep the held one
+    (zlA);
+  * a fallback must also beat the greedy's BEST episode by the gain, not only the median. That
+    would refuse zlA's 8-11 (55-58% against a best episode of 61.5-63.1%). For pb's search 4 and
+    uf2's search 3 it is not measured here.
+  * **Both would also have refused zlA's search 5**, the fallback that came right before zlA's
+    largest step. The d of a line's end does not say whether its path is new. A fix needs a test
+    arm, not only a rule.
+* **What it did not decide.** On unitfarmer2 and princessburglar the policy had not learned the
+  deeper held line either: it was marked failed before the swap, and there was no exit from the
+  pit or the room before or after. The fallbacks cost curriculum time; whether they cost a finish
+  is not shown.
+
+### Sidistic (abrs_1): FINISHES at 1.53x v14's step, +3.34 s
+
+* **Run.** Box 60913086 (RTX 4080, $0.363/h, Taiwan), ~317k steps/s. The box was extended at
+  15:29 UTC to 18:28 UTC (watchdog re-registered).
+  * Stopped by pid at 6,312.4M (16:17 UTC), its cut: the first finish + 2 evals.
+  * Bundle ~/ar_m2/runs/abrs (abrs_1, ckpts_1, auto_1; 84 evals; BUNDLE OK). Box released
+    16:21 UTC, gone in vastai; tunnel stopped. Cost about $2.08.
+* **Greedy evals** (score.py in wt/abrs):
+  * 72.2% (2.04B), 91.4% (2.42B), 95.8% (2.64B), 97.8% (3.47B, CP7), 98.0% (4.23B);
+  * then 24 evals at 31.4-98.0% with no finish;
+  * FINISH 1/9 at 6,115,819,520 (124.64 s), 2/9 at 6,191.3M (124.31 s), 2/9 at 6,266.8M
+    (123.41 s).
+* **Against v14** (ab12s_v14, its gzipped evals unpacked and graded with wt/abrs's score.py):
+  * v14: 68.7% at 3.93B, FINISH 1/9 at 4,001.9M (120.07 s), then 0/9 and 0/9. Its best by the
+    first finish + 2 evals is 120.07 s.
+  * The ratchet's first finish came at 1.53x v14's step, with more finishes per eval (1/2/2
+    against 1/0/0), and its best is +3.34 s.
+* **Where the steps went: leaving the 98% plateau.** Both greedies reached it.
+  * v14 read 98.0% (CP7) at 2.94B, 97.9-98.0% again at 3.10B, 3.78B and 3.85B, and finished at
+    4.00B. Its search 6 (3.51B) adopted an energy line, and its search 7 (3.69B) a line to
+    d 15,101, 310M steps before the finish.
+  * The ratchet read 97.8% (CP7) at 3.47B and 98.0% at 4.23B, and finished at 6.12B, 2.6B steps
+    after reaching the plateau.
+  * Its search 6 (3.55B) found an energy line but discarded it as STALE: 8/9 greedy episodes
+    already crossed that section with the energy it needed.
+  * Lines at 4.12B (d 26,937) and 5.26B (d 1,681) did not get it off the plateau. The first
+    greedy finish came 170M steps after search 9's finishing line (5.94B, d 0).
+  * None of searches 7-9 was a fallback.
+
+### Comparison (one seed per map; best = the best greedy time by the first finish + 2 evals)
+
+| map | v14 first finish | v14 best | ratchet first finish | ratchet best | ratio | delta |
+|---|---|---|---|---|---|---|
+| petrus (w20) | 302.5M | 30.34 s | 227.0M | 30.64 s | 0.75x | +0.30 s |
+| blue200 (w20) | 982.0M | 12.21 s | 1,661.5M | 12.41 s | 1.69x | +0.20 s |
+| celestial | 680.0M | 44.62 s | 529.0M | 47.67 s | 0.78x | +3.05 s |
+| cannonball | 2,416.4M | 78.21 s | 1,435.0M | 80.53 s | 0.59x | +2.32 s |
+| unitfarmer2 | 3,095.9M | - | none by 6.19B | - | > 2.0x | - |
+| sidistic | 4,001.9M | 120.07 s | 6,115.8M | 123.41 s | 1.53x | +3.34 s |
+| pb_b26 | 17,289.4M | 64.79 s | stopped at 6.08B | - | - | - |
+
+* **Box time** (w21): about $6.16 of <= $12.
+  * celestial $0.23, unitfarmer2 $1.89, cannonball $0.54, sidistic $2.08;
+  * princessburglar $1.42 (the 3090 $0.05 and the 5080 $1.37).
+  * Credit $18.43 at 16:05 UTC. No box is up since 16:21 UTC.
+
+### Verdict of wave 21 (one seed per map; with w20, all seven maps v14 finishes)
+
+* **Steps to the first finish.** The ratchet came earlier on three maps (cannonball 0.59x,
+  petrus 0.75x, celestial 0.78x) and later on two (sidistic 1.53x, blue200 1.69x).
+  * On blue200 the delay follows the search loop's timing (w20).
+  * On sidistic both greedies reached the 98% plateau (v14 2.94B, the ratchet 3.47B). v14 left
+    it 310M steps after a deep search line; the ratchet left it only after a finishing line,
+    two lines later.
+* **Unitfarmer2: a clear cost.** No finish by 2.0x v14's step. The greedy dove into the pit 5.5x
+  sooner than v14 and never left it; the ratchet pays about nothing inside the pit.
+* **Princessburglar: no verdict.** Stopped by rule at 6.08B, never out of the start room.
+* **Time.** On the three long maps the best time by the first finish + 2 evals is 2.3-3.3 s
+  slower: celestial +3.05, cannonball +2.32, sidistic +3.34. On petrus and blue200 it is within
+  noise (+0.30 s, +0.20 s).
+* **So the energy ratchet is not a drop-in for v14.** It is the za_loop ingredient (w19: zlA
+  63.1% against v14's 25-28%), but it fails unitfarmer2 and costs time where both finish.
+
+## 2026-11-16 17:01 UTC: FINDING - princessburglar's cached grids predate the entity fix
+
+Sub-agent M (multi-map audit, CPU only, nothing baked or written to a real cache; scripts in the
+session scratchpad pbcache/pbcheck.py, notes abl/multimap/s0_notes.md).
+* Every pb grid comes from the C core's occupancy sampler, which had the 128-entry solid table:
+  occ_32, slabocc_32, sdf_32 (from slabocc), goal_32 / goalc_32 (from slabocc) and faceid_32.
+* pb has 135 solid brush entities; the old table dropped 7: *247 (button), *249 and *250 (the
+  3 u slabs) and four func_walls *261-*264 (26 u thick, 107-172 u wide, 527 u tall;
+  x -1138..343, y -3850..-3403, z 2372..3249).
+* A core built from fea35b06 with the old tables and the old silent drop reproduces the cached
+  occ, slabocc and sdf EXACTLY (0 voxels differ): that is how they were made (2026-10-23).
+* The fixed core differs from the caches in 168 occupancy, 301 slab (all inside the four walls)
+  and 607 SDF voxels (max 64 u). Both goal fields treat the 301 voxels as free space. The three
+  thin solids (*250 included) were already in the slab grid (the Python pane fill skips the cap).
+* 6bd7f931 bumped no cache version and the signature is size + mtime, so every pb run on the
+  fixed core, v14's ab7c_b14 and the warm instrument included, saw a depth image, normal and
+  potential channel and shaping field WITHOUT the four walls, while the physics collided with
+  them. The finishes stand (physics and grader were right); what the agent saw was wrong.
+* Of the seven maps only pb (solids) and sidistic (triggers 138 > 128, not solid; being checked)
+  overflowed the old tables. Rebake cost on pb: occ 1.3 s, slab 12.4 s, SDF 6.7 s (droplet CPU);
+  goal_32 / goalc_32 and faceid_32 need small GPU bakes. A fix must also make the old caches MISS.
+* Open: whether the walls lie on v14's pb route or at the place it stalled (being checked).
+
+## 2026-11-16 17:06 UTC: FOLLOW-UP - where pb's four missing walls sit on v14's route
+
+Sub-agent M, CPU only (scratchpad pbcache/route_walls.py, descent_walls.py).
+* No greedy episode of ab7c_b14 (235 evals, 2,115 episodes, 0.52M-17.67B) entered a wall box.
+  Closest approach 35 u (to *263 in 4 episodes, *264 in 12), in the 9.44B-9.74B evals, when the
+  policy first crossed that stretch; never within 64 u of *261 or *262. The 20 finishing
+  episodes (17.29B on) stayed >= 85.5 u from every wall box.
+* The "x -1,005 wall" stall (6.5-6.9%, 4.98B-9.5B) is NOT one of them: its 540 episode ends have
+  median (101, -3003, 3001), a median 561 u from the nearest wall box, at d 53.2k-53.4k; the
+  wall voxels carry cached goalc d 45,800-47,520 (16.8-19.9% of the course).
+* The cached shaping DOES descend through them: all 301 wall voxels are reachable free space in
+  goalc; 13% of reachable voxels (66,979 / 507,546) descend through one, and 69% of on-field
+  route samples (233,206 / 336,586; x -3236..1081, d 45.8k-57.3k) lie upstream of one.
+* The walls stand at x -1125, -464, -30 and +330 on alternating sides of y -3850..-3403, from
+  z 3249 down to 2372: by M's reading (not checked against the map) a slalom the cached field,
+  depth image and normal channel do not show. The field pays a straight line through it; the
+  physics forces weaving. v14 learned to weave anyway; how much the wrong field cost it is not
+  measured. Rebake pb's grids (and make the old caches miss) before any new pb run.
+
+## 2026-11-16 20:45 UTC: PRE-LAUNCH - multi-map pilot P1 (one v14 policy, three maps)
+
+
+Written before the launch. The first run of ONE policy trained with the whole v14 loop on several
+maps at once (step 3 of the paper plan: one agent on many maps); approved by the user 2026-11-16.
+
+### The question
+
+Recipe v14 finishes each of the seven development maps from scratch, one map per run (c1d4d88e).
+Does ONE policy trained with v14 unchanged on surf_petrus_lite, surf_edgeflow_blue200 and
+surf_src_celestial at once, from the true starts, champion-free, finish all three - and how many
+of its OWN steps does each map need, against the single-map v14 runs?
+
+### The run: `mmp1_1` (box owner mmp1)
+
+* Recipe v14 unchanged: the 160 tokens of wt/ab14p (md5 6e2a72ca over the 158 without --maxvel)
+  with `--envs 1023` (341 per map) and `--maxvel 4000,4000,4000` (each map's v14 value), then
+  v14's launch extra (`--auto-spine-mcts-args '--mcts-mix-rule sib --mcts-mix-floor 0.05
+  --mcts-mix-horizon 256 --mcts-mix-warm 2'`, config multimap.extra). From scratch, seed 0, no
+  warm start, no demo; every curriculum line is the loop's own search, per map.
+* Code: branch mm/s1 at dcbfc05a (worktree ~/ar_m2/wt/mmaudit; config 68baf1b7). It is fea35b06
+  plus the per-map port of v14 (S1 a-j: each map its own novelty gate and cap, energy band,
+  front and greedy rows, unstuck schedule, search loop and curriculum), the per-map grader
+  (S2) and the entity tag (only pb has more than 128 solid entities; none of these three).
+  A single-map v14 run on this code is byte-identical to fea35b06 (config, eval trajectories,
+  progress rows) and `--maps A` is `--map A` (tests/python/test_mm_identity.py).
+* The operator's decisions D1-D5: --envs split evenly; every per-map clock and eval counts the
+  map's OWN steps (fleet steps x 341/1023; each map evaluated every --record-every of its own
+  steps); one search at a time, FIFO, a quorum request ahead of a patience one, served as it
+  was made on the map's latest eval; the unstuck entropy weight exact per row; --maxvel per map.
+* Launch: `python3 autoresearch/box.py launch --agent mmp1 --run mmp1_1 --multimap --steps 6e9`
+  (run_arm.sh SCRATCH=1 MAPS=..., the record gate per map). Assets: mm_p1_maps.tar.gz (md5
+  60b0c77205649d151e6cc22d3938685a, 23 files: blue200cf + petrus_litec + celestialc +
+  celestial's faceid_32); petrus has no faceid_32, the trainer bakes it on the GPU at its first
+  start (time unverified).
+* Box: one RTX 5080 / 4080 SUPER / 4080, <= $0.45/h, verified, >= 32 threads, 60 GB, no CN;
+  fleet watchdog with the harvest spec and the pid file; dashboard tunnel.
+* Checked on the droplet's CPU before the launch: this exact command line (built by box.py from
+  the config, smoke sizes and `--obs-normal 0` appended) through run_arm.sh with DRY_RUN=0 -
+  the record gate passed (12 recordings: greedy, stochastic, drop-spawn and the POV render, per
+  map), per-map evals and the search queue ran; a 4-map forced-search smoke (11 searches, one
+  at a time; blue200, petrus and unitfarmer2 adopted lines, pb none at that scale); a 3-map
+  crash-resume through box.py --multimap --resume restores every map's state and every flag.
+
+### The references: v14 single-map, from scratch (ledger c1d4d88e)
+
+* First greedy finish: petrus 302.5M (best 30.10 s), celestial 680.0M (42.81 s), blue200 982.0M
+  (12.14 s); median 425k / 401k / 411k steps/s on this card tier. If sharing costs nothing they
+  are 0.91B / 2.04B / 2.95B fleet steps here.
+* One seed per map (CLAUDE.md: the 27% noise floor, the gate ladder): an own-step ratio within
+  about 2x reads as no evidence of interference, not as a measured cost or gain.
+
+### Reads, cut and budget (fixed now)
+
+* Reads: `autoresearch/score_maps.py runs/mmp1_1` (per map: first finish at the fleet step and
+  at its own step, best time, finishes per eval; finishes only from the grader); steps/s against
+  the single-map runs; the queue (searches per map, waits); VRAM; read in steps, not wall time.
+* Cut: `autoresearch/mm_cut.py runs/mmp1_1` - CUT at 6.0B fleet steps, or once every map has
+  finished and has 5 of its own evals after its first finish; STOP early below 150k steps/s
+  past 30 min of training, or if no map has finished by 3.0B fleet steps.
+* Budget: 6.0B at 1.0-1.5B fleet steps/h (multi-map throughput unmeasured) = about 4-6 h, about
+  $2-3 at <= $0.45/h; box deadline 6.5 h (box_hours_default). A crash resumes with box.py deploy
+  --ckpt <pulled ckpt_latest.pt> + launch --multimap --resume (the same tokens, --envs and
+  --maxvel from the checkpoint).
+
+## 2026-11-17 03:50 UTC: FINAL - multi-map pilot P1; PRE-LAUNCH - celestial v14 rerun (mmp1_l14r)
+
+Two things in one entry. PROCESS SLIP, said here: the rerun's part was written after its launch
+(03:43:49 UTC); its cut and reads were fixed at 03:46, before its first eval.
+
+### P1 FINAL (mmp1_1): petrus and blue200 finish, celestial does not
+
+* Ran to its launch budget, 6,000,377,856 fleet steps (2.0B own per map) at 03:26 UTC (box
+  60972418, RTX 5080, 252,541 fleet steps/s). The cut watcher's cap was lifted at ~23:05 UTC, but
+  the trainer's own --steps 6e9 was not: the run ended there by itself (operator miss).
+* Grader per map (autoresearch/score.py, map_configs/<stem>.json), own = fleet/3:
+  * petrus: first finish 225.4M own (alone v14 302.5M); every later eval finishes (4-9/9), last
+    6/9, best 30.29 s.
+  * blue200: 9/9 first at 525.7M own (alone 982.0M); 8-9/9 in every later eval, best 13.03 s.
+  * celestial: 0 finishes in 27 evals to 1.95B own (alone: first finish 680.0M own). Best 29-35%
+    from 450M to 976M own, then 75-93% from 1.05B own (median 25-78%).
+* The user asked whether a bug causes it. No defect found in what was checked: (1) the search
+  replays the trainer's celestial greedy on 642/648 decisions (alone 639/650), so the shared
+  policy loads and observes celestial correctly; (2) the shared greedy flies the alone route,
+  except the other side of the fork at ~10-16 s (both sides rejoin by ~18 s); (3) the walk-back
+  per own step is as fast or faster (k01: 57% of the line left after 220M own; alone k01: 56%
+  after 420M own).
+* Where it stops: the bowl at ~79-85% of the course (~38-42 s). The route drops into a bowl and
+  climbs out north onto a ramp at x ~4,700-5,000, z ~-3,650; the bowl floor sits at d ~9,960 and
+  the ramp's start at ~9,400-10,500, so the field barely pays the exit. Every celestial search
+  stalled there: alone k01 at 82.86% for 330 of 1,232 waves, out at wave 1,060, 97.88% at wave
+  1,190 (the line the policy then finished on); P1 k01 at 79.10% from wave 620 to 1,409 (its line
+  ends at the bowl's edge at 173 u/s; alone 1,504 there); P1 k02 at 84.59% from wave 740 to 1,427
+  (its line climbs out to the west at x ~3,470, falls back and circles for 30 s).
+* v14 then held k01 for its maximum, 1e9 own steps (--auto-spine-patience-tau restarts the plain
+  patience on every new low of the walk-back, and the greedy reached the line's end in at most
+  4/9 evals, quorum 5): 3.18B fleet steps = 3.5 h at three maps (~41 min on one map).
+* Bundle ~/ar_m2/runs/mmp1/mmp1_1_bundle.tgz (unpacked in bundle/: run.json, progress.csv, 81
+  eval files, launch log, auto/ lines, ckpt_final.pt), BUNDLE OK (md5 64a0a670 = box). box.py
+  pull skips tagged evals (traj_<step>_<tag>.jsonl): bundle a --maps run by hand.
+* The timing runs mmp1_t / mmp1_tp were not run: the user stopped the pilot here.
+
+### PRE-LAUNCH: celestial v14 rerun from scratch (mmp1_l14r)
+
+* The user: the shared run sticks for hours where the single-map run needed ~0.7B steps; either
+  the single-map run was lucky or the multi-map path has a bug. Rerun celestial alone from
+  scratch: if it sticks too, the first run was lucky; if it does not, multi-map is suspect.
+* Identical to ab7c_l14: code ab/ab14l 8a3937a2 (clean; fea35b06 + the v14 config), the 160
+  tokens + the launch extra (--auto-spine-mcts-args '--mcts-mix-rule sib --mcts-mix-floor 0.05
+  --mcts-mix-horizon 256 --mcts-mix-warm 2'), --steps 60e9, seed 0, from scratch, no demo. Its
+  config dump differs from ab7c_l14's in demo_file's run path only. Same card model (RTX 5080):
+  the P1 box 60972418 redeployed (ab_reuse.sh), launched 03:43:49 UTC, record gate passed. A
+  replicate at the same seed: the trainer is not bit-reproducible on a GPU.
+* Cut (fixed 03:46): the first greedy finish + 5 evals (grader), or the first eval >= 2.0B steps
+  with no finish (abl/l14r/cut_watch.sh stops the trainer by its pid file).
+* Reads: the step of the first finish (ab7c_l14: 680.0M) and how each search ends at the bowl
+  (beam.log: where the best stalls and whether it gets out).
+* Watchdog to 05:45 UTC (harvest spec + pid file); tunnel http://localhost:8656/.
+
+## 2026-11-17 04:55 UTC: FINAL - celestial v14 rerun (mmp1_l14r): finishes at 831M; not luck
+
+* Stopped by pid at its cut (the first finish + 5 evals) at 04:50:33 UTC, ~1.28B steps. Grader:
+  first greedy finish 2/9 at 830,996,480 (best 52.4 s); then 0/9 (906.5M, best 91.8%), 0/9
+  (982.0M, 99.2%), 8/9 (1,057.5M, 47.09 s), 2/9 (1,133.0M, 46.23 s), 8/9 (1,208.5M, 47.42 s):
+  20 of 54 greedy episodes over the 6 evals from the first finish. ab7c_l14 (same code, config,
+  seed and card model): first finish 4/9 at 680.0M.
+* Its loop: search 1 (302.5M) - the MCTS stalled at 30.5% (its greedy died at 16.1 s), the Monte
+  Carlo stage handed back a line to d 12,027 (it enters the bowl from the west and ends climbing
+  the far wall at ~39 s). The greedy reached that line's end in 1/9 (453.5M), 4/9 (529.0M), 0/9
+  (604.5M) and 6/9 (755.5M; median 93%) evals: the quorum started search 2, whose Monte Carlo
+  line reaches d 250 (adopted at 872.4M); the first finish came at the next eval.
+* The user's test (03:00 UTC): if the rerun sticks like the shared run, the first single-map run
+  was lucky; if not, the multi-map path is suspect. It did not stick: two single-map runs finish
+  celestial at 680M and 831M; the three-map run had none in 2.0B own steps.
+* CORRECTION to the P1 entry above (d02f5311): P1's greedy did pass the bowl, in 1-2 of 9
+  episodes at 3.38B, 4.05B and from 4.96B fleet steps (to ~90% of the course, near the
+  single-map line's rows 5,770-5,890). The bowl is not what separates the runs. What does is the
+  greedy's reliability on its held line: the rerun reached its line's end in 6/9 evals 341M own
+  steps after the line's adoption; P1 never had more than 4/9 at k01's end in 1.0B own steps
+  (its greedy died at ~30% of the course, ~20 s in, in most evals), so the quorum never came and
+  the patience max held k01 to 4.28B fleet steps.
+* Bundle ~/ar_m2/runs/mmp1/mmp1_l14r_bundle.tgz (unpacked in bundle_l14r/: 17 evals, run.json,
+  progress.csv, launch log, auto/ k01-k02 with mc logs, ckpt_latest.pt), BUNDLE OK (md5 42a2a02c
+  = box). Box 60972418 released 04:51:49 UTC (vastai shows no instance; registry empty); credit
+  $14.88.
+* Next: a CPU audit of the multi-map training path with 2+ maps loaded (each env's rewards,
+  observations, exploration temperatures and spawn sources against its own map alone); the
+  single-map identity tests never loaded two maps. No rental; the seven-map run waits for it.
+
+## 2026-11-17 05:16 UTC: PRE-LAUNCH - multi-map pilot without blue200 (mmpc_1: petrus + celestial)
+
+Written before the launch. The user (after the rerun): find out why celestial does not learn in the
+shared run - a bug, a habit carried over from the other maps, the searches, or a broken policy or
+value function. $25 topped up.
+
+* What is known: (1) code audit (sub-agent, branch mm/bug 2066bd37, tests/python/mm_slot_replay.py):
+  with 2-3 maps loaded, every slot's training data (observations, rewards incl. novelty with its
+  own count table, dones, stall kills, temperatures and entropy weights, spawn pools, per-map
+  state) is bit-identical to its map run alone on the single-map path; an injected leak is
+  caught. (2) The one shared mechanism is the update: advantages are standardised per minibatch
+  over all maps' rows (train_fast.py ~19978 at dcbfc05a) and one value loss covers all maps. The
+  per-decision shaping std is 0.358 on blue200, 0.039 on petrus and 0.042 on celestial, so pooled,
+  celestial's policy signal is about 5x weaker than alone. (3) P1's celestial greedy took the
+  mirrored (south) branch at the fork ~10 s in (88/99 evals' episodes late; single-map 1/153 and
+  0/153); both branches merge ~20 s in at the same speed, height and time. Past the merge it died
+  at ~21-25 s (29 of 88) and ~33-38 s (38 of 88) and never finished; single-map past the merge:
+  32 of 51 and 20 of 45 finished (0.7-2.1B own steps).
+* This run removes blue200, whose shaping scale is 9x celestial's; petrus's is celestial's.
+  v14 exact (160 tokens + the launch extra), code mm/pc d5c3936d = dcbfc05a + config (maps petrus,
+  celestial; --envs 1024 = 512 per map; --maxvel 4000,4000), seed 0, from scratch, one RTX 5080
+  class box (<= $0.45/h), watchdog with harvest spec + pid file, dashboard tunnel.
+* Reads: celestial's first finish in own steps (single-map 680M and 831M; P1 none by 2.0B own),
+  its fork branch share and deaths past the merge; petrus's first finish (alone 302.5M, P1 225.4M).
+* Prediction: if the pooled normalisation with blue200 is the cause, celestial first-finishes by
+  ~1.0B own steps here; if not, the cause is not (only) blue200's scale. A run with per-map
+  advantage normalisation on all three maps (being built, opt-in flag) follows.
+* Cut (fixed now): celestial's first finish + 5 own evals; or STOP at 2.0B own steps (4.0B fleet)
+  with no celestial finish; a broken run (< 150k fleet steps/s after 30 min, dead trainer) stops at
+  once. Milestone checkpoints are kept this time (for the policy and value probes).
+* CPU smoke: the audit's replay run t5 (petrus + celestial, the v14 line at CPU scale on dcbfc05a,
+  24 iterations; obs-normal off: petrus has no face-id grid on CPU) ran clean; the record gate on
+  the box covers obs-normal. Budget ~4 h, ~$2; credit $39.88.
+
+## 2026-11-17 05:36 UTC: PRE-LAUNCH - P1 replicate (mmrep_1) and P1 + per-map advantage normalisation (mmadv_1)
+
+Written before the launches; next to mmpc_1 (88e0e61f), on two more boxes.
+
+* Code: branch mm/advmap f5d82143 (sub-agent, off dcbfc05a): `--adv-norm-per-map 1` (opt-in,
+  refused without 2+ maps) standardises the PPO advantages per map inside every minibatch - each
+  map's rows with their own mean and std, the estimator a single-map run applies to its minibatch
+  (a map with < 32 rows in a minibatch keeps the pooled moments). Every --maps run now logs per
+  map train/{adv_std, adv_std_norm, explained_var, vf_err, ret_std, vloss_share}.<tag>. Flag off:
+  a 2-map v14 run is byte-identical to dcbfc05a apart from those columns; the slot replay still
+  passes; the flag on runs the full P1 line clean on CPU (adv_std_norm 1.00 +- 0.02 on each map).
+  On the CPU smoke (untrained critic) blue200's advantages were the SMALLEST, so the imbalance
+  measured on the trained greedy (shaping std 0.358 vs 0.039 / 0.042) is not yet shown for the
+  update itself: these runs log it.
+* mmrep_1: a replicate of P1 - branch mm/rep = f5d82143 with P1's config (no difference), flag
+  off. It asks whether P1's celestial failure repeats (only the single-map side was repeated so
+  far) and logs the per-map critic and advantage numbers over training.
+* mmadv_1: P1 + `--adv-norm-per-map 1` - branch mm/advon f5d05c1a (P1's config + the flag in the
+  multimap extra). A generic mechanism, the same on every map, no constant from a map.
+* Both: v14 exact otherwise (160 tokens + the launch extra), petrus + blue200 + celestial, --envs
+  1023, --maxvel 4000 x3, seed 0, from scratch, one RTX 5080-class box each (<= $0.45/h), watchdog
+  with harvest spec + pid file, dashboard tunnel; milestone checkpoints kept.
+* Reads: celestial's first finish in own steps (single-map 680M / 831M; P1 none by 2.0B own), its
+  fork branch and deaths past the merge; petrus and blue200 first finishes; the per-map columns.
+* Cut (fixed now): celestial's first finish + 5 own evals, or STOP at 1.5B own steps (4.5B fleet)
+  with no celestial finish (~1.8-2.2x the single-map first finishes); a broken run (< 150k fleet
+  steps/s after 30 min, dead trainer) stops at once. ~5 h, ~$2 per box.
+
+## 2026-11-17 08:09 UTC: RESULT - why celestial failed in the shared run: the pooled advantage scale (runs A, C; B running)
+
+Runs of 4bf7324d and 88e0e61f. Finishes from the grader (score.py, map_configs/<stem>.json).
+
+* C, mmadv_1 (P1 + `--adv-norm-per-map 1`, mm/advon f5d05c1a): ALL THREE MAPS FINISH. First
+  finishes in own steps: petrus 150.3M, blue200 600.8M, celestial 525.7M (1/9, then 8, 0, 5, 6, 6
+  of 9: 26/54 over the 6 evals from the first finish; best 46.07 s). Single-map v14: petrus 302.5M,
+  blue200 982.0M, celestial 680.0M / 831.0M. Cut at celestial's first finish + 5 evals (08:07:08).
+* B, mmrep_1 (P1 replicate, flag off, mm/rep f5d82143 - byte-identical training to dcbfc05a):
+  its first celestial search handed back a line to d 759 (98.8%, north branch) at 375.5M own,
+  as good as C's (d 1,304 at 367M, south branch); then the greedy REGRESSED: best 75% -> 31-43%
+  (450.6M-600.8M own), 0/9 past the line's success line in every eval, the walk-back at row ~4,764
+  of 6,399 with success 16-21% per update; no finish at 901.1M own. Running to its 1.5B-own STOP.
+* A, mmpc_1 (petrus + celestial, no blue200, flag off): celestial first finish 2/9 at 903.1M own
+  (then 3, 5, 0, 3, 3 of 9: 16/54; best 45.35 s); petrus 226.0M own. Cut 07:33:28.
+* The per-map logs (B, flag off): the critic is fine on celestial (explained variance 0.96-0.985,
+  as on the other maps). The policy signal is not: after the pooled standardisation, celestial's
+  advantage std fell to 0.29-0.47 from ~470M own (blue200's raw advantage std 4-5 against
+  celestial's 1.1-1.5; petrus's 3.5 led early, when celestial's was 0.78-0.82). With the flag (C),
+  each map's is 1.0.
+* Segment probe (GPU, 64 greedy + 64 stochastic rollouts per window, starts cut from the single-map
+  rerun's own finishing line, no demo): pass rates P1's final shared agent / the rerun / the
+  original single-map agent: pre-gate 73,77 / 98,86 / 91,95; drop 78,70 / 98,92 / 92,88; pre-bowl
+  91,80 / 98,97 / 98,98; bowl 12,34 / 100,98 / 78,81; after the bowl 0,0 / 98,84 / 25,16 (that
+  window is the rerun's own post-bowl route). P1's agent is less precise on every gate and never
+  learned the bowl. (The per-episode probe files were lost with A's box; the table stands.)
+* Ruled out: a bug (slot replay bit-identical per map, mm/bug 2066bd37); a turning habit from the
+  other maps (petrus 52% / blue200 50% left turns); the fork branch (C finished on the south branch,
+  B fails on the north one); a broken critic (EV above).
+* Verdict: in the shared run, one advantage standardisation over all maps' rows lets the map with
+  the largest advantages (blue200 late, petrus early) set the scale, and celestial's policy signal
+  drops to a third of its single-map strength during the phase where it must learn its line;
+  standardising per map restores it, and one policy then finishes all three maps at or below the
+  single-map steps. One seed per run; B is the replicate of the failure and is still running.
+* Bundles (BUNDLE OK, md5 = box): ~/ar_m2/runs/mmadv (4171896b), ~/ar_m2/runs/mmpc (14a8abd6);
+  boxes 61024497 and 61022193 released and verified gone.
+
+## 2026-11-17 09:18 UTC: FINAL - B, the P1 replicate (mmrep_1): celestial finishes late and rarely
+
+* Cut at celestial's first finish + 5 evals (09:16:43). Celestial: first finish 1/9 at 1,126.3M
+  own steps (best 56.05 s), then 0, 0, 0, 1, 1 of 9: 3 of 54 greedy episodes over the 6 evals
+  from the first finish (C with the flag: 26/54; A without blue200: 16/54; the single-map rerun
+  20/54). Petrus 150.3M own, blue200 525.7M own.
+* So the failure of 7151997d repeats in degree, not in kind: with the pooled scale celestial's
+  first finish came 2.1x later than with the per-map scale (C 525.7M) and 1.4-1.7x later than
+  single-map (680.0M / 831.0M), and it finished rarely; P1 (same config) had none in 2.0B own.
+* Bundle ~/ar_m2/runs/mmrep/mmrep_1_bundle.tgz (63 evals, milestone and search checkpoints),
+  BUNDLE OK (md5 56e83e61 = box). Box 61024396 released 09:18:18 UTC; no box is up; credit
+  $36.73.
+
+## 2026-11-17 13:48 UTC: NOTE - --adv-norm-per-map 1 on every --maps run (now in CLAUDE.md); per-map speed of the shared runs
+
+* The user asked for the finding of 08:09 / 09:18 UTC to be written down. CLAUDE.md section 2 now
+  carries it as a rule: every --maps run passes --adv-norm-per-map 1, and a --maps run without it
+  is a control and says so here (same text on ab/main and mm/advmap).
+* Each map's first greedy finish in its own steps (finishes in the 6 evals from it; grader):
+
+  | map | alone (v14) | B, shared, flag off | C, shared, flag on |
+  |---|---|---|---|
+  | petrus | 302.5M (36/54) | 150.3M (31/54) | 150.3M (41/54) |
+  | blue200 | 982.0M (53/54) | 525.7M (52/54) | 600.8M (45/45, 5 evals to the cut) |
+  | celestial | 680.0M / 831.0M (20/54 each) | 1,126.3M (3/54) | 525.7M (26/54) |
+
+  P1 (flag off): petrus 225.4M, blue200 525.7M, celestial none in 2.0B. Evals are 75M own steps
+  apart, so the flag moved petrus and blue200 by at most one eval: its gain is celestial's.
+* Not shown yet: a gain in total work or in hours. C had all three maps finishing by 1.80B fleet
+  steps (three single-map runs: 1.96-2.12B); the --maps runs stepped at 307k (C) and 349k (B)
+  fleet steps/s against 401-425k for the single-map runs, so in hours about even. And per own
+  step each map got 3x the updates (64 per 43,648 own steps against 64 per 130,944), so the
+  own-step speed-up is not separated from that update density; one map alone at --envs 341 would
+  separate it. One seed per run.
+
+## 2026-11-17 13:59 UTC: PRE-LAUNCH - seven-map run mm7_1 (v14 + --adv-norm-per-map 1)
+
+Written before the launch. The user, after the per-map scale result: "Let's start the 7 map run."
+
+### The question
+
+* Does ONE policy trained on all seven development maps at once (v14 + the per-map advantage
+  scale) learn each map, above all princessburglar, in fewer of that map's OWN steps than v14
+  alone? v14 alone took 17.29B steps to pb's first finish.
+
+### The run: `mm7_1` (box owner mm7)
+
+* Recipe: v14's 160 tokens + `--adv-norm-per-map 1`, the one change from v14 (CLAUDE.md section
+  2; ledger 7151997d, 5da6efb2, 723cfed7); `--envs 1029` (147 per map); `--maxvel
+  3500,4000,3500,4000,4000,4000,4000` (each map's v14 value); v14's launch extra. From scratch,
+  seed 0, no warm start, no demo; every curriculum line is the loop's own search, per map.
+* Maps, in this order (a run setting, not a recipe constant: env slices, per-slot seeds, the FIFO
+  order of tied search requests; pb first so its searches see no queue, as alone):
+  princessburglar_b26, src_sidistic, unitfarmer2, src_cannonball, edgeflow_blue200,
+  src_celestial, petrus_lite.
+* Code: branch mm/s7a 55b2e3bb = mm/advmap 4630ca33 (mm/s1 dcbfc05a + the slot replay harness +
+  the flag + per-map logs) + mm/s7's config and watch (a4f1421a, 15a311e3, cherry-picked) + the
+  flag in the multimap extra. Nothing else differs from the prepared mm7 (the earlier draft).
+* Launch: `python3 autoresearch/box.py launch --agent mm7 --run mm7_1 --multimap --steps 2e11`
+  (run_arm.sh SCRATCH=1 MAPS=..., the record gate per map; --steps is a ceiling, not a cut).
+  Assets: mm7_maps.tar.gz (md5 276c740b1135e1d7f62ceb9d28714823, 54 files); petrus's and pb's
+  faceid_32 are baked on the GPU at the first start.
+* Box: one RTX 4090 <= $0.45/h or RTX 5090 <= $0.60/h (>= 24 GB), >= 48 GB host RAM, verified,
+  >= 32 threads, no CN; fleet watchdog with the harvest spec and the pid file; dashboard tunnel;
+  first deadline 24 h, extended while the credit floor holds.
+
+### Reads
+
+* Each map's first greedy finish (grader) in own steps (fleet x 147/1029 = fleet / 7) against
+  v14 alone: petrus 302.5M, celestial 680.0M, blue200 982.0M, cannonball 2,416.4M, unitfarmer2
+  3,095.9M, sidistic 4,001.9M, pb 17,289.4M; pb's milestones by the grader's best episode: room
+  exit (> 1%) 1.284B, the x -1,005 wall (> 7.5%) 9.287B, the shaft (> 56%) 14.194B, the finish
+  17.289B own. Caveat kept: pb's grids now carry the four walls (ed329d70) and v14 alone trained
+  without them, so pb is like for like only before ~17% of the course.
+* train/adv_std_norm.<map> at 1.0 on every map; each map's critic explained variance; the search
+  queue waits (mm_cut.py --log); fleet steps/s.
+* Context, the three-map shared runs (own = fleet / 3, one seed each): with the flag (C) petrus
+  150.3M, blue200 600.8M, celestial 525.7M; without it (B) 150.3M, 525.7M, 1,126.3M.
+
+### Stop rules and budget (fixed now)
+
+* STOP a broken run: below 120k fleet steps/s after 30 min, or a dead trainer (pid gone, or
+  progress.csv unwritten for 10 min): `autoresearch/mm_cut.py runs/mm7_1 --mm7`, polled from the
+  droplet.
+* STOP at the credit floor: the user set no cap, so the run stops when the credit reaches the
+  operator floor of $13 (the user's $10 reserve + the harvest), about $23.7 of the $36.71 at
+  launch. Then harvest (bundle, md5 = box) and release. The user can stop it at any time.
+* Time and cost at the three-map rates (C 307k, B 349k fleet steps/s on 5080s; seven maps may be
+  slower, the first hour measures it): pb's room exit by the rule (9.0B fleet) ~7-8 h, $3-5;
+  six maps at alone pace (28.0B fleet) ~22-25 h, $10-15; the floor buys ~40-53 h = ~44-66B fleet
+  = ~6-9B own per map: past pb's room exit, short of or near its x -1,005 wall at alone pace
+  (9.29B own). A pb finish at alone pace (121B fleet) is out of this budget.
+* Checked on the droplet's CPU before the launch: this exact command line (built by box.py from
+  the committed config, mm/s7a 55b2e3bb) with six maps (cannonball does not fit the droplet's
+  RAM), smoke sizes and `--obs-normal 0` appended, through run_arm.sh with DRY_RUN=0: the record
+  gate PASSED (24 recordings in 199 s), 40,320 steps, 3 evals per map, the flag's per-map line
+  printed, train/adv_std_norm 1.00 on all six maps; peak RSS 4.2 GB. The bus inbox was empty.
+
+## 2026-11-17 17:10 UTC: LAUNCH - seven-map run mm7_1 (v14 + --adv-norm-per-map 1)
+
+* Trainer started 17:00 UTC; the record gate PASSED at 17:03 (28 recordings in 115 s, all seven
+  maps). Box 61099797: one RTX 5090 32 GB, $0.659/h (Romania, machine 55697; AMD Ryzen 9 9950X3D,
+  32 threads, 123 GB RAM). Deploy head mm/s7a 1491b161 = the pre-launch code 55b2e3bb + three
+  config/blocklist commits (67b72c0b offer filter cpu_ram in GB, be44b091 the 5090 cap, 1491b161
+  two blocked hosts). The trainer, the flags and the maps are as in the pre-launch entry.
+* PRICE, changed from the pre-launch (5090 <= $0.60): after an hour with no offer under the caps,
+  the user approved a 5090 at $0.683/h ("Let's get 0.683 5090"). The 5090 cap is 0.69 for this
+  rental in mm/s7a and in the fleet policy file; both go back to 0.60 after the release. That box
+  (61088111, machine 45707, Ireland) never came up (docker_build error): destroyed and blocked. A
+  4090 at $0.411 (61098713, machine 139149) failed the deploy's GPU health check (power limit 300
+  of 450 W, bf16 GEMM 134 TFLOPS): blocked and released after 7 min. Then this 5090.
+* Watchdog: fleet registry until 2026-11-18 16:57 UTC with the harvest spec and the pid file; the
+  watcher extends it only inside the $13 credit floor. Dashboard tunnel http://localhost:8660/.
+* First reads (59.0M fleet steps, 17:08 UTC): 222.6k fleet steps/s = 31.8k own steps/s per map;
+  train/adv_std_norm.<map> 1.0 on all seven; critic explained variance 0.84-0.98 per map, pb -0.14
+  (still in its start room); VRAM 10.0 of 32.6 GB, GPU 62% busy, 260 W of a 400 W limit.
+* Budget at this rate: the floor leaves ~$23.6 = ~36 h = ~29B fleet = ~4.1B own steps per map.
+  The other six maps' v14-alone first finishes (0.30-4.00B own) fit; pb's room exit by the rule
+  (1.284B own) comes at ~11 h; pb's x -1,005 wall (9.29B own) does not fit.
+* The pre-launch bus message was written to the worktree's bus by mistake; it is re-sent to the
+  main bus with this entry.
+
+## 2026-11-17 18:30 UTC: NOTE - map-sharded multi-GPU training (mm/ddp) validated on 2x RTX 4090
+
+* Why: the user asked to build DDP while the seven-map run waited for a GPU, and for any cheap
+  2-GPU box (weaker cards fine, not the expensive ones). Not part of mm7_1 (one RTX 5090).
+* Code: origin/mm/ddp (799af1cf trainer --ddp-maps shard, e30ab1c3 launch path RANKS=N and box.py
+  --num-gpus / --ranks, 41cc03bc, 66472b76, bd1f849d NCCL test; operator commits for the
+  blocklist, the config caps and the watchdog). Rank r trains maps r, r+W, ... of --maps (a run
+  setting); envs per map, n_steps, minibatches and epochs as v14; the gradient all-reduce is
+  weighted by rows (= the union's gradient); per-map advantage moments stay on the map's rank;
+  a checkpoint holds every map's state and resumes at any world size. W=1 is byte-identical to
+  mm/s7a (config, trajectories, progress rows; three cases on the droplet's CPU).
+* Watchdog: the fleet policy allows boxes of up to 2 cards at 2 x the card cap
+  (max_gpus_per_box; mm/ddp f4d401ae, the daemon's copy patched the same way, restarted 17:48).
+* GPU check on box 61106545 (2x RTX 4090, Ryzen 9 7950X, $0.851/h, 23 min, released 18:26):
+  NCCL gradient = one process to 2.6e-8 over 12 Adam steps; W=1 and W=2 start states equal (map
+  origins hash, d0, envs, minibatch 8,232 = 4,704 + 3,528); steady throughput 456.5k fleet
+  steps/s at W=2 vs 331.6k at W=1 on the same box (1.38x; no evals, no searches); VRAM rank 0
+  3.3 GiB, rank 1 7.4 GiB; host RAM peak 32.9 of 62 GB; SIGTERM on the pid file stops all ranks.
+* Read: the 2-GPU box cost 1.29x the 5090 box per hour and ran 1.38x one of its cards, so the
+  price per step is about the same: DDP buys wall-clock, not steps. The seven-map run is CPU
+  bound: mm7_1's 5090 is ~14% busy, and at W=1 per-map reward (366 ms) and observation build
+  (326 ms) take most of a 1,589 ms iteration. Rank 0 (four maps) sets the pace at W=2.
+* Before a long 2-GPU run: --search-gpu 1 on 24 GB pairs (both searches on rank 0's card cost
+  +43% per iteration); threads per rank in proportion to its envs. The initial weights depend on
+  the CPU thread count (W=1 vs W=2 differ by 1.6e-8 relative); that is not DDP.
+* Refused by the deploy's GPU health check (host power caps) and blocked: machine 139149 (4090,
+  300 of 450 W) and 43533 (2x 4080, 225 of 320 W).
+
+## 2026-11-17 20:55 UTC: NOTE - mm7_1 dip at 2.6-3.7B fleet steps, and blue200's first finish
+
+* Asked by the user (the dashboard curves turned down). Run mm7_1 (seven maps, v14 +
+  --adv-norm-per-map 1, one RTX 5090). Tests every 525M fleet steps = 75M own steps per map.
+* map_pct by test (fleet 2.10B / 2.63B / 3.15B / 3.68B / 4.20B): cannonball 54.6 / 43.1 / 28.9 /
+  19.2 / 26.2; celestial 55.7 / 56.9 / 54.6 / 35.5 / 42.5; petrus 100 (9/9) / 95.6 (7/9) /
+  95.3 (7/9) / 48.2 (1/9) / 70.7 (2/9); sidistic 26.0 / 27.5 / 27.5 / 25.0 / 27.4; blue200
+  64.8 / 63.6 / 62.4 / 60.3 / 93.5 (8/9); unitfarmer2 ~9.1-9.9 and pb ~0 throughout.
+* Mechanics normal: approx_kl 0.02-0.03, per-map explained variance 0.96-0.99 (pb 0.66-0.80),
+  entropy and novelty coefficients per map as designed, no errors in the trainer log.
+* Cause 1, cannonball and celestial: the search delay (3e8 own steps) ran out for the six
+  unfinished maps at the same test (2.10B fleet); the queue ran the six searches one after
+  another and each map adopted its first line between 2.20B and 2.71B. Adoption restarts the
+  map's curriculum at the line's end, and the recent-snapshot reservoir follows: cannonball's
+  reservoir median d 145,303 -> 73,919 within 19M own steps of adoption, celestial's 39,428 ->
+  16,812. The start of the map gets less practice and the greedy from the true start loses it
+  (cannonball test runs end at 9-26 s at 3.68B; 56-63 s at 2.10B). The single-map v14 runs dip
+  the same way after an adoption (ab8n_v14 cannonball 80.9% -> 25.1% after line 3, back to 66.4%
+  next test; ab7c_l14 celestial 72.4% -> 49.3% after line 1, then its first finish); here six
+  maps did it within 600M fleet steps, so the whole board dipped together.
+* Cause 2, petrus: no change in its own spawns before the drop. The greedy runs follow the old
+  path for 12 s and reach the next ramp at 360-430 u/s instead of 1,180-1,480, then die. Petrus
+  alone lost its finishes at the same own-step age (ab7c_p14: 46.1% at 529M own; here 48.2% at
+  525M own) and had 8/9 finishes again at the next test.
+* Design flaw found (generic, not fixed): a search takes ~6 minutes, which is 120-160M own
+  steps in a single-map run (ab7c_p14 search 1: 529M -> 651M; ab8n_v14 search 1: 302M -> 464M)
+  but only 13-14M own steps here. The single-map discard rules therefore rarely fire: alone,
+  petrus's search after its slump was discarded because the next test finished the map, and
+  cannonball's first line was discarded as stale; here petrus's search from the slumped policy
+  (3.68B) returned before the next test and its half-map line (end d 19,459) was adopted.
+  Candidate rule for a later run (needs the user): adopt a map's new line only after that
+  map's next test confirms it.
+* 4.20B test: every dipped map came back part way (above). blue200 FINISHED: 8/9, mean 14.09 s,
+  best 13.16 s, at 600.4M own steps; v14 alone 982.0M own (x0.61, the grader's read). Petrus's
+  search 2 (8 s, from the 4.20B policy) returned a line to the finish (4,257 states, end d 0);
+  its curriculum now starts at the finish end. Credit $33.71 at 20:46 UTC.
+
+## 2026-11-17 23:10 UTC: NOTE - mm7_1 at 6.9B: matched own-step read, pb's room, cannonball
+
+The user asked whether princessburglar should have left its start room by now. Own steps =
+fleet / 7; test k of mm7_1 and of each v14-alone bundle is at ~75M x k own steps.
+
+* celestial FINISHED at 4,727,933,952 fleet (675,419,136 own, 6/9); v14 alone 680,001,536 own
+  (x0.99, the grader's read). The next four tests 1/9 each (alone after its first: 4, 0, 0, 4).
+* Test 13 (976M own), mean % (finishes) mm7_1 vs alone at the same own step:
+  pb 0.01 vs 0.36 (both in the room; different grids); sid 22.71 vs 22.48; uf2 9.77 vs 9.74;
+  can 16.44 vs 53.41; b200 100 (9) vs 100 (9, its first finish); cel 40.08 (1) vs 67.24 (4);
+  pet 87.44 (6) (the alone bundle ends at 755M). Behind by own steps: cannonball only.
+* pb, alone (ab7c_b14): search 1 at 302M own, line (beam+ge, 3,905 states, end d 55,353)
+  adopted at 546M; the greedy stood at a pocket by the spawn (720, -3,112) until 1.208B, first
+  out at 1.284B (3/9; curriculum start ~1,169 of 3,905), 9/9 out at 1.510B. No earlier run
+  left this room in under 1.28B own steps (frozen 2.94B, fix-round try 3 1.36B, m2ge 6.12B).
+* pb, mm7_1: search 1 (300M own) returned a 233 u beam line (723 states) to that pocket,
+  (652, -3,082, 3,695), adopted at 314M own because the greedy frontier (57,192) was an east
+  flight (x 2,380) that gains nothing; held 361M own, thrown out by patience at 675M own.
+  Search 2 (beam+ge, 700 s): 4,221 states, end d 55,145, the alone run's exit (west end of the
+  room, back east, down to the lower level), adopted at 701M own (alone 546M). Curriculum start
+  4,220 -> 1,930 by 6.0B fleet (54% of the line), stuck at ~1,930 (the line's west turn) since.
+  Matched point for the room exit: 9.0B fleet by own steps, ~10.1B on the alone pace from
+  adoption (+740M own).
+* cannonball: line 1 (beam, 7,633 states, end d 52,400, 22k past a 74,828 frontier) adopted at
+  356M own; curriculum start back to ~2,700 by 4.0B fleet, stalled at 2,57x-2,86x since; the
+  greedy frontier fell 74,828 -> 163,611 (the regression). Patience called the line a dead end
+  at 6.83B fleet (976M own) and search 2 started. Alone: search 1 at 464M own found no line;
+  its first line came at 988M own (end d 80,482, 30k past a 110,832 frontier).
+* Wall clock at 316k fleet steps/s (163M own per map per hour): the alone first finishes are
+  can 16.9B, uf2 21.7B, sid 28.0B and pb 121B fleet (~9, 13, 19 and ~100 h after 6.9B).
+
+## 2026-11-18 00:40 UTC: NOTE - mm7_1 dashboard review at 8.1B fleet steps (1.16B own)
+
+The user asked for abnormal behaviour on any dashboard chart. All 168 progress.csv series were
+redrawn (scratchpad abl/mm7/diag/pages.py) and read against the v14-alone bundles.
+
+* Nothing is broken: no NaN, no dead series, KL 0.023-0.028 all run, per-map advantage scale 1.
+* Throughput: 270k steps/s while a search runs beside the training, 338k otherwise (13
+  searches; running for 29% of the run's steps, 44% of the last 2B). A sidistic patience
+  search runs now; unitfarmer2 and celestial are queued behind it.
+* Value-loss spikes (2.9B: 3.9 mean, 7.37-7.70B: 3.5, against ~1.1) follow line adoptions on
+  maps with large returns (blue200 at 2.61B, cannonball at 7.37B: its share of the pooled
+  value loss 0.03 -> 0.68). approx_kl is unchanged (0.0265 vs 0.0275; 0.0246 vs 0.0244;
+  corr(value loss, kl) over 155 blocks -0.18): the global clip does not visibly shrink the
+  other maps' policy steps.
+* unstuck/T sits at its cap (0.5) on all seven maps, finished ones included, and stuck_steps
+  grows without bound; the same in the v14-alone runs (blue200 alone: T 0.5 from 126M own
+  to the end, through its finish). The adaptive temperature is a constant in v14.
+* Value-loss share, last 1B fleet: cannonball 0.35, blue200 0.29, petrus 0.20, celestial
+  0.15, sidistic 0.011, princessburglar 0.003, unitfarmer2 0.001 (ret_std 0.8 to 32).
+  Explained variance against alone at 0.7-1.2B own: pb 0.80 vs 0.83, uf2 0.99 vs 0.98,
+  sid 0.94 vs 0.99.
+* Behind v14 alone at 1.13B own: cannonball 11.7% vs 76.7%; celestial 1/9 (39.9%) vs 9/9 (alone
+  0/9 for four tests after its first finish, then 8/9 at 1.057B, 9/9 at 1.133B); sidistic's
+  last test 15.6% vs 31.1% (the one before 26.9 vs 28.4). On par: unitfarmer2 (alone left
+  its 10% plateau at 1.74B own = 12.2B fleet here), blue200, petrus; pb in the room
+  (alone out at 1.284B own = test 17 = 8.93B fleet here).
+* Celestial's success line (d <= 1,403) is deeper than where its finishers enter the finish
+  (median deepest d 2,750-3,550 in the FINISH lines, alone and here), so a 1/9 finish counts
+  as 0/9 past the line and the patience rule queued a search at 7.88B.
+
+## 2026-11-18 02:40 UTC: NOTE - mm7_1 outside review checked; pb leaves the room at 10.5B
+
+An outside reviewer (an OpenAI model, read-only; report /home/steam/review_ext/report.md, bus
+20261118T020226Z_codex_9df4d1) read the run at 9.46B fleet. Checked here against the code
+(mm/s7a 1491b161), run.json, the mirror and the box's auto/*/k*/spine.json:
+
+* BUG, confirmed: --auto-spine-banked reads a greedy episode's depth at contact ticks only
+  (banked_min_d), so a finisher that flies into the finish keeps the d of its last contact.
+  Celestial's 4 finishers at 8.405B and 3 at 10.505B counted 0/9 past the success line. This
+  CORRECTS the 00:40 note: the line is not too deep, an airborne finish is not counted. The
+  same rule ran alone; at >= 5 finishers --auto-spine-finish-stop hides it.
+* Confirmed: the dashboard's race/eval_finishes.<map> differs from the done footers (blue200 7
+  vs 9 at 4.728B, petrus 6 vs 7 at 8.405B). Verdicts here come from the grader.
+* Confirmed: the energy GE stage roots at 1.0 and 1.04 x velocity (--energy-boost default
+  1.0,1.04; --ge-boost 1.0;E1.0 does not set it). Cannonball k02 (energy gain 273.5, bar 150)
+  and unitfarmer2 k03 (154.4) came from a 1.04 root: 222 u and 29 u of energy height at the
+  join. explore_phase1 and ge_replay run at round(7.667) = 8 ms; beam and MCTS at [8,8,7].
+  The v14-alone runs used the same settings.
+* Reviewer's count, not re-checked here: 12 of 17 adoptions came before a fresh test of the map.
+* CORRECTS the start mix: 10% true start; of the other 90%, 25% frontier perturbation and 25%
+  greedy-death starts, the rest the line curriculum (10 / 45 / 22.5 / 22.5% when both fill).
+* unstuck/T at its cap, share of rows to 1.45B own, shared vs alone: pb 92/93%, sid 81/56%,
+  uf2 91/86%, can 74/62%, b200 95/94%, cel 83/72%, pet 88/70%: capped most of the time alone
+  too, less often.
+* Budget (the reviewer's point, agreed): $29.84 at 02:33 UTC over the $13 floor is ~25 h at
+  $0.659, ~5.5B own steps per map in all. pb alone finished at 17.29B own: out of reach.
+
+The 10.505B test (1.501B own), finishes and median deepest d:
+* pb LEFT THE ROOM: 9/9 past d 55,245, median 55,184 (3.5%); the grader's room exit at
+  1.501B own vs 1.284B alone (x1.17). A pb quorum search follows.
+* celestial 3/9 (0/9, 1/9 at the two before); petrus 2/9 (8, 7, 5/9 at the three before);
+  blue200 9/9; cannonball 0/9, median 163,674 (82,920 at 9.98B; line 3 to d 57,788 adopted
+  at 10.076B); sidistic 74,035 and unitfarmer2 28,609, unchanged.
+
+## 2026-11-18 05:25 UTC: NOTE - mm7_1 retention: finished maps go up and down; v14 alone did too
+
+The user asked why maps improve and then regress, finished ones included. Read at 13.13B fleet:
+* Finishes per test after the first finish (of 9). Alone (v14, each run cut soon after):
+  petrus 7 8 5 2 8 6 5; celestial 4 4 0 0 4 8 9 7; cannonball 3 0 3 3 7 5; pb 3 2 5 4 1 5;
+  sidistic 1 0 0 1; blue200 8-9; unitfarmer2 1 4 1 then 8-9. Shared: petrus 9 7 7 1 2 9 6 2 8
+  6 8 5 7 8 7 5 2 8 4 7 7 8 (the same range); celestial 6 1 1 1 1 1 1 4 2 0 1 3 1 4 2 5 3
+  (worse than alone); blue200 8-9. The pre-ablation recipe held its finishes: petrus 141/144
+  after its first 9/9 (m5sib, first finish at 3.25B, a later stage), celestial 83% (m7sib).
+* v14 vs that recipe: unstuck_max 0.5 vs 0.2, int_coef_progress 2.5:0.25:0.1 vs int_coef 0.25
+  (the same 0.25 once a map is past 10%), respawn_greedy and front_perturb 0.25 each,
+  demo_success_bonus 50. The stuck detector reads reservoir depth only, so a finished map sits
+  at its cap: keys at temperature 1 + T, entropy and novelty x (1 + T), counts halved per period.
+* Shared: 1029 envs over 7 maps vs 1024 on one map, the same lr, epochs and minibatches, KL per
+  update 0.025 vs 0.017-0.028 alone: 7x the updates per own step (~1,000 vs ~143 per test gap).
+* The critic is not the gap: explained variance cel 0.96 vs 0.97 alone, pet 0.96 vs 0.93,
+  can 0.98 vs 0.98, b200 0.95 vs 0.97 (at 1.0-1.8B own).
+* Celestial's failures move between tests (16.7 s in at 12.08B, 27 s at 12.61B, 8.7-11 s at
+  13.13B); petrus fails mostly at 30-34 s (its last section).
+* The +50 finish bonus is worth ~11% at the start of a 43 s map (gamma 0.9995 per 10 ms).
+* pb: past the x -1,005 wall (best > 7.5%) at 1.726B own vs 9.287B alone (x0.19).
+
+## 2026-11-18 07:05 UTC: PRE-LAUNCH - retention arms A, R, B, A+B on one extra box, in sequence
+
+The user, 05:40 UTC, after the 05:25 note: "let's test both (A, B, A+B)... If the problem isn't
+fixed, keep researching. Keep the current box running until 20B or until all maps finish"; then
+"run ablations in parallel in other box. Sequentially is fine".
+
+* Question: do finished maps keep their finishes when (A) a map that finishes is not stuck, (B)
+  the shared update moves at the solo pace per own step, or both? R is the control: the same
+  resume with nothing changed.
+* Start (all four): mm7_1's checkpoint at 14,203,295,232 fleet steps (2,029M own per map; md5
+  83ed68d6e4db74f1d5486894ca398cc9), copied box to box with its held lines (pb k05, sid k05,
+  uf2 k04, can k04, b200 k01, cel k02, pet k02). A resume restarts every curriculum at the end
+  of its line and the search clocks (auto_spine_delay 3e8 own): R measures that.
+* A = --unstuck-finish 1 (new, mm/s7b 70b5f32c): a map whose latest greedy eval finished at least
+  one episode holds its stuck clock at 0, so its T cools (halved per 2e7 own steps) instead of
+  sitting at the 0.5 cap (keys at temperature 1.5, entropy and novelty x1.5). K = 1, not 5:
+  the patience (2e7 own) is shorter than the test gap (7.5e7 own), so a 5-of-9 rule heats T
+  again after every weaker test, and celestial (1-5/9) would stay untreated.
+* B = --lr 1.134e-4 (3e-4 / sqrt 7): approx_kl per update goes ~ lr^2, so 7 updates per own
+  step at KL / 7 each give the solo run's KL per own step (mm7_1: 0.025 per update and 7x the
+  updates per own step; v14 alone 0.017-0.028).
+* Each arm: 3.2e9 fleet steps (the eval at the start + 6 tests), v14 + --adv-norm-per-map 1,
+  all seven maps; the flag off is mm/s7a (CPU check: config and progress rows identical).
+* Read: finishes per test on petrus, celestial and blue200 against R; the four unfinished maps'
+  frontier against R (does A or B cost the hard maps?); T per map; approx_kl per update.
+* CPU checks (blue200 + unitfarmer2 at smoke scale): flag off, mm/s7b = mm/s7a (config but the
+  run's own spine path, progress rows, eval files and weights identical); flag on reads every
+  eval per map and rides in the config and the checkpoint; a bare resume restores it; a flag-off
+  checkpoint resumes with it (the A case). A first try on pb + unitfarmer2 timed out: pb's caches
+  in RL_Surf_m2/maps predate the 512-entity core and the trainer rebuilt occ, slabocc and goal.
+* Box 61199469, RTX 4090 $0.444/h (NL; 5090s were over the 0.60 cap with storage). Before it:
+  61198293 (RTX 4090, power limit 250 of 450 W, 109 TFLOPS) failed gpu_health in deploy: blocked
+  (mm/s7b fa3e08f8) and destroyed; a 5090 offer at $0.55 never left 'loading' in 330 s.
+* Watchdog from the rent, re-registered per arm with its harvest spec and pid file; dashboard
+  tunnel :8662; scratchpad abl/mmfix/chain.sh runs A, R, B, A+B, pulls each run to
+  ~/ar_m2/runs/mmf and releases the box after the last (~19 h, ~$9).
+
+## 2026-11-18 11:45 UTC: ENDED - mm7_1 stopped at 20.0B fleet steps (the user's cut), box released
+
+mm7_1 ran 2026-11-17 17:00 to 2026-11-18 10:54 UTC: 20,009,687,040 fleet steps (2.86B own per map),
+~18 h on box 61099797 (RTX 5090, $0.659/h, ~$12); scratchpad abl/mm7/cut20.sh stopped the trainer
+at >= 20B (the user, 05:40 UTC), watch.sh harvested and released the box at 11:13 UTC.
+* First finishes (own steps, grader) vs v14 alone: petrus 300M (x0.99), blue200 600M (x0.61),
+  celestial 675M (x0.99). No finish by 2.86B own: cannonball (alone 2.42B; median deepest d
+  9-94% of the course over the last 12 tests), unitfarmer2 (alone 3.10B; 7% -> 55-65% after
+  15.2B fleet), sidistic (alone 4.00B; 26% from ~1.2B own on), pb (alone 17.29B; out of the room
+  at 1.501B own, x1.17; past the x -1,005 wall at 1.726B own, x0.19; 25% at the end).
+* Retention over the last 12 tests (14.18-19.96B): celestial 7 9 1 8 3 5 1 6 3 8 2 0 (mean 4.4
+  of 9), petrus 8 7 9 9 7 9 8 7 9 8 8 6 (7.9), blue200 8-9 (8.8).
+* Harvest: ~/ar_m2/runs/mm7/mm7_1_bundle.tgz (7.1 GB, md5 = box ac8a52a1) + mirror_mm7_1 (evals,
+  progress.csv, run.json, launch.txt) + the watchdog's ckpt_20009687040.pt in
+  ~/RL_Surf/runs/research/mm7_1. INCIDENT: harvest_release.sh unpacked the bundle on the droplet
+  and filled its disk (0 MB free, ~11:08-11:25 UTC); the partial unpack (11.3 GB) was deleted,
+  the archive kept (md5 checked). Stage a bundle on a box, never unpack it on the droplet.
+
+Retention arms, changed at 11:25 UTC: arm A (box mmf, RTX 4090, Threadripper 3990X) trains at
+~100-135k steps/s, a third of mm7_1's box, so the user chose "Four 4090s in parallel": R, B and
+A+B each get their own box (agents mmg, mmh, mmi; runs mmg_R, mmh_B, mmi_AB; seeded from box mmf
+with the same checkpoint and lines), at the standing caps (4090 0.45, 5090 0.60): R and B came
+up as 5090s at $0.59 when no 4090 passed, so the arms do not share one card type; compare at
+matched steps. First try named the runs mmf_*; box.py refuses a run name without its agent's
+prefix (one box released, ~$0.02). arm A's first four tests after the start: celestial 7 8 9 9
+(mm7_1 at the same steps 9 1 8 3), petrus 9 6 7 9 (7 9 9 7), blue200 8 9 9 9; T 0 on the three
+finished maps (--unstuck-finish), at the cap on the other four. R is the comparison that counts.
+
+## 2026-11-18 13:35 UTC: NOTE - why finished maps swing: tests are near one sample; the death pool has one test of memory
+
+* One test is close to one sample. mm7_1 celestial at 19.44B: all 9 greedy episodes start at the
+  same point with yaw 339-345 deg; 7 of 9 follow the same path (within ~30 u at 400 ticks) and
+  die at ticks 2193-2289 (16.8-17.6 s) at one spot. A test's count flips between 0-2 and 7-9.
+  The same weights (mm7_1 at 14.2B) scored 7/9 in mm7_1's test and 2/9 (A) and 1/9 (R) at the
+  arms' start test.
+* The death pool remembers one test. --respawn-greedy builds each map's pool from the LAST
+  eval's failed episodes (2..0.25 s before each death; 25% of the non-start pool). Celestial in
+  mm7_1, deaths per test: 17.33B 8 (7 at 16.4-16.8 s) -> 17.86B 3 (one at 16 s) -> 18.38B 6 ->
+  18.91B 1 (25.8 s only: the 17 s spot leaves the pool) -> 19.44B 7, all at 16.8-17.6 s ->
+  19.96B 9 at 25-31 s. Its finishes alternate high/low in 14 of the last 17 tests (1 4 2 5 3 4 7
+  9 1 8 3 5 1 6 3 8 2 0): practice moves to where the last test died and leaves where it passed.
+* Arms so far: A (4090), tests 1-6 after the start: celestial 7 8 9 9 5 7 (mean 7.5), petrus 9 6
+  7 9 8 9 (8.0), blue200 8-9; mm7_1 at the same steps: celestial 9 1 8 3 5 1 (4.5), petrus 7 9 9
+  7 9 8 (8.2). R (5090, no change), tests 1-3: celestial 8 7 7, petrus 7 5 8. A resume pauses the
+  searches for 3e8 own steps (4 tests): A's one low test (5/9 at 16.83B) came after the first
+  adoptions on pb and uf2 (16.36-16.89B). The A vs R reading waits for R's tests 4-6.
+* Correction (11:45 entry): B did not come up as a 5090; B and A+B found no box under the caps
+  in 45 min of tries, so A+B runs after A on box mmf (4090) and B after R on box mmg (5090).
+
+## 2026-11-18 13:20 UTC: PRE-LAUNCH (queued) - arm C, a death pool that remembers 4 tests
+
+The user, 05:40 UTC: "If the problem isn't fixed, keep researching". From the 13:35-dated note
+above: mm7_1's celestial alternated high / low because --respawn-greedy rebuilds each map's pool
+from the LAST eval's deaths only, so a spot the last test passed stops being practised.
+* C = --respawn-greedy-memory 4 (new, mm/s7c 6f4e9275): the pool holds the failures of the last 4
+  greedy evals (a clean eval adds nothing and ages the oldest out), so a spot stays in practice
+  until 4 clean tests in a row. 1 = off: mm/s7c = mm/s7b on the two-map CPU smoke (config but
+  the run's spine path, progress rows, eval bytes and weights identical); on, the pool grows
+  across evals (blue200 291 -> 714 states, 2 evals held) and the held evals ride in the ckpt.
+* Run mmg_C on box mmg (RTX 5090, the same card as R and B), after B: the same resume of mm7_1
+  at 14,203,295,232 for 3.2e9 steps, v14 + --adv-norm-per-map 1 + C alone (no A, no B). The box
+  switches to mm/s7c by git (python-only change). Read against R: finishes per test on the
+  finished maps, the alternation, the hard maps' frontier.
+* Drivers: box.py pull skips the multi-map evals (traj_<step>_<map>.jsonl: "0 eval
+  trajectories"), and the fleet watchdog's harvest keeps only the last eval of two maps, so
+  scratchpad abl/mmfix/seq.sh now mirrors every eval file before it releases a box (mmf: A+B
+  then release; mmg: R, B, C then release). Arm A's evals were mirrored by hand at 13:05.
+
+## 2026-11-18 15:50 UTC: RESULT - R (plain resume) vs A (--unstuck-finish 1); B does not cut KL
+
+* R = mmg_R (RTX 5090): the same resume of mm7_1 at 14,203,295,232 for 3.2e9 steps, v14 +
+  --adv-norm-per-map 1, nothing changed. Tests 1-6 after the start test (14.73B-17.36B):
+  R:     celestial 8 7 7 1 0 3 (mean 4.3), petrus 7 5 8 9 8 9 (7.7), blue200 8 9 9 9 9 9.
+  A:     celestial 7 8 9 9 5 7 (7.5),      petrus 9 6 7 9 8 9 (8.0), blue200 8 9 9 9 9 9.
+  mm7_1: celestial 9 1 8 3 5 1 (4.5),      petrus 7 9 9 7 9 8 (8.2) at the same steps (5090).
+* Celestial tests at 3/9 or less: A 0 of 6, R 3 of 6, mm7_1 3 of 6 (rough one-sided Fisher, A
+  against R and mm7_1 pooled: p = 0.05; against R alone 0.09). The resume itself does not
+  explain A's gain: R fell at tests 4-6 as mm7_1 did (celestial frontier 26-40%).
+* Finish times, median of every greedy finish in tests 1-6 (best): celestial A 43.77 s (43.12),
+  R 45.11 (44.47), mm7_1 44.64 (43.59); petrus A 30.77 (29.88), R 31.15 (30.76), mm7_1 31.23
+  (30.71); blue200 A 13.44, R 13.59, mm7_1 13.50.
+* Mechanism: T (2nd half) on blue200 / celestial / petrus: A 0.00 0.00 0.00, R 0.50 0.50 0.50;
+  the four open maps 0.45-0.50 in both. approx_kl mean A 0.0238, R 0.0240.
+* The open maps do not change, as designed: pb 14-25%, sidistic 26%, uf2 rising to 40-65%,
+  cannonball 24-84% (A), 25-91% (R), 9-84% (mm7_1).
+* Caveat: one run each on different cards (A 4090, R 5090; the lidar march differs by card, so
+  the greedy paths differ as with another seed). Third box mmh (scratchpad abl/mmfix/arm4.sh):
+  on a 5090 it runs A, on a 4090 it runs R, so A meets R on one card type. Renting since 15:46
+  (no offer passed the filters on the first try).
+* B does not do what it was built for. approx_kl (last minibatch of each update), by 0.5B fleet
+  steps from 14.0B: R 0.0251 0.0261 0.0236 0.0237 0.0231 0.0230 0.0235; A 0.0239 0.0235 0.0245
+  0.0236 0.0237 0.0241 0.0228; B (5090) 0.0170 0.0218 0.0226 0.0231; A+B (4090) 0.0163 0.0215
+  0.0245 0.0245. lr / sqrt(7) cuts the move per update for about 1B fleet steps, then it is
+  back at the old level, so "KL grows with lr^2" does not hold here (the PPO clip probably sets
+  the move). The B arms keep running; so far B: celestial 7 4, petrus 7 8; A+B: celestial 8 9,
+  petrus 6 9.
+
+## 2026-11-18 17:05 UTC: NOTE - open maps swing alone too; the greedy path swings, sampled skill holds
+
+* The user, 16:05: do maps that have not finished regress in single-map training too? Yes. v14
+  alone, greedy frontier (median deepest d) per test before each map's first finish: cannonball
+  alone (first finish 2,416M own): 47% of tests 10+ points below its best so far, worst 81 points
+  (91% 24% 62% 85% 10% 68% in a row); sidistic alone (4,002M): 62%, worst 56 (70% at 1.89B, then
+  mostly 14-30% for 2B steps; at its first finish 1/9 finished and the median run died at 14%).
+  mm7_1 cannonball: 72%, worst 67. Maps held by one wall do not swing in either setting (pb alone
+  in its room, uf2 before the pit, sidistic at 26% in mm7_1). The levels are walls (cannonball
+  alone: 41.7%, 74.0%, 90.5% recur). Of cannonball alone's 6 falls of 10+ points between tests,
+  1 came right after a line adoption. Scripts: scratchpad abl/swing/swings.py and series.py.
+* Re-test of R's checkpoints (box mmg, analysis only, record_ckpt, 32 episodes, --seed 1 for
+  every checkpoint): g8 = greedy, 8 deg yaw jitter (the test's own); g30 = greedy, 30 deg;
+  st = --stochastic, 8 deg. At 14.20 / 15.20 / 16.20 / 17.20B (rounded):
+  celestial finishes of 32: g8 5 15 24 13; g30 2 12 19 13; st 24 30 23 26.
+  cannonball median deepest %: g8 41 28 54 88; g30 28 26 47 68; st 63 81 41 81 (st 75th pct
+  94 96 94 92); no finish.
+  unitfarmer2 median: g8 10 44 49 68; g30 10 44 49 68; st 10 44 49 60: up at every checkpoint.
+* Reading: the greedy policy itself swings (32-run greedy finish rates 16% 47% 75% 41%; the
+  14.20B weights score 5/32 here and 1-3/9 in the four arms' start tests, so the 9-run test reads
+  the greedy rate fairly). With sampled actions the same weights finish celestial 72-94% of the
+  time and reach cannonball's 92% wall in a quarter or more of runs at every checkpoint. What
+  regresses is the greedy path (the policy's mean action), not the skill under sampling. A's
+  gain fits this: a cooled finished map trains on rollouts close to the greedy path.
+* Ops: the first batch ran without a thread cap (load 74-80 on 32 threads for ~3 min, B slowed),
+  and a pkill -f '[f]z\.sh' over ssh matched "fz.sh" later in its own command line and killed
+  the session (the brackets guard only the pattern's own text); rerun at OMP_NUM_THREADS=2,
+  5 at a time, nice 19. Third box mmh: no offer passed in 30 tries (15:46-16:45), so A runs on
+  mmg's 5090 after C (mmg_A; driver restarted 16:58 with B, C, A).
+
+## 2026-11-18 17:40 UTC: RESULT - B (--lr 1.134e-4) vs R, same 5090: no retention gain
+
+* B = mmg_B (RTX 5090, the same box as R): the resume of mm7_1 at 14,203,295,232 for 3.2e9
+  steps, v14 + --adv-norm-per-map 1 + --lr 1.134e-4. Tests 1-6 (14.73B-17.36B):
+  B: celestial 7 4 6 0 9 2 (mean 4.7), petrus 7 8 9 9 8 8 (8.2), blue200 9 9 9 9 9 9.
+  R: celestial 8 7 7 1 0 3 (4.3),      petrus 7 5 8 9 8 9 (7.7), blue200 8 9 9 9 9 9.
+  Celestial tests at 3/9 or less: B 2 of 6, R 3 of 6. B still swings 0/9 -> 9/9 -> 2/9.
+* Open maps: cannonball B 58 58 42 91 90 33% vs R 77 66 25 58 58 91%; uf2 B 20 20 44 45 45 45%
+  vs R 19 38 44 44 61 65%; pb B 20-25% then 14% at the last test, R 20-25%; sidistic 26% both.
+* Finish times (median of every greedy finish in tests 1-6, best): celestial B 43.97 s (43.36)
+  vs R 45.11 (44.47); petrus B 30.44 (29.81) vs R 31.15 (30.76); blue200 B 13.26 (12.60) vs R
+  13.59 (12.74). B is faster on all three finished maps, as A was (one run each).
+* approx_kl mean B 0.0227 vs R 0.0240 (B back at R's level after ~1B fleet steps, 15:50 entry).
+* Verdict: B does not fix the regressions. C (--respawn-greedy-memory 4, mm/s7c 6f4e9275) runs on
+  the same box from 17:30 (flag confirmed in the launch log and run.json; lr 3e-4, no A), then A
+  on the same box (the same-card check of A against R).
+
+## 2026-11-18 17:50 UTC: PRE-LAUNCH (queued) - arm D, practise the greedy path on every map
+
+The user, 17:45 UTC: "decide by yourself, work autonomously until victory". From the 17:05 note:
+the greedy path swings while the sampled policy holds, so the path the tests fly is not trained.
+* D = --practice-share 0.25 --practice-temp 0.5 (new, mm/s7d e75a511d): a fixed 25% of each map's
+  envs (spread by index) always act at temperature 0.5 on every head, keys and view, whatever
+  their map's --unstuck T or temperature band; the rest explore as before (Ape-X's per-actor
+  spread of exploration, at two levels). It rides the existing per-env temperature slots, so
+  the update scores each row at the temperature it was drawn at. Off = mm/s7c row for row on the
+  two-map CPU smoke (progress rows and eval bytes identical); on: 16 of 64 envs practise, the
+  config keys are written, a bare resume restores both. tests/python/test_practice_share.py.
+* Run mmf_D on box mmf (RTX 4090, the card of A and A+B), after A+B (~18:40 UTC): the same
+  resume of mm7_1 at 14,203,295,232 for 3.2e9 steps, v14 + --adv-norm-per-map 1 + A
+  (--unstuck-finish 1) + D. No B, no C. Read against mmf_A (same card): retention on the finished
+  maps at least A's, fewer greedy-frontier falls on the open maps (A's cannonball: 34 24 36 84
+  33 35%), uf2 still rising. Ends ~00:30 UTC.
+* Queue: mmg (5090) C until ~21:00, then A (the same-card check of A against R) until ~00:30.
+  Credit $40.52 at 17:42 UTC; floors $23 (user reserve + operator floor).
+
+## 2026-11-18 18:45 UTC: RESULT - A+B vs A, same 4090: same retention, faster finish times
+
+* A+B = mmf_AB (RTX 4090, the box of A): the resume of mm7_1 at 14,203,295,232 for 3.2e9 steps,
+  v14 + --adv-norm-per-map 1 + --unstuck-finish 1 + --lr 1.134e-4. Tests 1-6 (14.73B-17.36B):
+  A+B: celestial 8 9 8 8 6 6 (mean 7.5), petrus 6 9 8 9 9 9 (8.3), blue200 9 8 9 9 9 9.
+  A:   celestial 7 8 9 9 5 7 (7.5),      petrus 9 6 7 9 8 9 (8.0), blue200 8 9 9 9 9 9.
+  No test at 3/9 or less in either arm (R on the 5090: 3 of 6 on celestial).
+* Open maps (greedy frontier %): cannonball A+B 36 18 77 33 33 36 vs A 34 24 36 84 33 35 (10+
+  points below the best so far in 5 of 6 tests in both); uf2 A+B 20 20 38 44 49 61 vs A 20 38
+  44 44 65 40; pb 17-25% vs 14-25%; sidistic 26-31% vs 26%.
+* Finish times (median of every greedy finish in tests 1-6, best): celestial A+B 43.16 s (42.60)
+  vs A 43.77 (43.12); petrus 30.09 (29.69) vs 30.77 (29.88); blue200 13.33 (12.83) vs 13.44
+  (12.71). The lower lr is faster on this card too (5090: B vs R, 17:40 entry).
+* approx_kl mean A+B 0.0234 vs A 0.0238. T on the finished maps 0.00 in both (A's hold).
+* Verdict: B buys speed on the finished maps (0.6-0.7 s on celestial and petrus, on two cards),
+  not retention, and does not steady cannonball. It stays out of the retention recipe; a late
+  lr drop is a candidate for the final polish. D (A + --practice-share 0.25 --practice-temp
+  0.5) launched on the same box at 18:40.
+
+## 2026-11-18 18:55 UTC: CUT - C (--respawn-greedy-memory 4) after 3 of 6 tests: cannot win
+
+* C = mmg_C (RTX 5090, the box of R and B): the resume of mm7_1 at 14,203,295,232, v14 +
+  --adv-norm-per-map 1 + --respawn-greedy-memory 4 (mm/s7c 6f4e9275). Tests 1-3 (14.73B-15.78B):
+  C: celestial 0 0 5 of 9 (frontier 7%, 26%, 94%), petrus 9 6 6, blue200 9 9 9.
+  R: celestial 8 7 7,                               petrus 7 5 8, blue200 8 9 9.
+  Open maps: cannonball C 68 18 53% vs R 77 66 25%; uf2 C 20 45 45% vs R 19 38 44%; pb and
+  sidistic level in both (20-24%, 26-27%).
+* Why cut at 15.85B: 2 celestial tests at 3/9 or less already, so the best C can end with is 2
+  of 6, which is B's score (17:40 entry: no gain). No result of tests 4-6 makes C a clear win.
+  Trainer stopped by pid on the box (kill 29702); the driver pulls it and starts A on the same
+  card ~2 h earlier than queued.
+* Why A on this card is now the priority: every 5090 arm swings on celestial (mm7_1's last 6
+  tests 3 of 6 low, R 3 of 6, B 2 of 6, C 2 of 3) and both 4090 arms with A hold (A 0 of 6, A+B 0
+  of 6). Card and treatment are confounded until A runs on the 5090.
+
+## 2026-11-18 19:35 UTC: NOTE - weight averages of saved checkpoints fly a steadier greedy path
+
+* Analysis only (box mmg, record_ckpt, 32 greedy runs, 8 deg yaw jitter, --seed 1: the 17:05
+  re-test's g8 mode). R's saved checkpoints at 14.20 / 15.20 / 16.20 / 17.20B and plain averages
+  of their policy weights (every tensor; scratchpad abl/swing/avg_ckpt.py, fz2.sh): avg2 =
+  mean(16.20, 17.20), avg3 = mean(15.20 .. 17.20), avg4 = mean(14.20 .. 17.20). The tensors move
+  23-38% (relative norm) across those snapshots, so an average is a different policy.
+* Celestial finishes of 32: snapshots 5 15 24 13; avg2 20, avg3 26, avg4 22.
+  Cannonball median deepest %: snapshots 41 28 54 88; avg2 61, avg3 41, avg4 41 (75th pct 98).
+  Unitfarmer2 median %: snapshots 10 44 49 68; avg2 51, avg3 49, avg4 49.
+* Reading: an average is a working policy, not a blur. On the finished map the three-snapshot
+  average beats every snapshot in it (26 vs 13-24 of 32), as in Nikishin et al. 2018 (weight
+  averaging in RL). On the maps still moving, a long average lags the newest weights (uf2 49-51
+  vs 68). A running average with a shorter memory is the next test, built as an observer.
+
+## 2026-11-18 19:40 UTC: PRE-LAUNCH (queued) - E: --eval-ema 3e8,1e9 (an observer) rides with D
+
+* E = --eval-ema H1,H2 (new, mm/s7e afb4e740): one exponential moving average of the policy
+  weights per half-life (environment steps), moved after every PPO update, saved in the
+  checkpoint, restored on a resume. Every greedy eval is flown again by each average (same seed,
+  same cut rules) into traj_<step>_<map>_ema<i>.jsonl; nothing those runs do reaches training.
+  CPU smoke, two maps: off = mm/s7d row for row and eval byte for byte; ON leaves the raw evals
+  and every progress row identical to OFF (a pure observer); a bare resume restores both
+  averages; record_ckpt --ema I flies one (its header says which).
+* Run mmg_D on box mmg (RTX 5090) after mmg_A (~21:55 UTC): the resume of mm7_1 at
+  14,203,295,232 for 3.2e9 steps, v14 + --adv-norm-per-map 1 + A (--unstuck-finish 1) + D
+  (--practice-share 0.25 --practice-temp 0.5) + E (--eval-ema 3e8,1e9). Two readings: D vs
+  mmg_A on the same card (D's second card, after mmf_D on the 4090), and raw vs averaged weights
+  inside one run (E). Half-lives either side of the snapshot averages above: an average's mean
+  age is H / ln 2 = 0.43B and 1.44B steps (avg2 0.5B, avg3 1B). Cost ~2% (a test of all seven
+  maps takes ~15-20 s on the 5090).
+* Then the from-scratch seven-map run on the same box (~01:00 UTC), recipe from these readings.
+  Driver: scratchpad abl/mmfix/q.sh (a queue; an empty queue releases the box; a $23.5 credit
+  floor stops, pulls and releases).
+
+## 2026-11-18 22:05 UTC: RESULT - A on the 5090 (same card as R): celestial still 3 of 6 low
+
+* Run mmg_A on box mmg (RTX 5090): the resume of mm7_1 at 14,203,295,232 for 3.2e9 steps,
+  v14 + --adv-norm-per-map 1 + A (--unstuck-finish 1). Control mmg_R (same card, no A).
+* Celestial finishes of 9, tests 1-6 after the start: A 7 3 7 2 8 3; R 8 7 7 1 0 3. 3 of 6
+  tests at 3/9 or less in both. Petrus A 7 9 9 9 8 8, R 7 5 8 9 8 9; blue200 9/9 in 11 of 12
+  (one 8/9 each). Open maps, tests 10+ points under the best so far: A pb 1, uf2 1, can 1;
+  R can 4.
+* Finish times over those tests (s, median / best): celestial A 44.28 / 43.27 (30 finishes)
+  vs R 45.11 / 44.47 (26); petrus 30.57 / 30.12 vs 31.15 / 30.76; blue200 13.41 / 12.86 vs
+  13.59 / 12.74.
+* Cross-card check on the same 5090 (record_ckpt, celestial, greedy, 8 deg yaw jitter, seeds
+  1-4 x 9 = 36 runs each, same spawns): mmf_A final (trained on the 4090) 26 of 36; mmg_A
+  final (5090) 2 of 36; mmg_R final (5090) 20 of 36. 31 of mmg_A's 34 misses end in one place:
+  a drop to the floor (z ~540) at 16 s, after a descent that arrives ~200 u lower than the
+  finishing runs at the same x, y. The 4090 policy's misses are scattered later falls.
+* Reading: A does not hold celestial on the 5090. The test is not harsher on the 5090 (the
+  4090-trained weights fly as well there as at home: 26/36 vs 7/9 in their last test); the
+  weights trained on the 5090 are the ones that swing. Why training on this box swings more is
+  open (configs equal; one box per card). A stays in the recipe: it cools T on finished maps by
+  rule and cost nothing here (cannonball 1 fall vs R's 4, times a little faster).
+* 4090 box mmf: its host went offline at 20:51 UTC; mmf_D (A + D) died after 2 tests
+  (celestial 7 9, petrus 6 8, blue200 9 9; cannonball 84 74%, uf2 40 45%) and was released.
+  D's reading now rests on mmg_D (A + D + E on the 5090, running since 21:48 UTC).
+
+## 2026-11-18 22:10 UTC: NOTE - the 5090 celestial misses: the greedy line flies too hot
+
+* Analysis only (box mmg, record_ckpt, celestial, 8 deg yaw jitter, same seeds). mmg_A's final
+  weights: greedy 2 of 36 (seeds 1-4), SAMPLED 16 of 18 (seeds 1-2). Same weights.
+* Medians at the end of each window, greedy (fails) / sampled / mmf_A greedy (finishes 26/36):
+  speed at 14.5 s 1,785 / 1,616 / 1,711 u/s; height at 16.0 s 545 (the floor) / 1,351 / 988.
+  Paired traces: the failing greedy runs are ~250 u further along at 15 s and arrive ~200 u
+  low at the landing ramp. Head shares (jump, duck, keys) differ by no single clear head.
+* Reading: the policy is tuned for its own sampling noise (noise costs speed), so without the
+  noise the greedy line carries ~10% more speed into the 12-14.5 s section and overshoots.
+  This is the greedy-vs-sampled gap D (--practice-share) was built for: part of the training
+  runs at low noise, so the mean has to fly the line without the noise's speed tax.
+
+## 2026-11-18 23:40 UTC: PRE-LAUNCH (queued) - mmg_S1: the seven maps from scratch, A + D + E
+
+* Why: in mmg_D (A + D + E, the 14.2B resume on the 5090) the raw greedy still swings on
+  celestial (3 7 0 8 of 9 in tests 1-4) but the weight average with half-life 3e8 (ema0) holds
+  every finished map: celestial 6 9 9 9, blue200 9 9 9 9, petrus 9 9 9 8; its open maps climb
+  (uf2 7 20 49 65%, cannonball 42 68 94 74%). Full result after test 6 (~00:40 UTC).
+* Run mmg_S1 on box mmg (61239822, RTX 5090, $0.59/h) after mmg_D's pull (~00:55 UTC):
+  box.py launch --multimap FROM SCRATCH, 8e9 fleet steps (~7.5 h), mm/s7e (afb4e740) = the code
+  mmg_D runs; v14 + --adv-norm-per-map 1 (config multimap) + --unstuck-finish 1
+  --practice-share 0.25 --practice-temp 0.5 --eval-ema 3e8,1e9. No checkpoint and no spawn
+  file: every state it trains on is its own.
+* Pre-registered reads. Criterion 3: the raw greedy's first finish per map against mm7_1 in own
+  steps (fleet / 7): petrus 0.30B, blue200 0.60B, celestial 0.68B own. Criteria 1-2 read the
+  ema0 weights (the deliverable): no test at 3/9 or less on a finished map after its first
+  finish; on open maps at most ~1 test in 6 that is 10+ points under the best so far. Raw is
+  reported beside it.
+* Safety: driver scratchpad abl/mmfix/q.sh registers the run with a harvest spec, extends the
+  box to 9 h, and stops, pulls and releases below a $23.5 credit floor ($36.15 at 22:44 UTC).
+  If ema0 shows 2+ low tests on a finished map in tests 5-6, the line is replaced by an F arm
+  (mm/s7f 2e5c615a, --practice-finish-share 0.75: maps that finish practise 75% of their envs
+  at temperature 0.5) before the launch.
+
+## 2026-11-19 00:35 UTC: RESULT - E: the weight average holds every finished map on the 5090
+
+* Run mmg_D on box mmg (RTX 5090): the resume of mm7_1 at 14,203,295,232 for 3.2e9 steps, v14
+  + --adv-norm-per-map 1 + A (--unstuck-finish 1) + D (--practice-share 0.25 --practice-temp
+  0.5) + E (--eval-ema 3e8,1e9). Every test is flown by the raw weights and by two exponential
+  weight averages (half-life 3e8 = ema0, 1e9 = ema1); the averages never act in training.
+* Finishes of 9, tests 1-6 after the start (14.73 .. 17.36B):
+  celestial  raw 3 7 0 8 5 8 (2 low)   ema0 6 9 9 9 7 9 (0 low)   ema1 4 7 8 9 9 8 (0 low)
+  blue200    raw 9 6 9 9 9 9           ema0 9 9 9 9 9 9           ema1 9 9 9 9 9 9
+  petrus     raw 9 9 9 8 8 9           ema0 9 9 9 8 9 8           ema1 9 9 9 9 8 9
+  Same card, A alone (mmg_A): celestial 7 3 7 2 8 3 (3 low).
+* Open maps, greedy frontier % (falls = tests 10+ under the best so far):
+  cannonball raw 90 24 94 85 91 95 (1)   ema0 42 68 94 74 95 95 (1)   ema1 47 95 91 42 94 42 (2)
+  uf2        raw 20 44 61 65 61 65 (0)   ema0  7 20 49 65 65 65 (0)   ema1  7  7 20 38 38 64 (0)
+  pb 20-26% and sidistic 26-30% in all three, no falls.
+* Finish times over the six tests (s, median / best): ema0 celestial 43.47 / 42.90 (49
+  finishes) vs raw 44.07 / 43.49 (31); petrus 30.12 / 29.65 vs 30.31 / 29.86; blue200 13.18 /
+  12.50 vs 13.23 / 12.65.
+* Reading: the ema0 weights meet criteria 1 and 2 of the victory definition on the 5090 in
+  this resume: no finished-map test at 3/9 or less in six (raw: 2), open maps at most one fall
+  in six with uf2 and cannonball still climbing. The average lags the newest weights by its
+  mean age (H / ln 2 = 0.43B steps): uf2 7 vs 20% after 0.5B, level from 1.6B on. D alone
+  does not hold celestial (raw 2 low in 6, A alone 3), so the hold comes from the average
+  (Polyak averaging; Nikishin et al. 2018 for RL). ema1 holds too but lags more on open maps.
+* Next: mmg_S1, the seven maps from scratch with the same flags (PRE-LAUNCH fe37575f), budget
+  raised to 1e10 fleet steps for slack before launch; reads unchanged.
+
+## 2026-11-19 04:30 UTC: NOTE - multi-map scaling bench: 1 / 2 / 4 GPUs, 7 and 28 maps
+
+* Why: the user plans one agent on 100+ maps over up to 4 GPUs for a week and asked where the
+  time goes, how close to linear the scaling is, and which fixes are worth it (>= 10% or trivial).
+* Code: mm/s7g (d52e47ee) = mm/s7f + map-sharded DDP (mm/ddp) + --timing on every rank (search_on,
+  rec_ema, TIMING_RUN = startup + iterations + gaps; unaccounted <= 0.03 s in every run). Bench =
+  run_arm.sh's own trainer line for mmg_S1's recipe (DRY_RUN), measurement-only changes (--timing,
+  short budget, searches held off); scratchpad abl/bench (bench_one.sh, perf_mm.py).
+* Boxes: 4x RTX 5090 + Intel ES (61357585, $2.26/h): single-GPU rungs fine; every NCCL rung died
+  ('illegal memory access'), then the container lost all GPUs -> blocked, released. 4x RTX 5090 +
+  2x EPYC 7663 (61369005, $2.41/h, user approved a $2.60 cap for this test): NCCL_P2P_DISABLE=1,
+  all rungs ran. Resume = mm7_1 at 14.2B; 147 envs per map; medians of steady iterations.
+* Box 2, 7 maps, 1029 envs in all (strong scaling): 1 GPU 2,989 ms/iter = 176k steps/s; 2 GPUs
+  1,874 ms = 281k (x1.59); 4 GPUs 1,431 ms = 368k (x2.09). The update does not shrink (508 ->
+  579 ms: 64 minibatch steps whatever the batch), all-reduce 6-22%, the 1-map rank waits 22%.
+* Box 2, 28 maps (7 copies x 4), 4116 envs on 4 GPUs (7 maps per GPU, weak scaling): 2,905 ms/iter
+  = 726k steps/s, ranks within 6%; DDP cost ~12% (all-reduce ~220 ms + skew ~120 ms).
+* Where one rank's time goes (box 2, 1 GPU): rollout 81% = reward 30% + observation build 32% +
+  lidar 11% + physics 8% + respawn 6% + transfers 4%; update 17%. GPU busy 12%, CPU busy 12%:
+  single-thread bound. Reward and observation are per-map Python loops (~1 ms per map per
+  decision on these cores).
+* Per GPU the CPU decides: the 1-GPU Ryzen 9950X3D box (mmg) ran mmg_D at 323k steps/s with
+  tests and searches; the EPYC box gives 176-181k per GPU. Cost per 1e9 steps: ~$0.51 (mmg) vs
+  ~$0.92 (4x5090 EPYC, weak scaling, no tests).
+* Memory: ~0.8 GB VRAM per map (fields) + ~4.5 GB at 1029 envs; 28 maps on one 5090 run out of
+  memory at start (31.2 of 32 GB). The warm-caches pass loads EVERY map on GPU 0 (21.7 GB for 28
+  maps): it cannot start 100 maps as written.
+* Tests: ~100 s per test per 7 maps per GPU on these cores; the two weight averages are ~60% of
+  it. Searches never started in these short rungs (300M-step delay); mm7_1 measured ~20% slower
+  training while one runs. Fewer CPU threads (24 vs default) was 5% faster (past the knee).
+
+## 2026-11-19 07:10 UTC: RESULT - mmg_S1: the seven maps from scratch with A + D + E; victory met
+
+* Run mmg_S1 on box mmg (RTX 5090 + Ryzen 9950X3D, $0.59/h): FROM SCRATCH, mm/s7e (afb4e740),
+  v14 + --adv-norm-per-map 1 + --unstuck-finish 1 --practice-share 0.25 --practice-temp 0.5
+  --eval-ema 3e8,1e9 (PRE-LAUNCH fe37575f). Launched 00:34 UTC; stopped by the operator at
+  7.51B fleet steps (06:59 UTC) once the pre-registered reads were complete (test 14, 7.35B).
+  No checkpoint and no spawn file: every state it trained on is its own.
+* First greedy finish (fleet steps; own = fleet / 7) against mm7_1 (same recipe without A, D
+  and E; RTX 4090), raw weights:
+  petrus    1.05B (0.15B own) vs 2.10B   x2.0 earlier
+  blue200   3.15B (0.45B own) vs 4.20B   x1.33
+  celestial 4.20B (0.60B own) vs 4.73B   x1.13
+  pb, sidistic, uf2, cannonball: no finish in either run by 7.35B.
+  ema0 (half-life 3e8, the deliverable): petrus 1.58B, blue200 3.68B, celestial 4.20B.
+* Finishes of 9 in every test after the first finish, to test 14 (7.35B):
+  celestial ema0 9 9 9 9 9 8 (0 low)              raw 7 9 8 7 9 8 (0 low)
+  blue200   ema0 9 9 8 9 9 9 9 (0 low)            raw 9 9 9 9 9 9 9 9 (0 low)
+  petrus    ema0 8 8 9 9 9 8 9 9 9 8 9 (0 low)    raw 6 8 8 9 9 9 8 9 9 8 8 9 (0 low)
+  (low = 3/9 or less.) mm7_1 at the same steps: celestial 5 of 5 tests low (mean 1.0/9),
+  petrus 3 of 10 low, blue200 0 of 6. ema1 (half-life 1e9): celestial 9 9 9 3 (1 low).
+* Open maps, greedy frontier % at tests 1-14:
+  cannonball ema0 2 25 58 42 68 74 74 71 74 74 68 93 95 68 (2 falls 10+ under the best so far)
+             raw 13 27 47 66 42 25 68 68 90 24 90 25 68 28 (6 falls); mm7_1 best 62, 10 falls
+  sidistic 24-26% (mm7_1 26-27%), uf2 1-2% (mm7_1 7%), pb 0% (mm7_1 0%).
+* Reading: criterion 3 of the victory definition (scratchpad abl/mmfix/plan_victory.md) is
+  met: every map mm7_1 finished is finished earlier, and no finished map has a low test after
+  its first finish in raw or ema0 (6 to 12 tests each), where mm7_1 lost celestial and swung on
+  petrus. Criteria 1 and 2 were met by the same flags on the same card in mmg_D (aa0b2a8b). So
+  the program's goal is reached: one shared agent trained from scratch on the seven maps
+  finishes and holds the three maps it finishes. One seed; mm7_1 ran on a 4090, and the
+  cross-card check (aebf46b7) found the 5090 the harsher card for celestial.
+* Not reached and not claimed: the other four maps. cannonball ema0 reached 95% (mm7_1 62% at
+  the same steps) with no finish; uf2 is behind mm7_1 (2 vs 7%); pb and sidistic level.
+* Harvest: ~/ar_m2/runs/mmg/mmg_S1: ckpt_latest.pt (7.51B, md5 635376d7..., carries policy_ema:
+  ema0 and ema1), run.json, progress.csv, launch log, auto_lines.tgz (held search lines,
+  md5 942f31c7...); every eval in the scratchpad mirror (abl/mmfix/mirror/mmg_S1, 318 files).
+
+## 2026-11-19 07:35 UTC: NOTE - the scaling fixes on a 5090: x1.10 per iteration, all bit-identical
+
+* Code: mm/s7h (d4a034fb, 23a14068) = mm/s7g + --render-graph (every map's training render
+  captured as one CUDA graph; at capture it checks replay == eager bit for bit or stops), the
+  serial goal-field pass below 1024 points, --warm-caches freeing each map's GPU buffers, a
+  24-thread default cap, NCCL P2P off on GeForce. mm/s7i (5b1e44e4) = mm/s7h + the log-sigma
+  clamp after each optimizer step without its host read (it stalled the CPU once per
+  minibatch). CPU smokes: each branch row for row and eval byte for byte against the one
+  before it, plain v14 and A + D + E.
+* Bench on box mmg (RTX 5090 + Ryzen 9950X3D) after mmg_S1: mm7_1's checkpoint at 14.2B, 7
+  maps, 1029 envs, one GPU, searches held off, median of 69 steady iterations (scratchpad
+  abl/bench: val_h.sh, val_i.sh, res3/):
+  mm/s7g                       1,289 ms/iter   409k steps/s
+  mm/s7h                       1,274           414k   x1.01
+  + --render-graph             1,236           426k   x1.03
+  + --no-dip-diag              1,193           442k   x1.04
+  mm/s7i, same flags           1,167           451k   x1.02    all four: x1.10
+  A replicate of the 1,193 line ran 1,198 (run-to-run ~0.5%).
+* Where the 1,167 ms go: PPO update 415 (36%, on the GPU), reward 249 (21%), the wait for the
+  GPU's render + forward before the actions are read 171 (15%), observation build 152 (13%),
+  lidar 81, physics 76, policy 74, respawn 64. GPU busy 39%, all cores 35%. The render graph
+  moved launch time into that wait (observation build -95 ms, wait +56 ms); the render's GPU
+  work is unchanged.
+* py-spy (a 40-iteration rung under py-spy; a vast container cannot attach to a running
+  process): of the training part, 22% sat in the clamp's host read (fixed in mm/s7i) and 10%
+  in the action read's sync (the wait above).
+* Reading: on this desktop CPU the per-map Python loops are much smaller than on the 4x EPYC
+  box (reward 249 vs 902 ms per iteration), so the fixes give 10% here; the EPYC box, where
+  the observation build was 32% and the reward 30%, should gain more (not measured: no 4-GPU
+  box under the caps this morning). Batching the reward across maps is not built: at most
+  ~x1.25 on this CPU (reward 21%), more on slow cores.
+* For the big run's recipe: --render-graph, --no-dip-diag, --eval-ema 3e8 (one average),
+  mm/s7i, ddp_launch.sh's NCCL default. The ema0 deliverable of mmg_S1 is exported as its own
+  checkpoint (ckpt_ema0_7504949760.pt, md5 b4560a28..., record gate passed on all 7 maps).
+
+## 2026-11-19 14:50 UTC: PLAN - mmg_S1c: the from-scratch seven-map run continued to all seven
+
+* The user (2026-11-19): next milestone = train until all seven maps finish (cannonball,
+  princessburglar, unitfarmer2 and sidistic too), on one GPU; a 5090 at up to $0.66/h approved.
+* Why one GPU with a fast CPU (measured; scratchpad abl/bench res2 + res3, 7 maps, 1029 envs, no
+  tests): 1x 5090 + Ryzen 9 9950X3D 409k steps/s ($0.40 per 1B steps at $0.59/h); 1/2/4x 5090 +
+  EPYC 7663 176k/281k/368k (x1.59, x2.09; $0.95/$1.19/$1.82 per 1B at $2.41/h for four). Every CPU
+  phase ran 2.6-3.7x slower on the EPYC with 83-88% of its cores idle (one Python main thread per
+  GPU sets the pace); the update does not shrink with more ranks. 16 GB cards are out (~20 GiB
+  peak with a cannonball search and the recorder beside the trainer).
+* Rent filter: mm/s7i 0bff12b3 (config only: 5090 only, cap 0.66, cpu_exclude EPYC, Xeon, Zen 1-3,
+  Intel <= 11th gen, >= 32 threads, >= 48 GB RAM); the watchdog policy RTX_5090 0.60 -> 0.66
+  (RL_Surf_pb autoresearch/config.json; daemon restarted 14:36 UTC, one daemon).
+* Run: resume mmg_S1's ckpt_latest.pt (7,504,949,760 fleet steps, md5 635376d7, holds the ema0 and
+  ema1 averages) with its held lines (auto_lines.tgz md5 942f31c7: the policy's own search lines,
+  no human demo) on mm/s7i, the same recipe tokens, A+D+E (--unstuck-finish 1 --practice-share
+  0.25 --practice-temp 0.5 --eval-ema 3e8,1e9) and the bit-identical speed fixes (--render-graph,
+  --no-dip-diag, no host read per minibatch; ledger b8297d07). Budget 150e9 steps (never reached).
+* Cut (fixed now): each of the four open maps finishes in a test of this run (raw or ema0, the
+  done footers; each first finish re-checked with score.py for the record), then 6 more complete
+  tests; or the credit floor $13 (the user's $10 reserve under it). Watcher: scratchpad
+  abl/s1c/watch.sh (floor, deadline extensions, cut, harvest of held lines + evals + checkpoint).
+* Expected (estimates): ~1.2B fleet steps per hour with tests and searches; princessburglar sets
+  the length (alone 17.29B own = ~121B fleet; mm7_1 passed its x -1,005 wall 5x sooner than alone).
+  Credit $25.52 now, +~$25 from the user: ~57 h above the floor, ~70B more fleet steps.
+* Market at 14:36 UTC: no 5090 passed the filter (the Norway TR PRO 9975WX at $0.645 had gone);
+  launch.sh polls box.py rent every 2 min for up to 8 h.
+
+## 2026-11-20 07:45 UTC: PLAN - mmw_W2: the seven maps from scratch with every layer twice as wide
+
+* The user (2026-11-20): the network is small and the GPU mostly idle; scale the model twice,
+  convolutions too, not only the dense layers; the same setup on a parallel box for ~5-7B steps;
+  compare with what we have; no clear improvement -> probably not the way to go.
+* Where the weights are (mmg_S1's net, 4.79M; ~7.0M multiply-adds per decision): conv trunk
+  0.02M (three convs, 16/32/64 channels), image embedding 2048 -> 512 1.05M, two SimBa towers
+  (537 -> 448, one 448 -> 1792 -> 448 block) 3.70M, heads 0.02M. The convs are 0.5% of it.
+* Arm, every width x2, depth unchanged: --conv-mult 2 (32/64/128 channels), --emb 1024,
+  --hidden 896 (block 896 -> 3584 -> 896) = 19.07M weights (x3.98), ~25.7M multiply-adds per
+  decision (x3.7). Existing flags (ARCH_KEYS: the checkpoint carries them; record_ckpt, beam_tas
+  and the searches rebuild the net from it). No code change.
+* The rest = mmg_S1 exactly: v14 + --adv-norm-per-map 1 + A+D+E (--unstuck-finish 1
+  --practice-share 0.25 --practice-temp 0.5 --eval-ema 3e8,1e9), from scratch, seed 0, 7 maps x
+  147 envs, lr 3e-4; mm/s7i + the bit-identical speed flags --render-graph --no-dip-diag;
+  --steps 7.5e9 (mmg_S1 stopped at 7.51B); a test every 525M fleet steps.
+* CPU smoke (scratchpad abl/w2/smoke_w2.py: two maps, the real 64x32 image, the arm's widths, a
+  search allowed at once): rc 0; run.json emb 1024, hidden 896, conv_mult 2; the blue200 search
+  (beam + MCTS) rebuilt the net from its checkpoint copy, no traceback; record_ckpt recorded
+  greedy, stochastic and --ema 0 from the checkpoint.
+* Box: one RTX 5090 (mmg_S1's card type) with mmg_S1c's fast-CPU filter. None passed at the $0.60
+  cap at 07:00 UTC; the user approved $0.662/h (an i9-13900F offer, gone before the rent; its
+  host is blocklisted anyway). Rent loop scratchpad abl/w2/launch.sh (agent mmw, worktree mm7w,
+  cap 0.662) takes the first passing box. Fleet policy RTX_5090 0.66 -> 0.67, daemon restarted
+  07:24 UTC (one daemon). Watcher abl/w2/watch.sh: credit floor $15 (this arm stops before
+  mmg_S1c's $13 floor), every test's eval files mirrored to the droplet, harvest + release.
+* Reading, fixed now (one seed per arm, matched fleet steps, the same 9-episode tests): mmg_S1
+  first finishes pet 1.05B, b200 3.15B, cel 4.20B; to 7.35B pb 0.0%, sid 26-28% from 2.6B, uf2
+  in the pit (1.5-1.9%), can 12-81% with no finish. CLEAR GAIN = one of pb, sid, uf2, can past
+  that level by 7.35B (a cannonball finish, sid > 35%, uf2 out of the pit read physically, pb
+  out of its start room) or all three easy maps >= 2 tests earlier. CLEAR LOSS = two of the easy
+  maps >= 2 tests later. Else: no clear difference at this budget. Steps/s beside it: the PPO
+  update is ~1/3 of an iteration at today's size, so x3.7 compute slows every iteration.
+
+## 2026-11-20 12:50 UTC: NOTE - mmg_S1c: unitfarmer2 finishes from the true start (shared agent)
+
+* Test 36,395,186,688 fleet steps (5.20B own per map): done footers raw 7/9, ema0 8/9, ema1 0/9.
+  score.py on the box (a finish counts only inside the trigger's clip hull, surfgym.goalhull):
+  raw 7/9 best 42.78 s, ema0 8/9 best 42.62 s, ema1 0/9 (83.7%). v14 alone (ab8n_u14): first
+  finish 3.10B own, best 37.41 s, so this run is x1.68 later in own steps. Record 35.14 s.
+* Read physically (pit box from docs/gate_boxes.json, measurement only; scratchpad
+  abl/s1c/uf2_phys.py): all 18 raw + ema0 episodes enter the pit (z min -1,266 to -1,334, y min
+  -3,313 to -3,345) and 17 climb back above z 400. The 15 finishers end at x 3,312-3,365,
+  y -2,151 to -2,081, z -405 to -543 (the finish curtains) after 5,559-5,680 ticks of 7.667 ms.
+  Misses: one never leaves the pit (raw ep 0); two fall after the climb (z -1,330, -1,334).
+* How: the run's own search loop, the same flags on all seven maps, no demo, no map constant.
+  - 7.51B-32.72B: in the pit at every test (map 1.4-1.7% from 25.36B). Searches 1-6 handed
+    back lines that never enter the pit (z min 196-975); their ends became banned dead ends
+    for the later searches.
+  - Search 7 (30.76B -> 31.14B, 1,040 s, beam + Go-Explore stage 2): 2,219 states, the FIRST
+    line through the pit (z min -861, y min -3,907, back above z 400), ending on a ledge at
+    (-2980,-1233,198), d 28,174. The curriculum restarted at its end.
+  - 33.24B: greedy 9/9 past that line's success line (d <= 28,274), frontier d 20,741 (map
+    36%): the pit exit was LEARNED 2.1B fleet (0.30B own) steps after the line arrived.
+  - Searches 8 (beam, end d 10,771), 9 (Monte Carlo, 9,499) and 10 (Monte Carlo, 1,738) each
+    moved the frontier on; the greedy passed their success lines 7/9 and 6/9. 36.40B: 7/9
+    FINISH, no search queued.
+* Shared vs alone (own steps per map): pit exit 4.75B vs 1.74B (x2.73); first finish 5.20B vs
+  3.10B (x1.68). Cannonball was x1.50 (3.62B vs 2.42B).
+* Still open: princessburglar and sidistic (0 of 9 in every test). The cut needs both plus 6
+  more tests. Credit $35.57 at 12:15 UTC, deadline 18:15 UTC (the watcher extends it). mmw_W2
+  runs beside it to 7.5B (ends about 14:20 UTC).
+
+## 2026-11-20 15:00 UTC: RESULT - mmw_W2 (every width x2): the gain rule fires on pb only, one draw
+
+* Run: mmw_W2 (PLAN c1efcf2b) = mmg_S1's recipe from scratch with --conv-mult 2 --emb 1024
+  --hidden 896 (19.07M weights), 7,500,208,128 fleet steps, 15 tests. Box 61599397 (RTX 5090 +
+  Ryzen 9 9950X3D, Florida, $0.603/h), 07:35-14:42 UTC, ~$4.3 with two boxes that failed
+  gpu_health. The trainer stopped at --steps; harvest md5-verified in ~/ar_m2/runs/mmw/mmw_W2
+  (auto_lines fbd0693b, evals 47c707de, ckpt_latest 85ef4f96); box destroyed, tunnel stopped.
+* Speed: 308,836 steps/s over the run (tests and searches included) vs mmg_S1's 325,057 on the
+  same card and CPU type without the x1.10 speed fixes W2 had: ~0.86x per step at equal code.
+* Easy maps, first raw finish: petrus 1.05B in both (5/9 vs 4/9); celestial 3.68B vs 4.20B (one
+  test earlier); blue200 4.20B (9/9) vs 3.15B (1/9), two tests later. Neither the easy-map gain
+  rule (all three >= 2 tests earlier) nor the loss rule (two >= 2 tests later) fires.
+* Hard maps by 7.35B (gain = any one past mmg_S1's level):
+  - princessburglar: OUT OF THE START ROOM at 4.73B. Raw 8/9, ema0 5/9 drop below z 3,200 (room
+    floor z 3,287-3,320) via the room's west end to z 2,803-2,835 (map 5-7%); 7-9 of 9 in every
+    later test (raw and ema0). mmg_S1: no episode below z 3,287 in any of its 15 tests (raw and
+    ema0); the small net left the room at 11.18B (mmg_S1c, map 6.4%). THE RULE FIRES.
+  - sidistic 17-27% from 1.58B (S1 22-28%), never above 35%. unitfarmer2 2%: 9/9 in the pit and
+    0 out at 4.73B and 7.35B (scratchpad abl/s1c/uf2_phys.py). cannonball: no finish (raw map
+    up to 84%; S1 up to 81%).
+* Why pb differs: search 1 ran at 2.10B in both. W2's beam handed back the room exit (1,291
+  states, end d 55,375); the greedy passed it at 4.73B, 2.5B fleet steps later. mmg_S1's beam
+  handed back the spawn pocket (909 states, end d 56,962 at (649,-2,930,3,696)), held until
+  patience at 5.25B; search 2 (beam+ge) handed back the exit (3,420 states, d 55,140) at 5.44B;
+  the greedy passed it at 11.18B, 5.7B later (across the 7.5B resume). So the lead is one search
+  result plus a faster walk-back on a shorter line: one draw per arm, not a rate.
+* Verdict: CLEAR GAIN by the pre-registered rule, on princessburglar only; the other six maps
+  level. Read as promising, not proven: it rests on one search's result in one seed. The wider
+  net cost ~14% of the steps/s and lost nothing measurable.
+
+## 2026-11-20 18:47 UTC: PLAN - mma_A1: the seven maps from scratch with input augmentations
+
+* The user (2026-11-20): the main run's setup on another box plus augmentations - some pixels
+  of the render and of the potential field dropped (10-20%, not so many that the ramps cannot
+  be read), a 1-pixel shift (up, down, left, right, diagonal), a left-right mirror (the agent
+  sees the mirrored view and its action is mirrored back), and dropout in the network. The
+  question: does the agent generalize (learn the concepts, not the images), i.e. converge
+  faster on the maps?
+* All four existed from 2026-10-16 / 2026-09-19 (surfgym/mirror.py, surfgym/augment.py,
+  _TanhDrop). mm/aug (70a993bd) adds three fixes: (1) the mirror flips --obs-compass's LEFT
+  column (it refused the compass before); (2) a mirrored episode that spawns holding a spine
+  row's keys (--auto-spine-keys) holds the reflected side key (keys live in the policy frame);
+  (3) --dropout on --simba towers (refused before): the consistent per-rollout mask on each
+  tower's output, after its final LayerNorm (state_dict keys unchanged; the recorder and the
+  searches load it into a dropout-free net). dff7bdca: the --eval-ema averages copy the
+  policy's buffers after every update, the masks included, so every ema test would have flown
+  the last update's sub-network; the copy now skips the masks. Flags off: no code path
+  changes. Tests: 12 pass (test_simba_dropout.py, test_mirror_aug.py).
+* Arm flags: --aug-mirror 0.5 (half the training episodes, redrawn per episode, fly the mirror
+  image; evals stay on the real maps), --aug-drop 0.2 --aug-shift 1 (DrAC in the update, coef
+  0.1: PPO stays on the clean frames, the loss adds KL(pi(s) || pi(aug s)) + (V(aug s) -
+  V(s))^2; the rollout never sees a corrupted frame), --dropout 0.1.
+* The drop share: real frames of the policy (petrus, celestial, cannonball, rendered on the
+  main box through record_ckpt.build) at 10% and 20% pixels dropped: ramps, walls and the goal
+  map stay readable at both; 20% chosen (the top of the user's range). Sheet:
+  scratchpad abl/aug/aug_frames.png.
+* CPU smoke (scratchpad abl/aug/smoke_live.py: blue200 + uf2, the real 64x32 image, every arm
+  flag, a search allowed at once): rc 0. The mirror reverses the image columns and negates
+  channel 3 (the normal's left) and scalar columns 1, 10, 16 (lateral speed, yaw rate, the
+  compass's left); the keys block (20..26) stays in the policy frame. With 64-tick episodes
+  aug/mirror_frac moves 0.48 -> 0.54 (the per-episode redraw and the key reflection ran). Both
+  maps' searches rebuilt the net from the checkpoint copy, no traceback; the record gate
+  (greedy + stochastic) passed on both maps.
+* Priors (2026-10-16, cannonball alone, 15 min): the mirror arm learned the real map and its
+  mirror at about half the per-copy pace (no transfer at ~300M steps); DrAC kept per-step pace
+  at 0.65x throughput. Here half the episodes fly mirrored maps, so with no transfer the real
+  maps get half the data and finish later; transfer between the copies is the test.
+* The rest = mmg_S1 exactly, as for mmw_W2: v14 + --adv-norm-per-map 1 + A+D+E, from scratch,
+  seed 0, 7 maps x 147 envs, mm/s7i + --render-graph --no-dip-diag, --steps 7.5e9.
+* Box: one RTX 5090 with mmg_S1c's fast-CPU filter; none under $0.60 at 18:05 UTC (cheapest
+  0.692, 0.700); the user approved up to $0.70/h. Fleet policy RTX_5090 0.67 -> 0.70, daemon
+  restarted 18:09 UTC (one daemon). Rent loop scratchpad abl/aug/launch.sh (agent mma,
+  worktree mmaug), watcher abl/aug/watch.sh (floor $15, evals mirrored, harvest + release).
+* Reading, fixed now (the mmw_W2 rule, matched fleet steps, one seed per arm): mmg_S1 first
+  finishes pet 1.05B, b200 3.15B, cel 4.20B; to 7.35B pb 0.0%, sid 26-28%, uf2 in the pit, can
+  no finish. CLEAR GAIN = one of pb, sid, uf2, can past that level by 7.35B (a cannonball
+  finish, sid > 35%, uf2 out of the pit read physically, pb out of its start room) or all three
+  easy maps >= 2 tests earlier. CLEAR LOSS = two easy maps >= 2 tests later. Else no clear
+  difference. Second read for the mirror: the arm at 2x the steps against mmg_S1 (equal real-
+  map episodes) - level there = the mirrored half taught the real maps nothing.
+
+## 2026-11-21 06:42 UTC: PLAN - mms_cel1: the depth render coloured by speed, celestial alone
+
+* The user (2026-11-21): embed the speed into the image as colour - "more blue = lower speed,
+  more red = higher speed. Speed = scalar, not vector" - a simple heuristic, tested on one map.
+  Unlike the looming channel (2026-10-01, null on cannonball), which lit only surfaces flown
+  straight into within ~1 s, this one covers every pixel.
+* --obs-speed-tint 1 (mm/spd 3e967185): one more image channel, the red part of that picture,
+  share x nearness: share = |v| / 4000 clipped to [0, 1] (one value per frame), nearness = 1 -
+  enc / 1.25 of the legacy depth (near bright). The blue part (nearness - red) is affine in the
+  depth channel, so one channel gives the conv the whole two-colour image; in_ch 5 -> 6.
+  Plumbed like --obs-reach (the rollout, the bootstrap, MapFleet, the eval wrapper pass the
+  velocity; record_ckpt and beam_tas mirror it). Flag off: no change. test_speed_tint.py passes;
+  CPU smoke (blue200, 64x32, a search): rc 0, in_ch 6, search rebuilt the net, record gate ok.
+* Arm: surf_src_celestial alone, from scratch, seed 0, the single-map v14 line of the two
+  celestial controls (the 160 tokens + --auto-spine-mcts-args '--mcts-mix-rule sib
+  --mcts-mix-floor 0.05 --mcts-mix-horizon 256 --mcts-mix-warm 2') + --obs-speed-tint 1; tests
+  every 75.5M steps, 9 greedy episodes. Code mm/s7i + the flag (the controls ran ab/ab14l; the
+  s7 changes are bit-identical speed and logging fixes); one RTX 5090 (the controls: RTX 5080).
+* Controls: ab7c_l14 first finish 4/9 at 680.0M, mmp1_l14r 2/9 at 831.0M (same code, config,
+  seed and card as each other). Cut (theirs): the first finish + 5 tests, or 2.0B steps without.
+* Reading, fixed now: first finish at or before 604.5M (one test earlier than both controls) =
+  a GAIN on this map; at or after 906.5M (one test later than both) = a LOSS; in between = no
+  difference shown. One seed: a hint for a seven-map run, not a verdict.
+* Box: one RTX 5090 with the fast-CPU filter at the user-approved cap $0.70/h; scratchpad
+  abl/spd/launch.sh (agent mms, worktree mmspd), watcher abl/spd/watch.sh (floor $14).
+
+## 2026-11-21 06:46 UTC: NOTE - mmg_S1c: princessburglar finishes from the true start (shared agent)
+
+* First finish at test 49,001,605,632 fleet steps (7.00B own per map): score.py on the box
+  (clip-hull finish) raw 0/9, ema0 1/9 (72.69 s), ema1 0/9. Then 49.53B 0/0, 50.58B raw 1/9
+  (71.75 s) and ema0 3/9 (71.60 s), and from ~60B steady: 62.66B 7/7, 63.18B 5/6, 63.71B 8/7,
+  64.23B 1/8 (raw/ema0; best 68.15 s). v14 alone first finished pb at 17.29B (64.79 s).
+* Six of seven maps now finish in the one shared run (pet, b200, cel since S1; cannonball
+  25.36B; unitfarmer2 36.40B; pb 49.00B). Sidistic is the one left: best 96.9% of the course
+  (CP7), median 86% at 64.23B, 0 finishes. Credit $17.0 at 06:32 UTC (floor $13).
+* How: the run's own search loop, the same flags on all seven maps, no demo, no map constant.
+
+## 2026-11-21 06:46 UTC: RESULT - mma_A1: augmentations to 7.5B: CLEAR LOSS, every map later or never
+
+* Ran 19:05 -> 03:51 UTC on box 61686322 (RTX 5090, Latvia, $0.698/h, ~$6.2): 7.50B fleet
+  steps (its own --steps), harvested md5-checked to ~/ar_m2/runs/mma/mma_A1 (auto lines, evals,
+  ckpt_latest, run.json, progress.csv, launch log), box released. The watcher logged every test.
+* Graded (score.py, clip hull): blue200 first finish 9/9 at 5.78B (14.38 s); petrus 1/9 at
+  6.30B (33.89 s), 7/9 at 7.35B; celestial none (18-35% of the course); cannonball 2-7%, no
+  finish; sidistic 5-19%; pb never below z 3,289 (never left the start room); unitfarmer2 in
+  the pit (9/9 at 7.35B), never out.
+* mmg_S1 at the same fleet steps: petrus 1.05B, blue200 3.15B, celestial 4.20B; cannonball
+  12-81%; sidistic 13-28%; pb and unitfarmer2 the same as here. mmw_W2: 1.05B, 4.20B, 3.68B.
+* The rule fixed in 3cff891e: CLEAR LOSS - all three easy maps later (petrus +10 tests,
+  blue200 +5, celestial none against 4.20B), and cannonball and sidistic lower at every
+  matched test from 1.05B on.
+* The mirror's data split, read at twice the steps against mmg_S1: blue200 (5.78B against
+  6.30B) and celestial (none by 7.35B against 8.40B) fit half the data; petrus (6.30B against
+  2.10B) and cannonball (7% at 2.10B against S1's 41% at 1.05B) do not. So the mirrored half
+  taught the real maps nothing measurable, and the run lost more than the split on two maps.
+  Which of the four (mirror, DrAC drop + shift, dropout) cost what: not separable in one run.
+* Logs: aug/mirror_frac median 0.504; DrAC's KL(pi(s) || pi(aug s)) median 0.035 (the size of
+  PPO's own approx_kl, 0.031) and (V(aug s) - V(s))^2 median 0.41, 0.96 at the end: the
+  network never became insensitive to the corruption at coef 0.1. Throughput 243k against
+  mmg_S1's 325k steps/s (0.75x: DrAC's second forward and backward in every minibatch).
+* Verdict: input augmentation as built here slows the seven-map run several-fold and showed
+  no transfer between a map and its mirror image; not adopted. Prior (2026-10-16, one map):
+  the same picture.
+
+## 2026-11-21 07:48 UTC: RESULT - mms_cel1: speed-coloured depth on celestial: earliest first finish (604.5M), not more reliable
+
+* Ran 07:11 -> 07:42 UTC on box 61768355 (RTX 5090 + Ryzen 9 9950X3D, Spain, $0.657/h, ~$0.45;
+  the user approved up to $0.75): 1.06B steps at ~384k steps/s; cut by the watcher at the first
+  finish + 6 tests; harvest md5-checked to ~/ar_m2/runs/mms/mms_cel1; box released. Record gate
+  passed (greedy, stochastic, mixed, POV); in_ch 6.
+* Graded (score.py, clip hull), finishes of 9 per test, arm / ab7c_l14 / mmp1_l14r:
+  529.0M 0 (44.7%) / 0 (64.7%) / 0 (97.4%); 604.5M 1 (45.01 s) / 0 / 0; 680.0M 6 (43.39 s) / 4
+  / 0; 755.5M 1 / 4 / 0; 831.0M 4 / 0 / 2; 906.5M 2 / 0 / 0; 982.0M 0 (78.3%) / 4 / 0;
+  1057.5M 0 (35.1%) / 8 / 8. Over the seven tests from 604.5M: 14 / 20 / 10 of 63; best
+  43.12 s / 42.81 s / 46.23 s.
+* The rule fixed in de29f88b: first finish at or before 604.5M = a GAIN on this map. It fires,
+  by exactly one test against the faster control (680.0M) and three against the other. But the
+  two identical controls are themselves two tests apart, so a one-test lead is inside their
+  spread, and after the first finish the arm is not more reliable (14 vs 20 and 10 of 63); it
+  ends at 0/9 twice where both controls reach 8/9 (one search, line adopted at 481M, then the
+  walk-back backed off around row 2,200 of 6,001 while the training reward rose: the greedy
+  lost its line, as the controls did at 831-982M before they recovered).
+* Verdict: a narrow, rule-level gain in time to the first finish on one map, one seed; not
+  shown to be more than seed spread. The October looming channel (velocity x depth, null) is
+  the prior. A second map with the same flag (CLAUDE.md section 0b) would decide it.
+
+## 2026-11-21 08:02 UTC: PLAN - mms_sid1: the speed-coloured depth on sidistic alone
+
+* The user (2026-11-21, after mms_cel1): "Let's test color run on sidistic alone. Celestial is
+  medium lvl map in terms of complexity." The same flag, unchanged: --obs-speed-tint 1 (mm/spd
+  3e967185; config ccc061ee).
+* Arm: surf_src_sidistic alone, from scratch, seed 0, the single-map v14 line of ab12s_v14 (the
+  160 tokens + --auto-spine-mcts-args '--mcts-mix-rule sib --mcts-mix-floor 0.05
+  --mcts-mix-horizon 256 --mcts-mix-warm 2', 1024 envs, --maxvel 4000) + --obs-speed-tint 1;
+  tests every 75.5M steps, 9 greedy episodes, graded by score.py.
+* Control: ab12s_v14 (RTX 4080 SUPER) first finish 1/9 at 4,001.9M (120.07 s), then 0/9, 0/9;
+  98% (CP7) from 2.94B. Other bars: v5 5,058.9M; the ratchet arm 6,115.8M. Cut (the control's):
+  the first finish + 2 tests, or 6.0B steps with none (--steps 6.1e9 ceiling).
+* Reading, fixed now (one control, one seed): first finish at or before 3.25B (10 tests, 19%
+  earlier) = a GAIN on this map; at or after 4.76B, or none by 6.0B = a LOSS; between = no
+  difference shown. Second read: finishes per test after the first.
+* Box: one RTX 5090 with the fast-CPU filter at the user-approved cap ~$0.80/h (fleet policy
+  0.80, daemon restarted 08:03 UTC); the user adds credit so mmg_S1c keeps running beside it.
+  Scratchpad abl/spd2/launch.sh (agent mms, worktree mmspd), watcher abl/spd2/watch.sh (floor
+  $14, disk cleanup each loop, harvest + release).
+
+## 2026-11-21 08:19 UTC: PLAN - mmv_*: velocity image representations, one by one on celestial
+
+* The user (2026-11-21): encode the velocity VECTOR as colour (red x, green y, blue z, scaled by a
+  physics limit); then a list of image representations of velocity discussed with GPT: "Let's try
+  them one by one (celestial - if we see improvement over baseline try on sidistic). Let current
+  runs finish (or finish early if result is obvious) and go over others."
+* The list and its mapping here: (0) velocity as numbers beside the image features = what the
+  policy already has (core scalars 0..3), so the v14 celestial controls are that baseline; (2)
+  uniform RGB velocity map; (3) synthetic ego-motion flow at a constant virtual depth; (1) flow
+  from the real depth (the renderer has it exactly); (4) a heatmap of the motion direction; (5)
+  warp and (6) arrows / particle grids last. The user's own colour idea runs first:
+  --obs-speed-tint 2 (mm/vel 4cb11a21), R G B = the near-bright depth x (1 + v_i / 4000) / 2,
+  v = (forward, left, up) in the camera's yaw frame (mid-grey = still; the map's axes would hand
+  the policy the absolute heading gps-off withholds). in_ch 8. Tests + CPU smoke + record gate ok.
+* Every test: surf_src_celestial alone, from scratch, seed 0, the single-map v14 line of the two
+  controls (160 tokens + the MCTS mix args) + the one representation; tests every 75.5M. Controls
+  ab7c_l14 680.0M and mmp1_l14r 831.0M first finish; mms_cel1 (speed tint) 604.5M.
+* Reading per test, fixed now: first finish at or before 604.5M = a GAIN on celestial, which sends
+  that representation to sidistic (vs ab12s_v14, 4,001.9M); no finish by the 906.5M test = a LOSS,
+  and the run stops there (the user: finish early when the result is obvious); else no difference
+  shown. Cut otherwise: the first finish + 5 tests. One seed: a screen, not a verdict.
+* Boxes: one fresh RTX 5090 per test (fast-CPU filter, cap 0.80, as approved for the sidistic
+  test), one after another (scratchpad abl/vel/series.sh + queue.txt; agent mmv, worktree mmvel,
+  dashboard :8668); each with the watchdog, harvest spec and pid file, harvested and released at
+  its cut. Beside it: mmg_S1c and mms_sid1.
+
+## 2026-11-21 09:01 UTC: RESULT - mmv_cshade (velocity colour, --obs-speed-tint 2) on celestial: LOSS by the rule, a near one
+
+* 08:26 -> 08:56 UTC, box 61775581 (RTX 5090 + Core Ultra 7 270K Plus, UK, $0.614/h, ~$0.4),
+  287k steps/s; in_ch 8; record gate passed. Cut at the 906.5M test with no finish (982.0M came
+  in the same watcher pass); harvest md5-checked to ~/ar_m2/runs/mmv/mmv_cshade; box released.
+* Graded (score.py): 0/9 at every test to 982.0M. Best progress 75.1% (378M), 91.0% (529M),
+  90.1% (604.5M), 49.6% (680M), 95.6% (755.5M), 99.4% (831.0M, median 98.5%), 98.9% (906.5M),
+  98.6% (982.0M). Controls: ab7c_l14 first finish 680.0M, mmp1_l14r 831.0M; mms_cel1 604.5M.
+* Its loop: search 1 (from ~300M) handed back a line the greedy had already passed (STALE,
+  discarded at 469M); search 2's line to d 1,217 arrived at 996.7M, after the cut. The controls
+  finished one test after their first adopted line reached the bowl's far side.
+* Reading (5a08df81): a LOSS (no finish by 906.5M), but the greedy stood at 98.6-99.4% from 831M
+  - the controls' pre-finish level - and the miss lines up with a stale first search, so this
+  is weak evidence against the channel, not a clear harm. Not sent to sidistic.
+
+## 2026-11-21 09:37 UTC: RESULT - mmv_cuni (uniform RGB velocity map, --obs-speed-tint 3) on celestial: no difference shown
+
+* 09:02 -> 09:33 UTC, box 61779132 (the same UK machine, $0.614/h, ~$0.4); in_ch 8; cut at the
+  first finish + 5 tests; harvest md5-checked to ~/ar_m2/runs/mmv/mmv_cuni; box released.
+* Graded (score.py), finishes of 9: 604.5M 0 (99.3%), 680.0M 2 (62.77 s), 755.5M 0 (66.6%),
+  831.0M 7 (51.27 s), 906.5M 2, 982.0M 7 (50.46 s), 1057.5M 0 (43.3%): 18 of 54 over the six
+  tests from 680.0M; ab7c_l14 20, mmp1_l14r 10, mms_cel1 (speed tint) 13 over the same tests.
+* Reading (5a08df81): first finish at 680.0M = the faster control's test: no difference shown;
+  as reliable as the controls; its best times are 4-8 s slower (50.46 s vs 42.81-47.09 s). Not
+  sent to sidistic.
+
+## 2026-11-21 10:18 UTC: RESULT - mmv_cflow (synthetic ego-motion flow at a virtual 1000 u, --obs-flow 1) on celestial: no difference shown
+
+* 09:37 -> 10:14 UTC, box 61782763 (the same UK machine, $0.653/h, ~$0.45); in_ch 7; cut at the
+  first finish + 6 tests (two tests in one watcher pass); harvest md5-checked to
+  ~/ar_m2/runs/mmv/mmv_cflow; box released.
+* Graded (score.py), finishes of 9: 604.5M 0 (93.9%), 680.0M 4 (44.65 s), 755.5M 2, 831.0M 6
+  (44.01 s), 906.5M 3, 982.0M 0 (40.9%), 1057.5M 2, 1133.0M 4: 17 of 54 over the six tests from
+  680.0M (ab7c_l14 20, mmp1_l14r 10, mms_cel1 13, mmv_cuni 18); one empty test after the first
+  finish against the controls' two and four; best times 44.0-45.1 s, the controls' range.
+* Reading (5a08df81): first finish at 680.0M = the faster control's test: no difference shown.
+  Not sent to sidistic.
+
+## 2026-11-21 10:37 UTC: RESULT - mms_sid1: the speed-coloured depth on sidistic: first finish level with v14 (4.15B vs 4.00B), steadier and faster after it
+
+* 08:08 -> 10:31 UTC on box 61773968 (RTX 5090 + Ryzen 9 7900X3D, France, $0.789/h, ~$2.0); 4.30B
+  steps; cut at the first finish + 2 tests (the control's cut); harvest md5-checked to
+  ~/ar_m2/runs/mms/mms_sid1; box released. Record gate passed; in_ch 6. An early stop at the
+  plan's loss line (4.76B) was armed at 10:20 once a gain (<= 3.25B) was no longer possible; the
+  finish came first.
+* Graded (score.py, the sidistic field of ~/RL_Surf_az/maps): 97.9% (CP7) at 4.00B; FIRST FINISH
+  1/9 at 4,152,885,248 (121.17 s); 2/9 at 4.23B (115.59 s); 4/9 at 4.30B (115.16 s, median
+  97.9%). Search 7 (3.54B) handed back a line to the finish (d 0), 0.61B steps before it.
+* Control ab12s_v14: 1/9 at 4,001,890,304 (120.07 s), then 0/9 and 0/9 (best 120.07 s).
+* Reading (c1861873): first finish two tests after the control = no difference shown (the gain
+  line 3.25B, the loss line 4.76B). Second read: 7 of 27 finishes over the first finish + 2
+  tests against the control's 1 of 27, best 115.16 s against 120.07 s.
+* Across both maps (one seed each): celestial - first finish one test earlier, then fewer
+  finishes (14 vs 20 and 10 of 63); sidistic - first finish two tests later, then more finishes
+  and a faster line. No consistent effect; the speed-colour channel is not adopted.
+
+## 2026-11-21 11:01 UTC: RESULT - mmv_dflow (ego-motion flow at the real depth, --obs-flow 2) on celestial: a GAIN, the series' first
+
+* 10:18 -> 10:55 UTC, box 61787118 (the same UK machine, $0.667/h, ~$0.4); in_ch 7; cut at the
+  first finish + 6 tests; harvest md5-checked to ~/ar_m2/runs/mmv/mmv_dflow; box released.
+* Graded (score.py), finishes of 9: 529.0M 0 (49.0%); FIRST FINISH 5/9 at 604.5M (46.35 s);
+  680.0M 7 (45.21 s); 755.5M 5; 831.0M 0 (73.9%); 906.5M 8 (45.43 s); 982.0M 1; 1057.5M 2:
+  28 of 63 over the seven tests from 604.5M against ab7c_l14 20, mmp1_l14r 10, mms_cel1 14.
+  Its search 1 (457M) handed back a Monte Carlo line to d 18,243; search 2 (1.09B) one to d 0.
+* Reading (5a08df81): first finish at 604.5M = a GAIN (one test before the faster control, and
+  5/9 where mms_cel1 had 1/9 at the same test), with the most finishes after it of any celestial
+  run. It goes on to sidistic (below). One seed.
+
+## 2026-11-21 11:01 UTC: PLAN - mms_dflow: the real-depth ego-motion flow on sidistic alone
+
+* The series rule (5a08df81) and the user ("if we see improvement over baseline try on
+  sidistic"): --obs-flow 2 (mm/vsid d7c14ade = mm/vel ef53f85b + the sidistic config) on
+  surf_src_sidistic alone, from scratch, seed 0, the single-map v14 line of ab12s_v14 (the 160
+  tokens + the MCTS mix args); tests every 75.5M; one RTX 5090 at <= $0.80/h.
+* The mms_sid1 rule unchanged: first finish at or before 3.25B = a GAIN; at or after 4.76B, or
+  none, = a LOSS (stopped early at the 4.76B test, the user's "finish early if the result is
+  obvious"); between = no difference. Control ab12s_v14 4,001.9M; mms_sid1 (speed tint) 4.15B.
+  Cut: the first finish + 2 tests. Second read: finishes per test after the first (control 1 of
+  27, mms_sid1 7 of 27).
+
+## 2026-11-21 11:37 UTC: RESULT - mmv_blob (velocity-direction heatmap, --obs-vel-blob 1) on celestial: a GAIN; the celestial series ends
+
+* 11:01 -> 11:31 UTC, box 61791267 (the same UK machine, ~$0.35); in_ch 6; cut at the first
+  finish + 6 tests; harvest md5-checked to ~/ar_m2/runs/mmv/mmv_blob; box released.
+* Graded (score.py), finishes of 9: FIRST FINISH 1/9 at 453.5M (46.61 s) - before its first
+  search line (search 1's beam line to d 21,269 came at 470.3M); 529.0M 0 (92.1%); 604.5M 0
+  (99.2%); 680.0M 3; 755.5M 9/9 (46.48 s); 831.0M 2; 906.5M 0 (82.9%). The first 9/9 of any
+  celestial run (ab7c_l14: 1,133.0M).
+* Reading (5a08df81): first finish at or before 604.5M = a GAIN (on one episode, then two empty
+  tests); it goes on to sidistic (below).
+* The series on celestial (one seed each; controls 680.0M / 831.0M; finishes over the five
+  tests 604.5-906.5M, controls 8 and 2 of 45): velocity colour (cshade) none by 906.5M (99.4% at
+  831M); uniform map (cuni) 680.0M, 11 of 45; virtual-depth flow (cflow) 680.0M, 15; REAL-DEPTH
+  FLOW (dflow) 604.5M with 5/9, 25; HEATMAP (blob) 453.5M with 1/9, 14; speed tint (mms_cel1)
+  604.5M with 1/9, 14. The two representations that place the motion in the scene - the flow
+  from the real depth, the spot where the velocity points - are the two gains.
+
+## 2026-11-21 11:37 UTC: PLAN - mmb_blob: the velocity-direction heatmap on sidistic alone
+
+* --obs-vel-blob 1 (mm/vsid d7c14ade) on surf_src_sidistic alone, from scratch, seed 0, the
+  single-map v14 line of ab12s_v14; the mms_sid1 / mms_dflow rule unchanged (gain <= 3.25B, loss
+  >= 4.76B with an early stop there, or none; cut first finish + 2 tests). One RTX 5090 at <=
+  $0.80/h, agent mmb (scratchpad abl/bsid), beside mms_dflow and mmg_S1c.
+
+## 2026-11-21 13:58 UTC: RESULT - mms_dflow: real-depth flow on sidistic, a LOSS (none by 4.83B)
+
+* 11:01 -> 13:50 UTC on box 61791602 (RTX 5090, Colorado, US, $0.763/h, ~$2.1); in_ch 7; 520k
+  steps/s (mms_sid1 502k); stopped by the early stop after the 4.83B test (no finish by the
+  plan's loss line, 4.76B); harvest md5-checked to ~/ar_m2/runs/mms/mms_dflow; box released.
+* Graded (score.py, the sidistic field of ~/RL_Surf_az/maps): 65 tests, 0 of 585 episodes
+  finished. Best per test: about 32% from 0.83B to 3.10B; 54.1% at 3.25B, 70.3% at 3.55B, 82.3%
+  at 4.00B, 96.7% (CP6) at 4.53B; 78.5% at the 4.76B test. Never CP7.
+* Control ab12s_v14 (same grader): 42.0% at 1.28B, 71.5% at 1.59B, 80.7% at 2.04B, 96.4% (CP6)
+  at 2.87B, 98.0% (CP7) at 2.94B, first finish 4.00B. The first test past 40%: control 1.28B,
+  flow 3.25B (1.97B later); CP6: 2.87B against 4.53B (1.66B later).
+* Its 8 searches: 7 handed back lines (search 3 came back stale), the deepest search 8's beam
+  line to d 18,210 at 4.24B; none reached the finish (mms_sid1's search 7 gave d 0 at 3.54B).
+* Reading (the 11:01 rule): a LOSS on sidistic after a GAIN on celestial (604.5M, 5a08df81). As
+  with the speed tint, the two maps disagree, and the sidistic loss is large (2B more steps on
+  the 32% shelf). The real-depth flow is not adopted. One seed per map.
+
+## 2026-11-21 13:58 UTC: RESULT - mmb_blob: the velocity heatmap on sidistic, no difference (3.85B)
+
+* 11:37 -> 13:51 UTC on box 61795268 (RTX 5090, United Kingdom, $0.678/h, ~$1.5); in_ch 6; 524k
+  steps/s; cut at the first finish + 2 tests (4.00B); box released. Harvest: the evals and the
+  held lines md5-checked to ~/ar_m2/runs/mmb/mmb_blob, with progress.csv, run.json and the launch
+  log; the final checkpoint copy (box.py pull) FAILED while the droplet's disk was full and the
+  box was released without it (the result needs only the evals).
+* Graded (score.py, the sidistic field of ~/RL_Surf_az/maps): FIRST FINISH 1/9 at 3,850,895,360
+  (116.85 s); 1/9 at 3.93B (116.36 s); 0/9 at 4.00B (97.9%). Before it: 44.0% at 0.83B, 82.2% at
+  1.66B, 97.9% (CP7) at 2.27B; CP7 in 10 of 12 tests from 2.64B to 3.47B, then 31.9-82.3% to 3.78B.
+* Control ab12s_v14 (same grader): 42.0% at 1.28B, 80.7% at 2.04B, 98.0% (CP7) at 2.94B, first
+  finish 4.00B (1/9, 120.07 s), then 0/9 and 1/9 (124.08 s). The heatmap reached each stage
+  0.4-0.7B steps earlier, then took 1.58B steps from CP7 to the finish (the control 1.06B).
+* Its 5 searches: lines to d 72,048 (468M), stale (917M), d 27,413 (1.53B), d 9,017 (2.23B, Monte
+  Carlo), d 2,266 (3.46B, Monte Carlo); the first finish came 0.39B steps after the last.
+* Reading (the 11:37 rule): first finish at 3.85B, between the gain line 3.25B and the loss line
+  4.76B = no difference shown. Second read: 2 of 27 finishes over the first finish + 2 tests
+  (control 1 of 27, mms_sid1 7 of 27), best 116.36 s (control 120.07 s, mms_sid1 115.16 s).
+* The two celestial gains on sidistic (one seed each, control 4.00B): the real-depth flow a LOSS
+  (none by 4.83B), the heatmap no difference (3.85B). With the speed tint (mms_sid1, 4.15B), no
+  representation tried on sidistic beat v14 by the rule; none is adopted. The heatmap is the only
+  one ahead on both maps (celestial 453.5M vs 680.0M; sidistic each stage 0.4-0.7B earlier).
+
+## 2026-11-21 14:10 UTC: PLAN - mmv_warp, mmv_part, mmv_arrow: the list's items 5 and 6 on celestial
+
+* The user's list (GPT, 2026-11-21): the two items not yet run, one by one on celestial under the
+  series rule (5a08df81). (5) --obs-warp 1: the depth render warped 0.2 s ahead along its own
+  real-depth ego-motion flow (each pixel reads the depth where its content comes from, shift <=
+  8 px), beside the plain depth. (6) drawn primitives, one channel: --obs-glyph 2 = a virtual
+  particle every 4 px at 1000 u drawn as its streak over 0.05 s (the sparse synthetic flow);
+  --obs-glyph 1 = the projected 3D velocity arrow (from 200 u ahead and 60 u below the eye, v x
+  0.025 s long). Code mm/vel 5bd6d8f8: 8 tests pass, --obs-flow bit-identical to ef53f85b, CPU
+  smoke + record gate passed for both flags.
+* Seen on real celestial frames: the camera mostly looks along the velocity, so the arrow is
+  mostly a 2-4 px stub below the centre; the warp and the particles change the whole image.
+* Each test: surf_src_celestial alone, from scratch, seed 0, the single-map v14 line + the one
+  representation; tests every 75.5M. First finish <= 604.5M = a GAIN (then sidistic); no finish
+  by 906.5M = a LOSS (stopped there); else no difference. Cut: first finish + 5 tests. Controls
+  ab7c_l14 680.0M, mmp1_l14r 831.0M. One seed each.
+* One fresh RTX 5090 per test at <= $0.80/h (abl/vel/series.sh, agent mmv, dashboard :8668),
+  watchdog + harvest spec, one after another beside mmg_S1c. Order: warp, particles, arrow.
+
+## 2026-11-21 15:00 UTC: RESULT - mmv_warp (depth warped 0.2 s ahead, --obs-warp 1) on celestial: no difference
+
+* 14:12 -> 15:00 UTC, box 61811031 (RTX 5090, Colorado, US, $0.763/h, ~$0.6); in_ch 6; 529k
+  steps/s; cut at the first finish + 5 tests (7: three tests came in one watcher pass); harvest
+  md5-checked to ~/ar_m2/runs/mmv/mmv_warp; box released.
+* Graded (score.py), finishes of 9: 529.0M 0 (92.7%), 604.5M 0 (91.8%), 680.0M 0 (82.1%), 755.5M 0
+  (75.8%); FIRST FINISH 2/9 at 831.0M (44.12 s); 906.5M 3, 982.0M 3 (43.54 s), 1057.5M 4, 1133.0M
+  1, 1208.5M 1, 1284.0M 7 (43.03 s), 1359.5M 2. Over the seven tests 604.5-1057.5M: 12 of 63
+  (ab7c_l14 20, mmp1_l14r 10). Search 1 (456M) handed back a beam line to d 11,509, search 2
+  (1.00B) one to d 911, after the first finish.
+* Reading (5a08df81): first finish at 831.0M = the slower control's test: no difference shown;
+  finishes after it between the two controls, best times in their range. Not sent to sidistic.
+
+## 2026-11-21 15:17 UTC: NOTE - mmg_S1c: SIDISTIC FINISHES - all seven maps finished by one agent
+
+* First finish at test 76,840,780,800 fleet steps (10.98B own per map): score.py on md5-checked
+  copies of the box's eval files (the sidistic field of ~/RL_Surf_az/maps) raw 1/9 (115.42 s),
+  ema0 0/9 (97.8%, CP7), ema1 0/9 (98.0%). v14 alone first finished sidistic at 4.00B (120.07 s).
+* How: the run's own search 16 (started at 76.32B, back at 76.47B) handed back a Monte Carlo line
+  that reaches the finish (d 0, 14,695 states), the first of its sixteen sidistic searches to do
+  so (the deepest before it ended at d 3,316, search 13 at 65.9B); the greedy finish came at the
+  next test, 0.37B fleet steps (53M own) later.
+* THE MILESTONE (the user, 2026-11-19: train until all seven maps finish): every map has now
+  finished in this one run from the true start - petrus, blue200 and celestial before 7.50B
+  (mmg_S1), cannonball 25.36B, unitfarmer2 36.40B, princessburglar 49.00B, sidistic 76.84B fleet
+  steps. One policy, the same flags and constants on all seven maps, no demo, no map constant.
+* The test, raw/ema0 finishes of 9: pb 8/8, sid 1/0, uf2 9/9, can 8/9, b200 9/9, cel 8/9, pet
+  9/9. Next (the 11-19 PLAN): six more complete tests, then stop, harvest and release, done by
+  watch.sh on its own. Credit $27.87.
+
+## 2026-11-21 16:03 UTC: RESULT - mmv_part (particle streaks, --obs-glyph 2): no difference
+
+* 15:00 -> 15:52 UTC, box 61816842 (RTX 5090, Latvia, $0.698/h, ~$0.6); in_ch 6; 443k steps/s;
+  cut at the first finish + 5 tests (6, two in one watcher pass); harvest md5-checked to
+  ~/ar_m2/runs/mmv/mmv_part; box released.
+* Graded (score.py), finishes of 9: 529.0M 0 (78.5%), 604.5M 0 (99.5%), 680.0M 0 (100% of d,
+  no finish); FIRST FINISH 1/9 at 755.5M (62.83 s); 831.0M 0, 906.5M 0, 982.0M 0, 1057.5M 6
+  (48.13 s), 1133.0M 1 (47.96 s), 1208.5M 3. Over the seven tests 604.5-1057.5M: 7 of 63
+  (ab7c_l14 20, mmp1_l14r 10); best 47.96 s against the controls' 42.81 s and 46.23 s. One
+  search (462M), a Monte Carlo line to d 2,092.
+* Reading (5a08df81): first finish at 755.5M, between the controls = no difference shown; fewer
+  finishes after it and slower lines than both controls. Not sent to sidistic.
+
+## 2026-11-21 16:33 UTC: PLAN - mmb_arrow: the projected velocity arrow on sidistic alone
+
+* mmv_arrow (--obs-glyph 1, the list's item 6) on celestial: first finish 3/9 at 604.5M, then 4/9
+  at 680.0M and 5/9 at 831.0M (the run goes on to its cut; RESULT follows) = a GAIN by the series
+  rule (24896892: first finish <= 604.5M), so it goes to sidistic.
+* --obs-glyph 1 on surf_src_sidistic alone, from scratch, seed 0, the single-map v14 line of
+  ab12s_v14 (the 160 tokens + the MCTS mix args); branch mm/gsid d1574ec5 (= mm/vel 5bd6d8f8 + the
+  sidistic config); tests every 75.5M. The mms_dflow / mmb_blob rule unchanged: first finish <=
+  3.25B = a GAIN, >= 4.76B or none = a LOSS (stopped early at the 4.76B test), else no
+  difference; cut at the first finish + 2 tests. Controls ab12s_v14 4.00B; heatmap 3.85B.
+* One RTX 5090 at <= $0.80/h (agent mmb, scratchpad abl/asid, dashboard :8669), watchdog +
+  harvest spec; beside mmg_S1c (cutting after its six tests) and the celestial arrow test.
+
+## 2026-11-21 16:35 UTC: NOTE - the seven-map agent on an UNSEEN map: blue100 zero-shot, 9/9
+
+* The user (2026-11-21, after all seven maps finished): run the same agent on a simple map it has
+  never seen. surf_edgeflow_blue100 (the user's tarball of 2026-11-11, md5 9fe50261) on the main
+  box beside the training, from a snapshot of mmg_S1c's checkpoint at 77,874,456,576 fleet steps;
+  record_ckpt, 9 greedy episodes from the map start for each policy, --maxvel 4000 (the run's rule
+  for every map but unitfarmer2 and princessburglar); no training on the map, no search.
+* Graded (score.py, its own no-corner-cut field baked on the box; the grading keys of blue200,
+  whose 16 spawn points and 2,672 u start geodesic it shares): raw 8/9 (10.04-11.09 s, one fall),
+  ema0 9/9 (9.51-10.79 s), ema1 9/9 (9.68-10.70 s).
+* Reading: near transfer - blue100 is blue200's sibling (the same spawns, a shallower dip), and
+  blue200 is in training. A map of another family is the real test of zero-shot transfer.
+* Needed a fix: record_ckpt refused a map without an entry in the checkpoint's per-map speed caps
+  even with --maxvel given; an unseen map now takes the caller's cap (mm/s7i 712378b3). Files:
+  ~/ar_m2/runs/mmg/mmg_S1c/blue100_zero_shot (recordings, logs, the baked goalc/faceid grids).
+
+## 2026-11-21 16:36 UTC: RESULT - mmv_arrow (velocity arrow, --obs-glyph 1) on celestial: a GAIN
+
+* 15:53 -> 16:35 UTC, box 61823223 (RTX 5090, Latvia, $0.698/h, ~$0.5); in_ch 6; 442k steps/s;
+  cut at the first finish + 5 tests; harvest md5-checked to ~/ar_m2/runs/mmv/mmv_arrow; released.
+* Graded (score.py), finishes of 9: 453.5M 0 (35.0%), 529.0M 0 (98.6%); FIRST FINISH 3/9 at 604.5M
+  (48.55 s); 680.0M 4 (48.25 s), 755.5M 0, 831.0M 5 (47.61 s), 906.5M 4, 982.0M 1: 17 of 54 over
+  the six tests 604.5-982.0M (ab7c_l14 12, mmp1_l14r 2), its lines 47.6-48.6 s (the controls'
+  best over their first seven tests 42.81 s and 46.23 s). One search (459M), a beam line to d 4,367.
+* Reading (5a08df81 / 24896892): first finish at 604.5M = a GAIN, with 3/9 where the speed tint had
+  1/9 at the same test; it goes to sidistic (mmb_arrow, PLAN 20554378, renting). The celestial
+  series now has three gains: the real-depth flow (604.5M, 5/9), the heatmap (453.5M, 1/9), the
+  arrow (604.5M, 3/9) - all three place the motion's direction in the image; warp, particles, the
+  uniform map, the virtual-depth flow and the velocity colour did not.
+
+## 2026-11-21 17:20 UTC: PLAN - mmx_E1: the expert loop on the seven-map shared agent
+
+* The user (2026-11-21): implement the expert loop for the multi-map run ("timers are improving,
+  but quite slowly; the expert loop does a better job at improving timers"). mm/exit 246e352d +
+  9ae4d8c1: train_fast --bc-file per map under --maps (each map's planner rows rendered by its own
+  map, an equal share of every BC batch), --resume-spines (a map restarts on a given policy-derived
+  line), tools/exit_mm.py (exit_local's round over all maps, one shared warm resume per round).
+* Seed: mmg_S1c's checkpoint at 79,021,931,520 fleet steps (md5 8c126ea8: a copy taken during its
+  six extra tests, all seven maps finishing; the cut adds ~1B more). Each round:
+  every map 2 beam_tas waves from the incumbent (2048 envs, 128 greedy, score dh, score-energy 30,
+  16 fastest finishers kept, each wave from its own spawn), a wave distilled only if its best line
+  is not slower than its own greedy; plan_to_bc per wave merged per map; ONE warm resume of the
+  run's own 174 launch tokens for 7e8 fleet steps with the maps' BC rows (coef 0.5 throughout,
+  target dist, --bc-keys-engine, --bc-pitch-coef 0, as zlEXIT1) and spawns uniform along each
+  map's planner lines (a fixed full window, 10% at the start); no in-run tests or searches.
+* Gate (fixed now): challenger and incumbent on the same spawns, 2 x 9 greedy episodes per map;
+  per map the expected time with a non-finish charged the map's cap (the seed's slowest finish x
+  1.5); accept iff the mean over maps of challenger / incumbent < 1 and no map finishes more than
+  2 of its 18 episodes fewer. One seed; the planner proposes from the policy's own distribution
+  (no demo; SELF_STATES); the same flags and constants on all seven maps.
+* Acceptance on the box (17:02-17:20 UTC): one round end to end (seed test, search ~1 min for all
+  seven maps at 512 envs, distil, train at lr 1e-12: weights moved 4e-12, eval, gate). All-greedy
+  lines: BC head-acc 0.985, joint 0.945, view-mse 2e-5 on the policy's own greedy rows (4 maps):
+  each map's rows render as the policy saw them. Identical weights gated 1.0205 and 1.0047 on
+  3 episodes per map (one-episode flips on sidistic and unitfarmer2): the gate's noise floor.
+  Training with BC rows: 335k steps/s on this box.
+* Box: 61831125 (RTX 5090 + Ryzen 9 7900X, Michigan, $0.497/h, the user's cap $0.60), agent mmx,
+  dashboard :8670, watchdog + harvest spec; droplet watcher abl/exitmm/watch.sh (floor $13: a STOP
+  file, then harvest + release). Reported per round: the gate's per-map times and finishes.
+
+## 2026-11-21 17:47 UTC: RESULT - mmg_S1c ENDED: one shared agent finishes all seven maps
+
+* Ran 2026-11-19 16:20 -> 2026-11-21 17:43 UTC on box 61476645 (RTX 5090 + Ryzen 9 9900X, Sweden,
+  $0.59/h, ~$29), resumed from mmg_S1 at 7.50B to 79.99B fleet steps (11.4B per map); cut by its
+  watcher at the rule of the 11-19 PLAN (all seven maps finished + 6 tests); harvest md5-checked
+  to ~/ar_m2/runs/mmg/mmg_S1c (held lines; the last 20 tests' evals, the full set being 4.3 GB;
+  ckpt_latest with its two weight averages; run.json; progress.csv and the launch log gzipped;
+  first_finishes/: every first-finish test's three eval files); box released.
+* First greedy finish per map (fleet steps): petrus, blue200, celestial before 7.50B (mmg_S1);
+  cannonball 25.36B, unitfarmer2 36.40B, princessburglar 49.00B, sidistic 76.84B (5dda83ee).
+* The six tests after it (76.84B -> 79.99B), finishes of 54 (raw / ema0): pb 46 / 49, sidistic
+  34 / 42, unitfarmer2 53 / 52, cannonball 37 / 45, blue200 54 / 54, celestial 54 / 53, petrus
+  53 / 50.
+* The last test (79.99B), score.py, finishes of 9 and best time, raw | ema0: pb 9 68.75 s | 7
+  68.32 s; sidistic 7 113.37 s | 9 112.04 s; unitfarmer2 9 39.68 s | 9 39.66 s; cannonball 7
+  75.81 s | 9 75.12 s; blue200 9 12.30 s | 9 12.17 s; celestial 9 41.42 s | 8 41.60 s; petrus 9
+  27.54 s | 8 27.26 s. Against v14 alone (best times): faster on sidistic (120.07 s), cannonball
+  (78.21), celestial (42.81) and petrus (30.10), level on blue200 (12.14), slower on unitfarmer2
+  (37.41) and princessburglar (64.79).
+* Beside it the same weights flew the UNSEEN blue100 zero-shot (d8752578) and seed the expert
+  loop mmx_E1 (703d80c4, a copy at 79.02B).
+
+## 2026-11-21 17:49 UTC: NOTE - mmx_E1 restarted at 17:49 with the pace rule (mm/exit 48639dae)
+
+* Round 0's search (17:23-17:27, ~4 min for 2 waves on all seven maps at 2048 envs) found lines
+  faster than the policy's own greedy on five maps: princessburglar 66.28 s (greedy 68.32),
+  unitfarmer2 39.38 (39.87), cannonball 74.18 (75.36), blue200 12.01 (12.23), petrus 27.01
+  (27.48); celestial's two waves were slower than their greedy (not kept). But sidistic's only
+  crossing wave had a greedy that failed, and keep_wave kept its 138.1 s line against a policy
+  that finishes the map in ~113 s - a slower line taught as the expert target.
+* Fix: a wave whose greedy did not finish is held to the incumbent's PACE on the map (the median
+  finish of its latest test: the seed test, then each gate's). The round was stopped during its
+  training and the loop restarted from the same seed, nothing else changed.
+
+## 2026-11-21 18:44 UTC: RESULT - mmx_E1 round 0 rejected (1.054, pb 8/18); gentler rounds next
+
+* Round 0 (17:49-18:38 UTC): lines kept on princessburglar (66.28 s, greedy 68.32), unitfarmer2,
+  cannonball, blue200 and petrus; sidistic's 138 s line refused by the pace rule, celestial's waves
+  not faster than its greedy. 7e8 fleet steps in 2,112 s (334k steps/s).
+* Gate (18 shared-spawn episodes per map, challenger vs incumbent): pb 8 vs 18 finishes (expected
+  89.24 vs 69.22 s), sidistic 6 vs 7 (152.50 vs 148.51), unitfarmer2 18/18 (40.29 vs 39.98),
+  cannonball 16 vs 15 (79.64 vs 81.64), blue200 18/18 (12.98 vs 12.93), celestial 17 vs 18 (43.66
+  vs 42.02), petrus 17 vs 18 (28.44 vs 27.47): mean ratio 1.0539, REJECTED.
+* Why (train log): BC head-acc 0.87 -> 0.996 (joint 0.59 -> 0.99) on the planner rows, while the
+  per-update KL rose from 0.06 to 0.23 (the main run's PPO-only KL: median 0.032, p90 0.038): the
+  constant BC pull (0.5, zlEXIT1's) at lr 3e-4 moved the shared policy several times faster than
+  its own training did, and princessburglar's 2 s faster line was learned at the cost of its
+  reliability.
+* Round 1 onward (restart at round 1, nothing else changed): BC coef 0.5 -> 0 over the round
+  (exit_local's default: BC early, PPO alone at the end) and lr 1e-4 (exit_local's default).
+
+## 2026-11-21 19:02 UTC: RESULT - mmb_arrow: the velocity arrow on sidistic, no difference (4.38B)
+
+* 16:35 -> 19:01 UTC on box 61828295 (RTX 5090, Mexico, $0.540/h, ~$1.3); in_ch 6; 548k steps/s;
+  cut at the first finish + 2 tests (3 came in one watcher pass); harvest md5-checked to
+  ~/ar_m2/runs/mmb/mmb_arrow (the loose evals removed, they are in evals.tgz); box released.
+* Graded (score.py): CP7 (97.8%) first at 3.10B (control 2.94B, heatmap 2.27B); FIRST FINISH 1/9
+  at 4,379,377,664 (118.37 s); 4.45B 1/9 (118.29 s); 4.53B 0/9 (33.2%); 4.61B 0/9. Six search
+  lines, the last (4.17B) a beam line to d 1,069, 0.21B steps before the first finish.
+* Reading (20554378): between the gain line 3.25B and the loss line 4.76B = no difference, five
+  tests after the control's 4.00B. Second read: 2 of 27 finishes over the first finish + 2 tests
+  (control 1 of 27), best 118.29 s (control 120.07 s).
+* The velocity-image series ends (the user's two colour ideas + the six items of the GPT list): on
+  celestial three gains - the real-depth flow (604.5M), the heatmap (453.5M), the arrow (604.5M),
+  the three that place the motion's direction in the image - and the rest no difference or
+  worse; on sidistic none of the three beat v14 (flow a LOSS, heatmap 3.85B and arrow 4.38B no
+  difference). No representation repeats on a second map (section 0b's bar); none is adopted.
+
+## 2026-11-21 19:36 UTC: RESULT - mmx_E1 round 1 rejected (1.019, pb 12/18); BC rows alone next
+
+* Round 1 (BC 0.5 -> 0, lr 1e-4): lines kept on six maps (all but sidistic: its waves 126.94 and
+  113.39 s against greedies of 113.53 and 113.08 s). 7e8 fleet steps in 2,138 s. KL 0.03-0.08
+  (round 0: up to 0.23); BC head-acc 0.87 -> 0.96.
+* Gate (18 episodes per map, challenger vs incumbent): pb 12 vs 16 finishes (expected 80.73 vs
+  72.79 s), sidistic 12 vs 12 (132.91 vs 132.48), unitfarmer2 16 vs 18 (41.86 vs 39.95),
+  cannonball 15 vs 13 (80.69 vs 85.89), blue200 18/18 (12.84 vs 12.87), celestial 17 vs 18 (43.22
+  vs 42.18), petrus 18/18 (27.73 vs 27.45): mean ratio 1.0188, REJECTED.
+* Reading: with the update size near the run's own the loss is still in FINISHES (pb, unitfarmer2,
+  celestial), the gain in cannonball's. Both rounds moved 90% of a map's spawns onto two nearly
+  identical planner lines; the run's own spawns cover the states a greedy run deviates into.
+* Round 2 onward (restart at round 2): --spines 0 (mm/exit fb53928f) - every map keeps its held
+  spine, the planner enters through the BC rows alone - and 3.5e8 fleet steps a round (smaller
+  steps for the gate). BC 0.5 -> 0, lr 1e-4 unchanged.
+
+## 2026-11-21 20:16 UTC: RESULT - mmx_E1 round 2 rejected (1.016); round 3 is a PPO-only control
+
+* Round 2 (--spines 0: BC rows alone, held spines kept; 3.5e8 fleet steps, BC 0.5 -> 0, lr 1e-4):
+  lines kept on six maps (sidistic not: 113.94 vs greedy 113.58, the other wave none). 1,062 s.
+* Gate (18 episodes per map, challenger vs incumbent): pb 16 vs 17 finishes (expected 72.51 vs
+  71.11 s), sidistic 6 vs 9 (151.84 vs 142.10), unitfarmer2 18/18 (39.59 vs 40.02), cannonball 15
+  vs 17 (80.87 vs 77.46), blue200 18/18 (12.73 vs 12.85), celestial 17 vs 18 (43.13 vs 41.91),
+  petrus 18 vs 17 (27.44 vs 28.22): mean ratio 1.0162, REJECTED.
+* Three rounds rejected (1.054, 1.019, 1.016), each losing finishes somewhere (pb; pb, uf2, cel;
+  sid, can, cel) while the expected time improved elsewhere (can; can; uf2, b200, pet). The
+  incumbent's own finishes swing as much between rounds (sidistic 7, 12, 9 of 18; cannonball 15,
+  13, 17), as the run's last six tests did (sidistic 5, 5, 2, 9, 6, 7 of 9).
+* Round 3 = the same round with the BC coefficient 0 (PPO continuation only): if it is rejected
+  by as much, the loss comes with continued training and the gate's noise, not with the BC rows.
+
+## 2026-11-21 20:52 UTC: NOTE - the user's new map surf_left_turn: zero-shot 0/27; test-time search
+
+* The user (2026-11-21) built surf_left_turn ("moving forward and then left, surfing on quite large
+  ramps"; passed it first try) and asked to try the seven-map agent on it. BSP md5 fa7fb231
+  (3,510,292 bytes): type 1 - start trigger_multiple 'left_turn_start' (*2), finish
+  'left_turn_finish' (*3), both named by targetname, so zones.json was written by hand from the two
+  brush boxes; a fall = trigger_teleport *4 at z -760..-600; 16 spawns at z 1240. Its fields were
+  baked on the box (start geodesic 4,971 u on the no-corner-cut field).
+* Physics: the recipe's (sv_airaccelerate 100, the core's default) and --maxvel 4000 (the run's
+  rule for every map but unitfarmer2 and princessburglar). The user's own server (~/cs16
+  server.cfg) runs sv_airaccelerate 10000, which the agent never trained with.
+* ZERO-SHOT, mmg_S1c's final checkpoint (80.0B), 9 greedy episodes each: raw 0/9, ema0 0/9, ema1
+  0/9 - every episode falls into the teleport within 3.5-7.1 s, best 1-24% of the start geodesic
+  (median ~15%), around the first ramp (x -2,130 .. -1,500).
+* THE USER'S IDEA (also in memory): search at INFERENCE time as the generalization tool - a
+  deterministic policy has one attempt and no memory; a tree search over the simulator with the
+  trained policy as the proposal distribution keeps memory (failed branches are not retried) and
+  turns test-time compute into attempts, so an agent trained on many maps could pass a new one by
+  a long search. First test here: tools/auto_spine.py (the training loop's own search: beam ->
+  MCTS -> Monte Carlo -> Go-Explore) from the map start, the final checkpoint as the prior, the
+  map's own geodesic field for scoring (geometry only), no training. Reported: the search budget,
+  whether a FINISHING line exists, its time. (A checkpoint copy names surf_left_turn's speed cap,
+  4000, for the search tools, which read it per map; the weights are identical.)
+* mmx_E1 is PAUSED for this (round 3, a PPO-only control, scored 0.983 - better than all three BC
+  rounds - but was rejected on cannonball's finishes, 12 vs 16; state kept, resumable at round 4).
+
+## 2026-11-21 22:10 UTC: RESULT - surf_left_turn: AlphaZero test-time search, 8 configs
+
+* The user (2026-11-21): "the most straightforward alpha zero type approach, like MCTS that is
+  guided by network ... every node is one action" at ~30 Hz, the action sampled from the policy
+  with a temperature, the tree made asymmetric by PUCT, and "we definitely want to use the value
+  function here because field is obviously misleading". Built as tools/az_mcts.py, run through
+  beam_tas --az (mm/exit 7014bd86, 1d45dafc, 8c6e1c91). No training, no demo.
+* The search: a node = one exact simulator state at a decision boundary (4 ticks = 30.7 ms at
+  7.667 ms) plus the policy's own inference state. On creation one forward gives V(s) and K
+  candidates (the mode + K-1 draws at temperature 1), uniform prior over them (Sampled MuZero).
+  A child exists only once PUCT picks its edge. Leaf value = the checkpoint's critic, a death 0,
+  a finish 50; MuZero backup; Q min-max normalised; parallel simulations with virtual visits;
+  the root's most visited edge committed every N simulations, the tree kept (receding horizon).
+  Expansions are grouped by tick-pattern phase, so the open-loop replay of the line matches.
+  Options: --az-reward banked (the field's contact-banked progress along the path: MuZero's
+  r + gamma V), --az-novelty B (the tree's memory: B / sqrt(1 + n) for a surface cell the tree
+  has expanded into n times before, only when the map pushed back, so a fall does not pay),
+  --az-widen A (progressive widening: ceil((N + 1) ** A) candidates open, the mode first).
+* Runs (box mmx, RTX 5090; mmg_S1c final + the map's speed cap; seed 4, K 8, c_puct 1.25):
+
+      run  path reward  memory  widen  parallel  sims/decision  result (game seconds)
+      az2  none         -       -      512       4,096          start platform 14.8 s, falls
+      az3  none         1       -      512       4,096          ramp 1 at 10 s, slides off, 12.2 s
+      az4  banked       1       -      512       4,096          steps off into the gap, 5.5 s
+      az5  banked       -       -      512       4,096          start platform 23.2 s, falls
+      az6  none         1       0.5    256       2,048          start platform 14.1 s, falls
+      az7  banked       1       0.5    256       2,048          start platform 7.8 s, falls
+      az8  none         1       -      32        2,048          start platform 6.4 s, falls
+      az9  none         1       0.5    32        2,048          walks the top edge of ramp 1 to
+                                                                its end (x -1,351); alive when
+                                                                the 20 min budget ran out
+                                                                (49.8 s); never surfs
+
+  For comparison, the Go-Explore stage of auto_spine (run s1, same checkpoint, field-scored
+  cells, no training) surfed ramp 1 and ramp 2 to x -305: the furthest of all searches here.
+* THE TREE IS SHALLOW: simulations reach a mean of 4-8 decisions (max 4-15) below the root,
+  0.1-0.5 s ahead, at 512, 256 and 32 parallel simulations alike and with widening: about
+  log_8(simulations), which is what PUCT does when the candidates' Q values hardly differ.
+  Leaving the platform onto a ramp at the right speed and heading takes 1-2 s of commitment.
+* THE CRITIC IS NOT FIELD-FREE: the agent reads the goal field as its second image channel
+  (run.json obs_potential norm, curtain 1) and was trained on the field's ratchet reward
+  (race_ratchet, race_shaping 1.0; also energy_pot 3.0, int_coef 2.5). A value that counts the
+  progress still ahead ranks states with more of it left higher, so with no reward along the path
+  the search should prefer to stay near the start, as az2, az5 and az9 did (an explanation of
+  the runs, not a measurement).
+* Memory is what moves it: no run without it got onto a ramp; two of the six with it did (az3
+  slid down ramp 1, az9 walked its top edge).
+* VERDICT: NULL for AlphaZero-style test-time search with this network on this map: 0 finishes
+  in 8 configurations, no line past ramp 1.
+* Open, the user's call: a deeper tree (the policy's own probabilities as PUCT priors, so the
+  tree runs deep along its choice; or a greedy rollout at each leaf, as in classic MCTS), memory
+  at the trajectory level (Go-Explore stages from its frontier, which already surfed two ramps),
+  az9's setting with a longer budget, or a network trained without the field channel.
+* Box mmx released 21:59 UTC (0 instances left). Harvest ~/ar_m2/runs/mmx/nm_search/
+  nm_search_small.tgz (md5 2974121a: every search's log, summary and committed line, the
+  Go-Explore spine, the map's baked fields, the zero-shot evals) and the paused expert loop's
+  small files ~/ar_m2/runs/mmx/mmx_E1/mmx_E1_small.tgz (md5 8bf4e8bc). mmx_E1 resumes only on a
+  new box (state.json + the seed checkpoint, mmg_S1c's final).
+
+## 2026-11-21 22:40 UTC: PLAN - surf_left_turn overnight test-time search queue (box nmx)
+
+* The user (2026-11-21): "try different methods overnight. If you find a solution, it would be
+  good." No training: the seven-map agent (mmg_S1c final, md5 70119029) as the prior, the map's
+  own geometry and fields only, no demo. One RTX 5090 at $0.529/h (instance 61868963, Texas),
+  mm/exit 73e63400, up to three jobs at once (tools/nm_queue.sh-style runner on the box), the
+  droplet watcher: STOP at 08:30 UTC or at the $13 credit floor, then harvest + release; the
+  fleet watchdog harvests runs/nm_res. Credit $21.63 at the start.
+* New options (73e63400): --az-prior policy (each candidate weighted by its own probability under
+  the policy, key heads + yaw: AlphaZero's prior), --az-rollout H (every new leaf judged by the
+  policy's mode played on for H decisions; finish 50, death 0, survivors bootstrap on the
+  critic), and tools/ge_iter.py (auto_spine's Go-Explore stage repeated, each stage rooted at the
+  end of the line before it, from the s1 line that surfed ramps 1-2).
+* Queue: geit1 (Go-Explore stages of 30 min, up to 12); azP1 (policy prior + memory, 32
+  parallel, 2,048 sims); azR1 (policy prior + memory + 96-decision rollouts, 256 sims); azR2
+  (policy prior + banked reward + rollouts); azP2 (policy prior + widening 0.25 + memory); az9L
+  (az9 again, 90 min). More are added as results come in. The verdict: a finish (the trainer's
+  physics) and how far each method gets (x along the route, the field d).
+
+## 2026-11-22 00:35 UTC: RESULT - surf_left_turn: Go-Explore finishes from the spawn (27.06 s)
+
+* The overnight queue (PLAN 41219263), first results. GO-EXPLORE in stages (tools/ge_iter.py,
+  mm/exit 73e63400 and later): auto_spine's own stage repeated - tools/explore_phase1.py
+  --exact-chains, uniform random actions, the Nature cell weight 1 / sqrt(seen + 1), 64 u x
+  32 u-of-energy cells with the heading split, the view held along the velocity; 30 min a stage,
+  rooted at the last 4 s of the line before, handing on the deepest held cell on the goal field.
+  No training, no use of the agent's network, no demo.
+  - geit2, FROM THE SPAWN: stage 1 to the left-turn corner (665, -63), stage 2 to (787, 2129),
+    stage 3 HIT THE FINISH after 3.1 min - about 63 min of search in all. The route: 3,383 ticks
+    = 27.06 s at the explorer's 8 ms. The finish model *3 is a plain box (GoalHull.plain_box),
+    so the core's finish test is the engine's; the winning chain replays exactly (ge_replay,
+    links 9/9) and starts on the line it was rooted on (0.00 u); the largest one-tick move on the
+    whole route is 20.1 u; top horizontal speed 1,005 u/s.
+  - geit1, from the s1 line (end of ramp 2): stage 1 to (936, 613), stage 2 to (1018, 2259),
+    stage 3 finish after 11.9 min (a 46.13 s route; its first part is the beam's 7.667 ms line).
+  - geit3 / geit4 (repeats from the spawn, 30 / 15 min stages) and geit5 (--pick far: the
+    hand-off is the held cell farthest from the start, so no decision reads the field) running.
+* ALPHAZERO (az_mcts), every variant from the spawn, 0 finishes, none past ramp 1: policy prior
+  (T 1 + memory 4.3 s; T 0.2 + memory 13.2 s; T 0.2 + banked 4.3 s), 96-decision leaf rollouts
+  (+ memory 12.6 s, + banked 4.5 s), widening 0.25 + memory 7.4 s, az9 for 90 min (alive at the
+  115 s cap, banked 3.9%), and with the field channel blanked (az9 38.1 s, rollouts 10.3 s).
+  The greedy agent alone: 3.04 s (field blanked: 4.42 s).
+* BENCH (az_mcts --az-root-line, K 1 = the greedy agent): started at 17 points of geit2's route
+  (every 1.6 s of it), the agent gets less than 1 s further along the route before it falls
+  from 15 of them, with the field channel or without; from one it cuts a loop (+4.6 s), from the
+  one 2.3 s before the chain's end it reaches that end but not the finish. On this map the
+  agent's surfing does not transfer, not only its direction at the start.
+* So far: test-time search finds the map's route without the agent (random actions + memory of
+  where they got, ~1 h); the agent cannot fly that route; for the agent to pass, it needs
+  training on the map (the search can supply the route as a spawn curriculum).
+
+## 2026-11-22 01:10 UTC: RESULT - surf_left_turn: a second Go-Explore finish from the spawn
+
+* geit3 (from the spawn, 30 min stages, seed 100): stage 1 to the north ramp (837, 595), stage 2
+  to (916, 2228), stage 3 HIT THE FINISH after 13.6 min: about 74 min of search. Its route
+  (tools/ge_win_route.py, mm/exit 50bcc467): 4,586 ticks = 36.69 s at 8 ms, chain links
+  14/14 exact, root match 0.00 u, largest one-tick move 18.1 u. With geit2 (27.06 s, ~63 min):
+  2 of 2 runs from the spawn with 30 min stages finished in their third stage.
+* geit4 (15 min stages): stage 3 gained nothing (a 2-tick chain), stage 4 rooted wider (8 s)
+  and reached the north ramp (843, 596) at 60 min; running. geit5 (--pick far, the goal-free
+  hand-off): stage 1 reached (890, 556), the same north ramp the field-based hand-offs reached in
+  their first stage; running.
+* AlphaZero from the route (--az-root-line, az9's setting: memory + widening, 32 parallel):
+  from past ramp 1 (route index 533) death after 2.73 s; from the left-turn corner (1128) death
+  after 2.70 s. The field-blanked sharp-prior run (azB3) survived 114.6 s near the start (d 4,871)
+  and died. AlphaZero with this agent does not move along this map from anywhere on it.
+
+## 2026-11-22 02:15 UTC: RESULT - surf_left_turn overnight queue ENDED: Go-Explore 6 of 6 finish
+
+* The box (nmx, 61868963) ran 22:31 to 01:54 UTC and was released by the watcher when the queue
+  ran out (0 instances); about $1.81 (credit $21.63 -> $19.82). Every goal stage was pulled with
+  its archive (~/ar_m2/runs/nmx/win/*.tgz, 25-88 MB each) and the small files of every job
+  (~/ar_m2/runs/nmx/nm_res). The routes were re-derived on the droplet with a fresh build of the
+  mm/exit core (tools/ge_win_route.py): ~/ar_m2/runs/nmx/routes/<run>/route.json + route_*.npy.
+* GO-EXPLORE (tools/ge_iter.py; uniform random actions, no agent), every run FINISHED:
+
+      run    start      hand-off   stage   search   goal stage   route (8 ms ticks)
+      geit1  s1 line    field      30 min  72.1 min      3       46.13 s (mixed tick start)
+      geit2  spawn      field      30 min  63.3 min      3       27.06 s
+      geit3  spawn      field      30 min  73.8 min      3       36.69 s
+      geit4  spawn      field      15 min  77.7 min      6       38.74 s
+      geit5  spawn      far        30 min  64.3 min      3       50.02 s
+      geit6  spawn      far        30 min  42.9 min      2       23.42 s
+
+  From the spawn 5 of 5 finished, after 42.9-77.7 min of search (median 64.3). --pick far (the
+  hand-off reads no field: the held cell farthest from the start) finished 2 of 2, including the
+  fastest route of the night, 23.42 s. Every winning chain replays exactly (links 9/9 to 14/14),
+  every root matches its line at 0.00 u, the largest one-tick move on any route is 20.1 u, and
+  every route ends on the finish box's south face (y 2447.6-2448.0, the box grown by the
+  player's 16 u); the finish model *3 is a plain box, so the core's test is the engine's. All
+  five routes take the same corridor: ramps 1-3, the left turn, the north ramps, the finish.
+* ALPHAZERO (az_mcts, the agent as prior and critic): 0 finishes in 15 runs (from the spawn and
+  from the route), none past ramp 1. BENCH: the greedy agent placed on the route gets < 1 s
+  further from 15 of 17 points, field or not.
+* Verdict for the user's idea on this map: test-time SEARCH solves an unseen map in about an
+  hour with no training, but the search that does it is Go-Explore with random actions and a
+  memory of places reached; the trained agent contributed nothing - neither as AlphaZero's prior
+  and critic nor as a pilot of the found route. Open (the user's call): train the agent on the
+  map with a found route as its spawn curriculum (the recipe's own mechanism), policy-proposed
+  actions inside Go-Explore, a video of the 23.42 s route.
+
+## 2026-11-22 02:20 UTC: CORRECTION - the AlphaZero run count in 76baea50
+
+* "0 finishes in 15 runs" should read: 12 AlphaZero runs overnight (azP1, azP2, azR1, azR2,
+  azT1, azT2, az9L, azB1, azB2, azB3, azRt1, azRt2) plus 2 greedy K 1 runs (azG0, azG1), and the
+  8 of the evening (az2-az9): 0 finishes in all 22, none past ramp 1.
+
+## 2026-11-22 07:50 UTC: PLAN - surf_left_turn_wall: the agent and the basic searches, with a wall
+
+* The user (2026-11-22): a wall added to surf_left_turn "so the field shouldn't go to empty air";
+  try the greedy policy and some basic search on it, no training: an ablation of the map change.
+* The map: surf_left_turn_wall.bsp, md5 70b0926c (3,446,556 bytes). Same start, finish and fall
+  triggers (now models *4, *5, *6, the same boxes), plus one world brush x -3,336..640,
+  y -64..64, full height (it splits the water in three). None of the six Go-Explore routes of the
+  night comes within 538 u of it, so the found route stays open; the wall closes the air between
+  the start half and the finish half up to the left-turn corner. The droplet's core loads it
+  (16 spawns, the same spawn state).
+* Runs (one RTX 5090 <= $0.60/h, mm/exit 50bcc467, mmg_S1c final md5 70119029, --maxvel 4000),
+  the same flags as on surf_left_turn: zero-shot greedy raw / ema0 / ema1, 9 episodes each (the
+  first recording bakes the fields); auto_spine with s1's flags (greedy-d = the median deepest d
+  of the raw episodes, current-d = the median d at their spawns, on the new field; the same rule
+  gives 4,068 / 5,090 on the old map, where s1 ran with 4,026 / 4,971); az2 (plain, 25 min) and
+  az9 (memory + widening 0.5, 20 min). Queue runner PAR 3, fleet watchdog with a harvest of
+  runs/nm_res, droplet watcher (STOP at 10:30 UTC, $13 credit floor). Credit $19.82.
+* Measured: finishes; how far along the night's geit2 route (27.06 s) each run gets, against the
+  same runs on surf_left_turn (zero-shot fell at ramp 1 in 3.5-7.1 s; az9 walked ramp 1's top
+  edge; s1 surfed ramps 1-2 to x -305); and the field d along that route, old map vs new.
+
+## 2026-11-22 08:11 UTC: RESULT - surf_left_turn_wall: field fixed to the corner, 0 finishes
+
+* PLAN ea0a5d4e. Box nmw (instance 61934708, RTX 5090 $0.577/h, UK), mm/exit 50bcc467, mmg_S1c
+  final (md5 70119029), --maxvel 4000, every flag as on surf_left_turn. All jobs ran 07:54-08:06
+  UTC. The ruler is the night's geit2 Go-Explore route (27.06 s; 256 u tolerance): the wall
+  leaves it open (538 u clear), so "seconds along the route" compares the two maps directly.
+* THE FIELD (goalc_32): start geodesic 6,283 u (old map 4,971). Along geit2's route, downhill
+  on 63% -> 78% of 1 s steps; the old field's 689 u climb at ramp 1 (3.6 s) is GONE; the largest
+  climb left is 635 u at 13-16 s, past the corner, the same on both maps; total uphill
+  2,146 -> 1,330 u (geit6's route: 1,204 -> 607 u, largest climb 519 -> 204 u).
+* ZERO-SHOT greedy, raw / ema0 / ema1 x 9: 0 of 27 finishes on both maps. On the old map 16 of
+  27 episodes end north of the start box (towards the finish through the air), 8 east of
+  x -2,000; with the wall 0 and 22. Median seconds along the route 0.5 / 0.3 /
+  1.1 -> 1.5 / 1.9 / 1.9, best 3.4 -> 4.5; 3 raw episodes surf ramps 1-2 to x 557-723 (old best
+  x -1,333) and fall into the teleport at 5.3-7.5 s.
+* AGENT ON THE ROUTE (bench: greedy from 17 states of geit2's route): no change. Median gain
+  0.42 -> 0.36 s, >= 1 s from 5 -> 4 of 17 starts; only the start at 6.4 s improved (0.4 ->
+  3.8 s, past the corner). The agent still cannot fly these ramps.
+* ALPHAZERO with the agent (az_mcts; prior uniform over the policy's 8 candidates, critic at
+  the leaves): az2 (plain, 512 parallel, 4,096 sims) died at 11.4 s, 4.2 s along the route (old
+  map 3.2 s); az9 (memory + widening 0.5, 32 parallel) died at 7.8 s, 3.1 s along (old 2.8 s,
+  alive on ramp 1's top edge at 49.8 s). Trees 5 decisions deep on average, as before.
+* THE TRAINING LOOP'S SEARCH (auto_spine, s1's flags; greedy-d 5,577, current-d 6,679 by the
+  trainer's rules): its 10 min tree stage (MCTS: P/E/R mix 0.19/0.30/0.51, i.e. about a fifth of
+  the moves from the policy, the rest perturbed or random; the field scores) found a 24.8 s line
+  over ramps 1-3 to (714, -1,064, 1,118) at the left-turn corner: 9.5 s along the route, d 3,540
+  (42.5% of the field, deepest live tick 54.8%), adopted as the stage's line. The same search on
+  the old map: 6.0 s along the route (tree 14%, Monte Carlo, Go-Explore stage to x -305). ONE
+  draw per map: not separated from search luck.
+* VERDICT: the wall does what it was meant to - the field now shows the path from the start to
+  the corner, and the agent turns the right way - but it does not make the agent able to surf
+  these ramps: 0 finishes greedy, no change on the route bench, AlphaZero with the agent still
+  dies at ramp 1. The one gain is in the field-scored training-loop search (6.0 -> 9.5 s of the
+  route, one draw each). Past the corner the field is unchanged (its 635 u climb remains).
+* Cost about $0.17 (box up 07:53-08:10 UTC). Files: ~/ar_m2/runs/nmw (harvest), droplet
+  scratchpad wallmap/ (map, zones, scripts, figures).
+
+## 2026-11-22 08:16 UTC: PLAN - surf_left_turn_wall_sym: the agent on the third version
+
+* The user (2026-11-22): a third version of surf_left_turn, "the ramps smaller ... symmetrical
+  ... the arcs around them removed. Let's see if the agent passes this map." The map:
+  surf_left_turn_wall_sym.bsp, md5 39c5c273 (2,786,040 bytes): the same 33 entities and trigger
+  boxes as surf_left_turn_wall (start *4, finish *5, teleport *6, the wall kept), new world
+  geometry (ramp faces at 57 degrees in mirrored pairs). The droplet's core loads it (16 spawns).
+* Runs: the wall map's battery unchanged (PLAN ea0a5d4e, RESULT 7d115a79): zero-shot greedy
+  raw / ema0 / ema1 x 9 (mmg_S1c final md5 70119029, --maxvel 4000), then the training loop's
+  search with s1's flags (greedy-d / current-d by the trainer's rules on this map's field), az2
+  and az9. One RTX 5090 <= $0.60/h, fleet watchdog + droplet watcher (STOP 10:45 UTC, $13
+  floor). The night's routes do not fit the new ramps, so the measures are finishes, the field's
+  progress and where the runs end. Credit $19.65.
+
+## 2026-11-22 08:41 UTC: RESULT - surf_left_turn_wall_sym: the agent fails at the first ramp pair
+
+* PLAN 89df167c. Box nmz (instance 61937973, RTX 5090 $0.579/h, Florida, Ryzen 9 9950X3D), the
+  wall map's battery unchanged (mm/exit 50bcc467, mmg_S1c final md5 70119029, --maxvel 4000).
+  Jobs 08:23-08:36 UTC. The new first stretch: three pairs of mirrored ramps (rows y ~ -750 and
+  ~ -1,250, crests z ~780, 400 u below the start platform, 64 u from its edge; an open gap
+  between the two ramps of a pair), x -2,216..312; the wall kept. Start geodesic 6,283 u.
+* ZERO-SHOT greedy, raw / ema0 / ema1 x 9: 0 of 27 finishes, 0 past the first ramp pair; only
+  4 of 27 touch a ramp of it, the rest fall through the gap between the pair or off its sides
+  (3.1-8.3 s). Field progress median 11% (best 15-16%), furthest east median x -1,846 (best
+  -1,590). On the wall map: median x -1,604, 3 of 27 past ramp 2 (x 557-723); on the old map
+  -2,116. Worse than the wall map.
+* ALPHAZERO with the agent: az2 died at 5.1 s (x -1,212), az9 at 3.5 s (x -1,491): both at the
+  first ramp pair (the wall map: 11.4 s / 7.8 s, ramp 1).
+* THE TRAINING LOOP'S SEARCH (auto_spine, s1's flags; greedy-d 5,699, current-d 6,446): the
+  10 min tree stage (P/E/R mix 0.22/0.35/0.42) found a 9.8 s line that drops onto the first pair
+  at 4.9 s and rides the north row of all three pairs at 720-760 u/s to x 316 (the end of the
+  first stretch, before the corner): d 3,289 = 44.4% (deepest live tick 56.7%); adopted. The
+  wall map's same stage: x 714 at the corner after 24.8 s of play.
+* VERDICT: the agent does not pass the third version and does worse than on the wall map; its
+  skills do not transfer to the low paired ramps (it misses the drop onto them). The field-
+  scored search clears the first stretch in one stage, as on the wall map. One draw each.
+* Cost $0.20 (credit $19.45). Files ~/ar_m2/runs/nmz; droplet scratchpad symmap/ (figures sym_greedy,
+  sym_searches).
+
+## 2026-11-22 08:47 UTC: PLAN - surf_left_turn_curve: the agent on the fourth version
+
+* The user (2026-11-22): "let's try this edit now" - surf_left_turn_curve.bsp, md5 2fdeadb2
+  (2,780,752 bytes): the same 33 entities and trigger boxes as surf_left_turn_wall_sym (start *4,
+  finish *5, teleport *6, the wall kept); 303 new planes: curved ramp segments (57.4-57.6
+  degrees, faces turning in steps over ~35 degrees). The droplet's core loads it (16 spawns).
+* Runs: the same battery as the wall and sym versions (PLAN ea0a5d4e / 89df167c): zero-shot
+  greedy raw / ema0 / ema1 x 9 (mmg_S1c final md5 70119029, --maxvel 4000), the training loop's
+  search with s1's flags (greedy-d / current-d by the trainer's rules), az2, az9. One RTX 5090
+  <= $0.60/h, fleet watchdog + droplet watcher (STOP 11:00 UTC, $13 floor). Credit $19.45.
+
+## 2026-11-22 09:05 UTC: RESULT - surf_left_turn_curve: the training loop's search FINISHES in 70 s
+
+* PLAN 635b8122. Box nmv (instance 61942013, RTX 5090 $0.598/h, Texas), the same battery (mm/exit
+  50bcc467, mmg_S1c final md5 70119029, --maxvel 4000). Jobs 08:57-09:00 UTC. The map: the sym
+  version's first stretch (three mirrored ramp pairs) and north ramps, joined by a curved ramp
+  pair at the left turn (x ~300..1,650); the wall kept (solid on y = 0 up to x 640).
+* ZERO-SHOT greedy, raw / ema0 / ema1 x 9: 0 of 27 finishes, 0 past the first ramp pair; 7 of 27
+  touch a ramp of it (sym version 4 of 27); furthest east median x -1,957, best -1,488 (sym
+  -1,846 / -1,590). The first stretch is the sym version's, and so is the result.
+* ALPHAZERO with the agent: az2 and az9 both die at the first ramp pair (4.0 s, x -1,596 /
+  -1,575).
+* THE TRAINING LOOP'S SEARCH (auto_spine, s1's flags; greedy-d 5,630, current-d 6,446): its tree
+  stage FINISHED after 510 waves, 70 s of search (1.04M nodes; 406 tree paths reached the
+  finish). The line: 2,170 states from the spawn, 16.64 s at 7.667 ms, largest one-tick move
+  20.1 u, top horizontal speed 839 u/s; east along the first pairs' north row, round the curved
+  turn, north up the left column into the finish. beam_tas replayed it (beam_replay_ok 1); the
+  finish trigger (model *5) is a plain box (GoalHull.plain_box: the core's test is the
+  engine's), and the line's last state stepped one tick in the droplet's core fires goal_hits.
+  Its 40 macros: 8 the policy's mode (G), 10 policy samples (P), 9 perturbed policy (E), 13
+  random-held (R).
+* Against the sym version (same flags, same first stretch): there the same stage stopped at the
+  end of the first stretch (x 316) in 10 min; the curved pair joins the two stretches, and the
+  search surfed round the turn and finished in 70 s. One draw per map.
+* VERDICT: the agent alone does not pass the curved version (it never reaches the new turn);
+  the training loop's search, with the agent proposing about two thirds of its moves, finishes
+  it in about a minute.
+* Cost $0.10 (credit $19.35). Files ~/ar_m2/runs/nmv (s1v/out/spine.npy, md5 a07282a7, the
+  finishing line); droplet
+  scratchpad curvmap/ (figures curve_greedy, curve_searches).
+
+## 2026-11-22 09:24 UTC: PLAN - the seven-map agent's weights and activations: red-flag check
+
+* The user (2026-11-22): look at the model's weights for abnormalities ("giant weights ...
+  red flags"), then run it on maps and look at the activations ("maybe the activations
+  explode"). The model: mmg_S1c final (md5 70119029, step 80.2B; simba towers, hidden 448,
+  emb 512, bf16 + compile in training, Adam lr 3e-4 constant, NO weight decay).
+* WEIGHTS (read on the droplet WITHOUT unpickling: a static opcode reader of the zip's pickle,
+  raw tensor blobs into numpy): no NaN / inf, no dead row or column, the EMA copies within
+  2-5% of the raw weights, the unused discrete yaw / pitch heads untouched at their init.
+  Against the exact orthogonal-init norms: every hidden layer 9-60x (conv 20-24x, the image
+  embedding conv.8 59x, the value tower 21-31x), largest singular values up to 1,045x
+  (conv.8: ONE direction holds 62% of its energy, s1 1,478 vs s2 150); the action head 720x
+  its 0.01 init; the fwd key's bin 1 bias -18.2. The policy tower's final LayerNorm (pi.2):
+  428 of 448 gains |g| < 0.05 (median 0.000): 13 channels carry 99% of what reaches the
+  action head, 6 of the view head's (value: 49). Adam's per-step update is 2e-5..7e-5 of the
+  weights in the hidden layers (vs ~1e-3 usual), and for 59-98% of the tower and head weights
+  sqrt(v) < eps = 1e-5.
+* ACTIVATIONS (next): tools/act_probe.py (mm/exit fc2d39cd) on one RTX 5090 <= $0.60/h: the
+  raw weights fly 3 greedy episodes on each of the seven maps and on surf_left_turn and
+  surf_left_turn_curve (--maxvel 4000); per layer rms / absmax / non-finite, dead ReLU units,
+  the embedding's and the final LayerNorms' principal-component shares, residual ratios, key
+  confidence, view saturation; the same observations through the architecture at init (the
+  explosion factor) and under bf16 autocast (decision changes). Watchdog + droplet watcher.
+
+## 2026-11-22 09:54 UTC: RESULT - seven-map agent: pre-LN explosion, collapse, dormant MLPs
+
+* PLAN 9ee60779. Box nma (instance 61946223, RTX 5090 $0.577/h, UK). mm/exit fc2d39cd
+  (tools/act_probe.py) + 73287407 (tools/demo_probe.py, beam_tas --az-probe-line). The model:
+  mmg_S1c final, raw weights (md5 70119029). No NaN / inf in any layer on any map.
+* ACTIVATIONS, 3 greedy episodes on each of the seven maps (finishes as before: 6 maps 3/3,
+  cannonball 1/3) and on surf_left_turn / _curve (0/3 each); the same observations through the
+  architecture at init (record_ckpt --cold-policy 0). On unitfarmer2, trained / fresh rms:
+  conv.0 82x, conv.2 3,661x, conv.4 131,475x, the image embedding before its LayerNorm (conv.8)
+  67,342,570x (rms 2.7e7-5.4e7 on the nine maps); pi.1.fc2 581x, action logits 394x. The
+  residual block's branch is 117x its input in the policy tower (fresh 0.66x): the skip path
+  no longer counts. COLLAPSE: before its LayerNorm the image embedding varies along ONE
+  direction (85-98% of the variance on every map; fresh: 142 directions for 90%); the policy
+  head's input needs 2-6 directions for 90% (fresh 132); the value head's 1-9. DORMANCY: in
+  the residual MLP blocks 93-98% (policy) and 94-99% (value) of the hidden activations are
+  zero (fresh ~52%); 862-1,245 of the policy block's 1,792 units and 1,089-1,622 of the
+  value block's never fire on a whole map (fresh 18 / 24). bf16 autocast (the trainer's
+  precision; the recorder flies fp32) flips 1.4-3.7% of the side-key choices and 0.3-2.6% of
+  the others on the same observations.
+* THE USER'S OWN RUN (left_turn_human3.dem, surf_left_turn without the wall, airaccelerate 100
+  = our physics, 129 fps; finish at 14.67 s), teacher-forced, 478 decisions (ANALYSIS ONLY,
+  section 0). Mean probability of the user's key state: fwd 0.91, side 0.55 (agrees 57%;
+  14% of decisions under 1%), jump 0.44, duck 0.75. By phase: start platform: P(no jump) on
+  the ground 0.3% (the user never jumps; the agent jumps on every ground contact); ramps 1-3:
+  side agrees 71%; the LEFT-TURN CORNER: side agrees 48%, 26% of the user's strafes under 1%;
+  north ramps: 58%, 20% under 1%. View: the user looks 2.5 deg (median) off the velocity, the
+  policy's preferred offset is within 2.6 deg (5.7 of its own sigmas). VALUE: does not track
+  the run - corr(value, field progress) 0.10, 1-7 most of the way with single spikes to 53 /
+  28 / 18 / 44, 1.8 one second before the finish, up to ~55 only in the last 0.3 s; the
+  agent's own flights on the training maps read 20-60.
+* VERDICT: nothing is numerically broken (finite, no dead conv channel), but the network is
+  in the late-training state the plasticity literature describes: weights 9-60x their init with
+  no weight decay, an exponential activation scale through the un-normalised conv stack that
+  only the LayerNorms hide, a rank-1 image embedding, 2-6 effective directions into the heads,
+  and residual MLP blocks that are >90% dormant. On the unseen map the critic does not read
+  progress and the policy disagrees with a human pass exactly at the left turn. Generic
+  candidates (one flag each, not built, the user's call): AdamW weight decay; a normalisation
+  in the conv stack; dormant-unit recycling (ReDo) or shrink-and-perturb; fp32 for the image
+  embedding in training.
+* Cost $0.29 (box 09:27-09:54 UTC; credit $19.06). Files: ~/ar_m2/runs/nma; droplet scratchpad
+  weights/ (static reader, audit), actmap/ (figures), humandemo/ (line, probe, figure).
+
+## 2026-11-22 10:11 UTC: PLAN - health fixes from scratch on cannonball: control vs the three fixes
+
+* The user (2026-11-22), after the audit (a47d36da): no rescue of the old checkpoint - fix the
+  architecture and train a new one; options 1, 2 and 4 (weight decay, a normalisation in the
+  conv stack, fp32 for the image trunk) from scratch on one map; if the fixed network does at
+  least as well, the next multi-map run uses it.
+* Code: mm/health 6d1cf701 (from mm/exit 73287407): --conv-norm (GroupNorm(1, C) between each
+  plain-trunk conv and its ReLU; architecture key, restored / refused, mirrored in record_ckpt
+  and beam_tas), --fp32-trunk (the image trunk outside autocast in training), --wd-skip-norms
+  (with --wd: AdamW decay on the weight matrices only; norms, biases, log-std undecayed). All
+  off = unchanged (tests/python/test_health_flags.py, 8 passed). History: --wd 0.01 on every
+  parameter was NULL on blue050 at 700M (2026-09-19: weights 0.67x, frontier unchanged).
+* Arms (box.py launch, the incumbent recipe v14 + its launch extra --auto-spine-mcts-args
+  '--mcts-mix-rule sib ...', surf_src_cannonball, seed 0, 4e9 steps, one RTX 5090 <= $0.60/h
+  each, same branch): hc_cb = control (no new flag); hf_cb = + --wd 0.01 --wd-skip-norms 1
+  --conv-norm 1 --fp32-trunk 1. v14's own cannonball run: first greedy finish 2.42B (78.21 s).
+* Measured: the first greedy finish and finishes per eval (the grader), corridor progress; at
+  the end, on each arm's checkpoints near 1B / 2B / 3B / final: tools/act_probe.py (trained /
+  fresh activation size per layer, dormant units, principal-component shares, bf16 flips) and
+  the static weight audit (norms vs init, LayerNorm gains, Adam's relative step). One seed:
+  the health numbers are structural, the finish step is a coin within the recipe's noise.
+* Fleet watchdog with a harvest of runs/<run>, droplet watchers (credit floor $13). Credit
+  $19.06.
+
+## 2026-11-22 14:05 UTC: RESULT - health fixes on cannonball: explosion fixed, no finish in 4B
+
+* PLAN ec036ee0, mm/health 6d1cf701 (+ config start_d fix). hc_cb (box 61951482, Texas) =
+  control; hf_cb (61953202, Florida) = + --wd 0.01 --wd-skip-norms 1 --conv-norm 1
+  --fp32-trunk 1. Recipe v14, cannonball from scratch, seed 0, 4.0B steps each. Throughput:
+  control 493k steps/s, fixed 318-363k (about 0.7x: the fp32 trunk and the GroupNorms).
+* PERFORMANCE (official grader autoresearch/score.py on every eval): control: first greedy
+  finish at 3,624,402,944 (4/9, 78.09 s), 21/45 over the last five evals, best 76.69 s.
+  Fixed: no finish in 4.0B; best progress 98.9%, 98-99% in nine evals from 2.94B. v14's own
+  run finished at 2.42B, so one-seed finish timing spans > 1B; at face value the fixed arm did
+  NOT do at least as well within this budget.
+* HEALTH (act_probe + static weight audit at 1B / 2B / 3B / 4B, trained vs fresh on the same
+  observations): hidden weights 3.1x vs 1.6x init (median at 4B); the image embedding before
+  its LayerNorm 100 -> 347 -> 789 -> 1,490x (control, doubling per 1B) vs 9.6 -> 10.3 -> 11.2 ->
+  13.3x (fixed); conv outputs 5x / 20x / 85x vs ~1x; embedding top PC 0.48 vs 0.19. NOT fixed:
+  the policy's final LayerNorm (pi.2) gains near 0: 0 -> 113 -> 293 -> 344 (control) vs 0 ->
+  206 -> 318 -> 374 (fixed; the 80B agent 428); MLP blocks 93-97% zero activations in both
+  (fresh ~52%); the policy head reads 4 directions in both. bf16 vs fp32 key flips ~1% in both
+  (the probe runs the whole net in bf16: with the conv norm the trunk adds no flips).
+* VERDICT: the conv GroupNorm + weight decay fix the activation explosion and halve the weight
+  growth; they do not fix the LayerNorm-gain collapse or the dormant MLP units, and in this
+  one-seed budget the fixed arm reached 98.9% without finishing while the control finished at
+  3.62B. --fp32-trunk cost ~30% throughput for no measured gain. The control reproduces the
+  80B agent's pathologies within 4B steps on one map, so this test is an instrument for the
+  next fixes (the gain collapse: a final LayerNorm without a learned gain or decayed towards 1;
+  dormancy: a non-dying activation or ReDo); none built, the user's call.
+* Note: the session's live monitor counted '"end":"success"' but a finish is '"end":"done"';
+  the control's 21 finishes were missed in the running updates until the grader.
+* Cost $3.28 (credit $15.78). Files ~/ar_m2/runs/health/{hc_cb,hf_cb} (sync with health/,
+  control ckpt_final.pt; the fixed arm's ckpt_3001024512.pt - its 4B weights were not pulled);
+  figure scratchpad health/ana/health_test.png.
+
+## 2026-11-22 14:23 UTC: PLAN - health round 2: no-gain final LayerNorm + leaky MLP, cannonball
+
+* The user (2026-11-22), after 5b425c00 (conv norm + weight decay fixed the explosion, not the
+  policy's final-LayerNorm gain collapse nor the 93-97% silent ReLU units; the fixed arm did
+  not finish in 4B, the control did at 3.62B): "let's try these changes".
+* Code: mm/health 69081517: --final-ln-affine 0 (the towers' final LayerNorm without a learned
+  gain / shift) and --mlp-act leaky (LeakyReLU(0.01) in the residual blocks); both architecture
+  keys, restored / refused, mirrored in record_ckpt and beam_tas, off = unchanged (20 tests).
+* ONE arm (the credit, $15.75 against the $13 floor, buys one): hg_cb = recipe v14 + --wd 0.01
+  --wd-skip-norms 1 --conv-norm 1 --final-ln-affine 0 --mlp-act leaky (--fp32-trunk DROPPED: no
+  measured gain for ~30% throughput), cannonball from scratch, seed 0, 4e9 steps, one RTX 5090
+  <= $0.60/h. References: this morning's hc_cb (control, first finish 3.62B) and hf_cb (round
+  1, no finish, 98.9%) - same branch, map, seed and budget. Two changes in one arm: their
+  effects are not separated.
+* Measured as round 1: the official grader's finishes and progress per eval; act_probe and the
+  static weight audit at 1B / 2B / 3B / final (gain collapse is gone by construction - the
+  question is whether the heads still read a handful of directions; the silent units are read
+  as units negative on every observation).
+
+## 2026-11-22 17:55 UTC: RESULT - health round 2: earlier finish, explosion and gain collapse gone
+
+* PLAN a771cae8, mm/health 69081517. hg_cb (box 61988991, California, $0.598/h): recipe v14 +
+  --wd 0.01 --wd-skip-norms 1 --conv-norm 1 --final-ln-affine 0 --mlp-act leaky, cannonball
+  from scratch, seed 0, 4.0B steps (421k steps/s, 0.85x the control; round 1 0.65-0.74x).
+* PERFORMANCE (official grader on all 53 evals; references from 5b425c00): first greedy finish
+  2,642,935,808 (control 3.62B, round 1 none in 4B, v14's own run 2.42B); 23/477 finishes
+  (control 21, round 1 0); 19 of them in five consecutive evals 3.25-3.55B; 8 of the 18 evals
+  from the first finish on finish; but the last seven evals (>= 3.5B) 8/54 vs the control's
+  21/54; best time 78.01 s (control 76.69 s). One seed each.
+* HEALTH at 4B (control / round 1 / round 2): hidden weights 3.11x / 1.61x / 1.37x init; the
+  image embedding before its LayerNorm 1,490x / 13.3x / 13.5x a fresh net's; its top PC 0.48 /
+  0.19 / 0.16; final-LayerNorm gains near 0: 344 / 374 / none (removed); channels carrying 90%
+  of the action head's input 17 / 15 (3B) / 176 (1B 252, 2B 208, 3B 187); the value head's
+  input 5 / 3 / 17 directions for 90%; the policy head's input 4 / 4 / 5 directions (NOT
+  fixed: the tower's output still varies along ~5 directions); policy-block units never firing
+  539 / 511 / 444 of 1,792 (round 2: 182 / 227 / 119 at 1B / 2B / 3B against the control's 498 /
+  488 / 253); ~92% of MLP activations below 0 in all three (leaky units keep a gradient); the
+  residual branch 17-67x its input in all three (not fixed).
+* VERDICT: round 2 meets the user's bar on this map - at least as good on performance (first
+  finish ~1B steps earlier, slightly more finishes in total; less reliable over its last 0.5B)
+  with the explosion, the weight growth and the gain collapse gone and the heads reading
+  broadly. Candidate architecture for the next multi-map run: --conv-norm 1 --wd 0.01
+  --wd-skip-norms 1 --final-ln-affine 0 --mlp-act leaky (no --fp32-trunk). Open: the policy
+  representation's ~5 directions and the residual branch's dominance; one seed.
+* Cost $1.76 (credit $13.99 - at the $13 floor: no rental without the user). Files
+  ~/ar_m2/runs/health/hg_cb (sync with health/ incl. heads_*.txt, ckpt_final.pt md5 52c209da);
+  figure scratchpad health/ana/health_round2.png.
+
+## 2026-11-22 20:25 UTC: PLAN - pay test: plain-unit progress pay and a distance-only critic, 3 maps
+
+* The user (2026-11-22): the critic cannot know how long a map is, so with progress paid at 100/d0
+  the same state is worth up to 74x more on one map than on another (0.50-37.4 per 1,000 u on the
+  seven maps). Test map-invariant pay on a small joint run before the next multi-map run. For
+  test-time search on a new map the tree's nodes hold the map's value; nothing is trained there.
+  "let's try these methods" (and a $25 top-up).
+* Code: mm/health e61deff1: --race-pay-d0 D (the SAME D in place of each map's start geodesic for
+  the progress pay and the ratchet record-gap column; 1e5 = sidistic's pay, the map the recipe
+  was tuned on; mirrored in record_ckpt, beam_tas and az_mcts) and --priv-critic 2 (the critic
+  alone reads d / D, nothing else). Off = unchanged by construction (20 tests). Config 58865046.
+* Three arms, ONE policy on cannonball + petrus + blue200 (today's pay 0.503 / 2.783 / 37.418 per
+  1,000 u), 342 envs each, recipe v14 + the seven-map extras + round 2's architecture (--wd 0.01
+  --wd-skip-norms 1 --conv-norm 1 --final-ln-affine 0 --mlp-act leaky), from scratch, seed 0,
+  8e9 steps, one RTX 5090 <= $0.60/h each:
+  ua_3m control; ub_3m + --race-pay-d0 100000; uc_3m + --race-pay-d0 100000 --priv-critic 2.
+* Measured: per map, the official grader's first finish (own steps) and finishes per eval (does
+  plain pay still train); on held-out maps (blue100, the four left_turn versions) the critic's
+  value against the actual return and whether it ranks sibling branches the way their real
+  returns rank (what a search needs); test-time search there with each checkpoint, no training.
+* Budget ~$14 (credit $38.98). Watchdog + harvest per box, droplet watchers (floor $13),
+  dashboards :8681 / :8682 / :8683.
+
+## 2026-11-23 02:55 UTC: RESULT - pay test: plain pay trains; no critic ranks moves on new maps
+
+* Ran as PLAN 5603310c: three arms, one policy each on cannonball + petrus + blue200, 8.0e9
+  steps (2.67e9 per map), seed 0, ended 02:16-02:45 UTC. The user raised the 5090 cap to $0.67
+  for these three boxes (ua $0.670 Florida, ub $0.497 Michigan, uc $0.628 Texas); restored to
+  $0.60 at 02:52 UTC in both configs, daemon restarted (one). Trainer eb9d0d99 (ua, ub) and
+  810e590a (uc; the same trainer code); the end-of-run search tools at mm/health 97653833.
+* Training, official grader (autoresearch/score.py, every eval, 36 per map per arm; own step =
+  fleet step / 3; "after" = greedy episodes finished from the first finish on):
+
+  map         what               ua control 100/d0   ub plain pay      uc plain pay + d in
+  petrus      first finish       0.376B own          0.301B            0.301B
+              after              221/279 (79%)       149/288 (52%)     163/288 (57%)
+              best               29.98 s             30.97 s           30.00 s
+  blue200     first finish       1.578B own          1.052B            1.052B
+              after              132/135 (98%)       188/198 (95%)     190/198 (96%)
+              best               13.26 s             13.78 s           13.94 s
+  cannonball  first finish       none                1.052B (1 of 198) none
+              last 5 evals best  2.5-8.3%            45-99%            20-44%
+
+* Blue200's order is a search draw, not the pay. All three first searches ended at the same
+  dead end (d 1,725). The second searches gave ub and uc beam+ge lines to d 65 / 110, flown
+  9/9 about 0.6B fleet steps later; ua's gave an mc line to another dead end (d 1,154), held
+  for 1.55B fleet steps; its third search (4.08B) gave the full line, 9/9 from 4.73B.
+* ua's cannonball REGRESSED: from 5.41B to the end no greedy episode passes 13.6% of the map
+  (last 5 evals 2.5-8.3%); at 7.89B all 9 end in the first stretch below the spawn (x -13,700
+  to -14,800, z 8,200-9,000), dead after 10-12 s or stalled for 38-96 s. At 4.28B it flew
+  39-74 s to 92-95% (best 98.8% at 3.16B). Its held line from 3.93B: an energy spine (search 3,
+  end d 62,226). ub's one finish (85.86 s at 3.156B) never repeated.
+* Verdict, pay: plain-unit pay (0.001 per unit on every map) TRAINS - first finishes no later
+  than the control on petrus and blue200. Petrus is less reliable after the first finish
+  (52-57% vs 79%) and plain pay without the d input flies it ~1 s slower. One seed; cannonball
+  undecided (no arm reliable in 2.67B own steps).
+* Critic probe (az_mcts --az-critic-probe 256: roots from the policy's own flights, 4 siblings
+  of one 0.5 s macro each, then 20 s of the greedy mode; rho = mean Spearman over roots of the
+  predicted value R + g V against the actual return; "R" = the macro's banked reward alone):
+  - held-out left_turn x4, rho V / rho R (mean of the 4 maps): ua -0.04 / 0.15, ub 0.14 / 0.43,
+    uc 0.06 / 0.19 - adding V makes the ranking WORSE on every map in every arm. 99-100% of
+    the children die; V says 0.8-9.1 where the actual return is -0.3..1.7; r(V,G) -0.46..0.20.
+  - held-out blue100 (the policies finish 86-99% of flights): V in the right UNITS under plain
+    pay (slope V vs G 0.91 ub, 0.96 uc; control 0.57), but rho V 0.12-0.15 vs R 0.17-0.20.
+  - training maps: rho V 0.03-0.24, about R's 0.06-0.23. ua's cannonball V says 45.5 where its
+    regressed greedy mode gets 1.1 (V is the stochastic policy's value, G the mode's).
+* Verdict, critic: plain pay makes the critic's units the same across maps (blue100); the d
+  input adds nothing to plain pay alone. NO critic can choose between 0.5 s moves on a map it
+  never saw - the user's dilemma, measured: the learned value does not know the new map.
+* Test-time search, no training (az_mcts: 0.5 s macro edges, a dying simulation gives back its
+  last 2 s, banked map reward with the critic at the leaves, 8 candidates, 256 simulations per
+  committed decision, 10 min budget): blue100 finished by all three (9.8-10.4 s; the policy
+  alone finishes it). left_turn x4: 12 of 12 searches DIED 3.2-7.6 s into the flight, after
+  3-6 s of wall time - the receding-horizon commit ends a search at its first committed death,
+  so the 10 min budget was never spent. Furthest 43-44% (ub sym and curve, uc curve). Same as
+  the 2026-11-22 overnight AlphaZero form (0/22), where Go-Explore (return to any archived
+  state) finished left_turn 6/6.
+* Next, not built or launched: (1) plain pay is safe for the next multi-map run, without the
+  d input; (2) a test-time search that keeps its tree rooted at the spawn and spends the whole
+  budget (no commit, or backtrack on death), node values from the map's banked reward with the
+  death give-back, the policy only as prior and rollout, V off - the user's "tree as memory";
+  close to the Go-Explore archive that finished left_turn.
+* Cost $10.62 (credit $38.98 -> $28.36). Files ~/ar_m2/runs/paytest/<run> (sync with health/:
+  probe_<map>/critic_probe.json + .npz, az_<map>/, status.txt; ckpt_final.pt md5 ua f63d5752,
+  ub 73aad8d3, uc 42d9a60d); tables scratchpad paytest/ana/{summary,evals,probe_table}.py.
+  Ops: the end-of-run checks took 2 min, not the 75 I planned; at 02:21 I stopped the ua/ub
+  watchers for a minute on that false alarm and restarted them unchanged - nothing lost.
+
+## 2026-11-23 09:45 UTC: PLAN - critic split: the pay unchanged, the critic predicts in one unit
+
+* The user (2026-11-23), on the pay test (7cbf9fe3): their idea was not plain pay but a critic
+  that predicts one map-free value which the map's scale turns into that map's value. Plain pay
+  changed the REWARD, so it also moved the mix of progress against the finish bonus (+50), the
+  time cost and the energy term on every map (against progress: petrus 2.8x, blue200 37x,
+  cannonball 0.5x) - a candidate cause of its petrus drop (52-57% finished after the first
+  finish against the control's 79%). "Yeah, let's try it."
+* Code: mm/split b5e3fa62 (off mm/health 97653833): --critic-pay-d0 D. The reward is the
+  control's (100/d0 per unit). The critic has two heads: V_P, the progress part of the return at
+  100/D per unit (the same on every map), and V_R, the rest; V = k V_P + V_R with k = D/d0
+  (cannonball 0.503, petrus 2.783, blue200 37.418), applied outside the network. Each head fits
+  its own stream's GAE return; the policy's advantage is the combined one, i.e. the control's.
+  The extra head is registered last, so the rest of the network starts from the control's init.
+  16 tests; flag off bit-identical to 97653833; mirrored in record_ckpt, beam_tas and az_mcts.
+* One arm, ud_3m: the control ua_3m's exact line (v14 + the seven-map extras + round 2's arch;
+  cannonball + petrus + blue200, 342 envs each; seed 0; 8e9 steps) + --critic-pay-d0 100000.
+  Compared with ua_3m (control) and ub_3m (plain pay) of 7cbf9fe3. One RTX 5090 <= $0.60/h.
+* Measured as in the pay test: per map, the official grader's first finish (own steps), the
+  share finished after it and the best time; the end-of-run critic probe on the held-out maps
+  (blue100, four left_turn versions: rho V against rho R, the slope of V on the actual return)
+  and the same test-time search. Expected: petrus nearer ua's 79% if the mix was the cause;
+  blue100 slope near plain pay's 0.91-0.96; no better move ranking on left_turn (the critic does
+  not know a new map, whatever its unit).
+* Known, not changed: a --wd-skip-norms checkpoint does not resume on mm/health or mm/split
+  (widen_for_route reads the AdamW state in parameters() order). The arm runs from scratch in
+  one piece, like the pay-test arms.
+* Budget ~$3.6 (credit $28.36). Watchdog with harvest, droplet watcher (floor $13), dashboard
+  tunnel :8684.
+
+## 2026-11-23 17:00 UTC: RESULT - critic split trains like the control; V still cannot rank moves
+
+* Ran as PLAN 7c76fdd8: ud_3m = ua_3m + --critic-pay-d0 100000 (mm/split b5e3fa62), one RTX 5090
+  ($0.598/h, Texas), 8.0e9 steps (2.67e9 per map), seed 0, 10:10-16:35 UTC; box released 16:38
+  UTC (0 instances). ckpt_final.pt md5 b58f5a47. The trainer ran in one piece (no resume).
+* Both heads fit: explained variance per map at the end (7.7-8.0B) V_P 0.95-0.98, V_R 0.94-0.98
+  (cannonball 0.98 / 0.94, petrus 0.98 / 0.98, blue200 0.95 / 0.97); the same from 2B on.
+* Training, official grader (autoresearch/score.py, all 36 evals per map; own = fleet / 3):
+
+  map         what                 ua control  ub plain pay  uc pay + d in  ud two heads
+  petrus      first finish (own)   0.376B      0.301B        0.301B         0.226B
+              finished, 1.1-7.9B   79%         53%           58%            62%
+              finished, 4.0-7.9B   83%         62%           59%            67%
+              best                 29.98 s     30.97 s       30.00 s        30.21 s
+  blue200     first finish (own)   1.578B      1.052B        1.052B         0.601B
+              after                98%         95%           96%            95%
+              best                 13.26 s     13.78 s       13.94 s        13.16 s
+  cannonball  first finish         none        1 of 198      none           none
+              last 5 evals best    2.5-8.3%    45-99%        20-44%         28-93%
+
+  (petrus windows in fleet steps, the same evals for every arm: 279 and 162 greedy episodes)
+* Petrus: ud's first finish (0.677B fleet) came from training alone, before any search (the
+  search delay is 0.9B fleet) - the earliest of the four arms (ub and uc 0.902B, also before
+  their searches; ua 1.127B, after its search handed it a full line). Reliability: ud has the
+  control's exact reward and still finishes 62% / 67% against ua's 79% / 83%, so the reward mix
+  (the plan's candidate) does not explain plain pay's petrus drop; with one seed per arm the
+  gap is most likely run-to-run spread.
+* Blue200's early finish is a search draw: ud's first search (1.15B fleet) ran the Go-Explore
+  stage and handed back a full line; ua got one at its third search (4.08B), ub and uc at their
+  second (2.55B / 2.64B). In every arm the greedy flew it 0.52-0.66B fleet steps after the line
+  arrived (evals every 0.23B). Why ud's first search reached the GE stage: its greedy was
+  already deeper (frontier d 1,743 against 1,979-2,014), so the beam's line gained < 200 u and
+  the stages went on.
+* Cannonball: no finish. Best 92.2% at 3.61B, then 20-37% to 5.86B (the greedy dying at d
+  148-166k); the next searches came only from 6.95B (an energy spine to d 174k, then d 115k and
+  d 91k); 93.3% at the last eval. Like ua (no finish, regressed) and uc; ub's one finish never
+  repeated.
+* Critic probe (az_mcts --az-critic-probe, as 7cbf9fe3; ud's V = V_R + k V_P, k = 100,000 / the
+  probe's d0; * = held out, never trained on):
+
+  map          rho V  rho R  r(V,G)  slope  V mean  G mean    ua rho V/R  ub rho V/R  uc rho V/R
+  blue100*     0.16   0.19   0.68    0.66   69.1    80.9      0.12/0.20   0.15/0.17   0.13/0.20
+  left_turn*   0.14   0.18   0.45    0.16    7.8     0.8     -0.03/0.16   0.21/0.44   0.16/0.37
+  lt_wall*     0.06   0.44   0.12    0.01    6.6     0.3      0.02/0.20   0.22/0.62   0.00/0.12
+  lt_sym*      0.03   0.25   0.03    0.01    9.5     1.6     -0.14/0.06   0.07/0.37   0.03/0.09
+  lt_curve*    0.02   0.36   0.01    0.00   11.6     0.6     -0.01/0.18   0.05/0.28   0.03/0.17
+  cannonball   0.10   0.07   0.81    0.76   10.5     7.6
+  petrus       0.00   0.03   0.61    1.03   48.8    45.7
+  blue200      0.04   0.15   0.74    1.33   70.0    91.9
+
+  - left_turn x4: rho V 0.06 against R 0.31 (mean of the four): adding V makes the ranking
+    WORSE on all four maps, as in ua, ub and uc. V says 6.6-11.6 where the actual return is
+    0.3-1.6; 100% of the children die.
+  - blue100 (the policy finishes 211 of 256 flights): slope 0.66 (ua 0.57, ub 0.91, uc 0.96).
+  - the probe's d0 is d at the recorded flight's first row (blue200 2,506 u against the
+    trainer's 2,672 u at the spawn point; the same rule in every arm), so its k on blue200 is
+    39.9, not the trainer's 37.4.
+* Verdict: the user's form (the pay unchanged; the critic predicts progress in one map-free unit
+  plus the rest, and the map's known rate scales the first) TRAINS LIKE THE CONTROL - earliest
+  petrus finish, best blue200 time by 0.1 s, petrus reliability between control and plain pay,
+  no cannonball finish - one seed, no effect called. It does NOT fix the critic on a new map:
+  the unit was not what broke it. On the four left_turn maps V is 6-22x the actual return and ranks
+  0.5 s moves worse than the banked reward alone - it predicts the future of a policy that flies
+  the map, on a map where this policy dies within 5 s.
+* Test-time search (az_mcts, as 7cbf9fe3): blue100 finished (10.07 s; the policy alone does);
+  left_turn x4 died 4.0-12.6 s into the flight (banked 2.0-9.9%) after 3-9 s of wall time.
+  Unchanged: the commit ends the search at its first committed death.
+* Next (the user, 2026-11-23): Direct Advantage Estimation (Pan et al., NeurIPS 2022). Step 1, a
+  frozen-checkpoint check: a centred advantage head trained on the training maps' flights ranks
+  the probe's 4 siblings on the 5 held-out maps, against R + g V and R alone; step 2, a full
+  arm with DAE in place of GAE. Not built, not launched.
+* Cost $4.26 (credit $28.36 -> $24.10). Files ~/ar_m2/runs/paytest/ud_3m (sync with health/:
+  probe_<map>/critic_probe.json, az_<map>/, status.txt; ckpt_final.pt); tables in the session
+  scratchpad split/ana/ (summary.py, evals.py, window.py, probe_table.py).
+
+## 2026-11-23 17:30 UTC: PLAN - DAE: Direct Advantage Estimation in place of GAE, three maps
+
+* The user (2026-11-23), after the critic split (537c7307): "we implement the paper direct
+  advantage estimation". Their reason: V(s) depends on the map (its length, which a new map
+  does not tell), while the advantage - how much better one move is than the policy's average
+  move here - may be distributed alike on every map. The critic probe has failed on the four
+  held-out left_turn maps in every arm so far (adding V makes the 0.5 s move ranking worse
+  than the banked reward alone).
+* The paper: Pan, Guertler, Neitz, Schoelkopf, "Direct Advantage Estimation", NeurIPS 2022
+  (arXiv 2109.06093), Algorithm 1 and Eq. 13; details from the authors' code (hrpan/dae,
+  CustomPPO): A(s,a) = f(s,a) - E_mu f(s,.), centred on the SAMPLING policy mu; the loss
+  sum_t (sum_{t'>=t} g^(t'-t) (r_t' - A_t') + g^(T-t) V_old(s_T) - V(s_t))^2 per n-step segment
+  (a per-sample mean), V and A fitted together (vf_coef 1.5 against GAE's 0.5), the PPO loss
+  on A (normalised), A recomputed each minibatch, the advantage head's init gain 0.1.
+* Code: mm/dae 97c90219 (off mm/split b5e3fa62): --dae COEF. The advantage head sits on the
+  critic tower beside V (registered last; flag off bit-identical to b5e3fa62). The centring is
+  EXACT for this action space (four independent key heads, a Gaussian view): a table over the
+  96 joint key bins plus, per bin, a linear and a quadratic term in the view's standardised
+  deviation u (u and u^2 - 1 have mean zero under the Gaussian, whatever the keys) - no
+  sampling. The rollout stores each decision's sampling distribution (tempered, masked). Eq. 13
+  over each env's 128-decision segment as one (T, T, B) contraction; minibatches of 64 whole
+  envs (2 of 1026 sit out each epoch, drawn afresh); the PPO loss takes A per-map normalised,
+  as the recipe does with GAE. Weight 1.5 x 0.5 MSE = the authors' DAE/GAE critic ratio (3x)
+  on this trainer's --vf 0.5. Kept from the control, not the paper: 4 epochs (paper 6), clip
+  0.2 (0.1), constant lr 3e-4 (annealed). --gae and --vf only shape the logged GAE numbers.
+* Tests (tests/python/test_dae.py, 9): exact centring (enumerated over the 96 bins; Monte
+  Carlo with the view, masked bins included); the targets equal the recursion; on a synthetic
+  problem the loss recovers the true centred advantage (corr > 0.99) and V = E r; the head is
+  last and the rest is the flag-off model; trainer smokes (flag on trains, resumes, refuses
+  --dae 0 on a DAE checkpoint and --critic-pay-d0 with it); flag off bit-identical to
+  b5e3fa62 (config, every eval trajectory, progress.csv minus fps, the final weights). The
+  helpers compile (inductor, CPU) and match eager. The probe path ran on a DAE checkpoint.
+* The probe: az_mcts --az-critic-probe now ranks the 4 siblings also by their macro's
+  advantage sum, sum_t g^t A(s_t, a_t) at every decision of the macro (rho A), beside R + g V
+  (rho V) and R alone (rho R).
+* One arm, ue_3m: the control ua_3m's exact line (v14 + the seven-map extras + round 2's arch;
+  cannonball + petrus + blue200, 342 envs each; seed 0; 8e9 steps) + --dae 1.5. Compared with
+  ua_3m (control), ub_3m (plain pay) and ud_3m (critic split). One RTX 5090 <= $0.60/h.
+* Measured as before: per map the official grader's first finish (own steps), the share
+  finished over the same evals and the best time; the end-of-run probe on the five held-out
+  maps (blue100 and the four left_turn versions): rho A against rho V and rho R. The user's
+  question: does a learned advantage rank moves on a map it never saw, where V fails?
+* Expected (mine): training may start slower (the policy follows a head that learns from
+  zero; the authors report DAE >= GAE on MinAtar and Atari); on left_turn rho A above rho V
+  (the advantage has no map-level offset to get wrong), but whether it beats the banked reward
+  alone (mean 0.31 in ud) is open: A at a new map's state is still read off its features.
+* Budget ~$4.3, ~7 h (credit $24.10). Watchdog with harvest, droplet watcher (floor $13),
+  dashboard tunnel :8685. Known: a --wd-skip-norms checkpoint does not resume on this line
+  (pre-existing), so the arm runs in one piece.
+
+## 2026-11-23 19:05 UTC: NOTE - DAE attempt 1 collapsed in 55M steps (my bug); fixed in 9b4fe177
+
+* ue_3m as PLAN d3e8a6fb (mm/dae 97c90219), launched 18:43 UTC on one RTX 5090 at $0.655/h
+  (Ontario; the user raised the 5090 cap to $0.70 at 18:34 UTC: no 5090 <= $0.60 passed the
+  filters for 45 min). Stopped by me at 18:46 UTC (99M steps), box released 18:52, ~$0.10.
+* What happened: approx_kl 0.015 (5M) -> 0.05 (19M) -> 0.14 (43M), then 120-318 per update from
+  ~55M; the key heads went deterministic (entropy below zero; the view sigma stayed 0.11/0.16),
+  episodes stalled (72%) and the return fell to ~0. The control at the same steps: approx_kl
+  median 0.025, max 0.05; ud the same.
+* Why: the advantage head's A holds only the action-dependent part of the return - its std was
+  0.10-0.15 against 0.6-0.9 for the GAE advantage of the same rows (petrus). Standardised by
+  its OWN std (as the authors' code does), every policy step was 5-6x the control's.
+* Fix (mm/dae 9b4fe177): A is centred per map and divided by the per-map std of the GAE
+  advantage of the same rows, so the expected policy step is the control's and DAE only
+  removes the noise; a new column dae/adv_vs_gae logs std A / std GAE. 10 tests; flag off
+  still bit-identical to b5e3fa62. A relaunch adds a divergence guard (stops the trainer when
+  the median approx_kl of 10 updates exceeds 0.1 twice, for the first hour); it needs the
+  user's OK.
+
+## 2026-11-23 19:25 UTC: NOTE - DAE attempt 2 also ran away; stopped by its guard at 85M steps
+
+* ue_3m with mm/dae 9b4fe177 (A centred per map, scaled by the GAE advantage's per-map std),
+  relaunched with the user's OK on one RTX 5090 at $0.683/h (Germany), training from ~19:01
+  UTC; the divergence guard (median approx_kl of 10 updates > 0.1 twice) stopped it at 85.1M
+  steps (19:05 UTC); box released 19:11. Attempts 1 + 2 cost ~$0.25 (credit ~$23.8).
+* Matched steps (entropy term / approx_kl): control ua_3m 10M -4.04/0.013, 40M -3.43/0.022,
+  80M -2.52/0.034; attempt 2 10M -3.62/0.025, 40M -2.08/0.055, 80M -1.03/0.147 (one update at
+  14.3 at 84.6M); attempt 1 40M -1.03/0.086, collapsed at 55M. Scaling A to GAE's spread
+  slowed the runaway; it did not stop it. dae/adv_vs_gae (std A / std GAE) 0.27 -> 0.08-0.18.
+* Likely mechanism (not yet measured): Adam divides each parameter's step by the RMS of its
+  gradient, so for the actor's own parameters the advantage's SCALE cancels and what sets the
+  step is the gradient's signal-to-noise. GAE's advantage is mostly noise (its std 5-12x A's),
+  so the control's policy moves slowly per update; DAE's A is a clean function of the action,
+  so the same lr 3e-4 and 4 epochs move the policy several times further per update - faster
+  entropy loss, rising KL, then a spike. Candidates, none built: a trust region (--target-kl
+  at the control's level, ~0.03), the paper's own clip 0.1, a lower actor lr; or DAE as a
+  CRITIC only (the head trained by Eq. 13 beside the control's GAE update), which answers the
+  held-out question (rho A against rho V) with the control's training.
+
+## 2026-11-23 20:35 UTC: NOTE - DAE variant screens (300M steps each, one box); full run: critic only
+
+* The user (19:15 UTC): "try different variants, don't release the box that fast". One RTX
+  5090 ($0.683/h, Germany, instance 62226284) kept from 19:22 UTC; each variant = ue_3m's line
+  (ua_3m + --dae 1.5, mm/dae e4f6d79b) + its flags for 3e8 steps, with the kl guard.
+* New flags (mm/dae): --dae-policy 0 (c656b7ac) = the head as an AUXILIARY critic only (the
+  policy keeps the GAE advantage and V its GAE return; the head fitted by Eq. 13 against V
+  detached; whole-env minibatches); --dae-pi-lr F (e4f6d79b) = the policy's own parameters (pi
+  tower, action and view heads, view log-std) at lr x F, the trunk and critic at --lr. 10 tests.
+* Results (entropy term / median approx_kl at 270-300M; ep reward at 300M; eval at 226M,
+  mean % of cannonball / petrus / blue200):
+
+  variant                        entropy  kl      ep rew  eval 226M        note
+  control ua_3m (reference)      -3.01    0.025   34.9    5.3/49.4/53.2
+  tkl  --target-kl 0.03          -        ~0      ~2      -                frozen: every update
+                                                                           stops after 1 of 64
+                                                                           steps (kl > 0.045)
+  aux  --dae-policy 0            -3.03    0.022   21.1    6.2/6.0/49.0     stable, like control
+  pilr10  --dae-pi-lr 0.1        -2.96    0.061   17.2    0.1/5.6/29.4     kl rising 0.010->0.061
+  pilr03  --dae-pi-lr 0.03       -3.94    0.020   14.8    1.7/1.6/24.8     stable, slow
+  pilrclip  pi-lr 0.1, clip 0.1  -3.81    0.027   13.3    2.9/0.4/29.9     stable, slow
+
+* Read: the runaway is DAE's advantage in the POLICY loss, not the whole-env minibatch (aux
+  has both the minibatch and the head and tracks the control). With the head's advantage, one
+  Adam step at the recipe's lr already moves the policy past kl 0.045 (tkl); a 10x smaller
+  policy lr slows the drift but does not stop it, and the stable settings (0.03x, or 0.1x with
+  the paper's clip 0.1) learn markedly slower than the control by 300M (one seed, early marks).
+* Full run (my choice, the box kept): ue_auxfull = ue_3m's line + --dae-policy 0, 8e9 steps,
+  launched 20:25 UTC on the same box; the end-of-run probe ranks the held-out siblings by the
+  head's advantage sum (rho A) beside rho V and rho R - the user's question with a training
+  that stays the control's. Watcher with probes + harvest, watchdog, kl guard (first hour).
+* Cost of the screens ~$1.2 (credit $23.79 at 19:12 UTC before them).
+
+## 2026-11-23 22:55 UTC: RESULT - DAE: unstable as the policy's advantage; its head ranks at chance
+
+* Program: PLAN d3e8a6fb, notes 39c729c1, bc8ff16d, 6ea8d2bc. Code mm/dae e4f6d79b (10 tests):
+  --dae (the paper), --dae-policy 0 (head as an auxiliary critic), --dae-pi-lr (policy lr).
+* As the policy's advantage (the paper's method) it does not work in this recipe: at lr 3e-4,
+  4 epochs, clip 0.2 it ran away twice (55M, 85M steps); a trust region froze learning (one
+  minibatch step already passes kl 0.045); 0.1x policy lr drifts; 0.03x and 0.1x + clip 0.1
+  are stable but learn 2-2.5x slower by 300M (ep reward 13-17 vs the control's 35). One seed.
+* Full run ue_auxfull (--dae-policy 0: the control's GAE policy and V, the head trained by Eq.
+  13 beside them; 20:25 UTC, same box): stable (kl 0.027-0.037) but behind the control. Petrus
+  reached 81.5% at 1.35B fleet steps, then its greedy died right after the spawn (5-6%) to the
+  last eval at 2.93B, never a finish (control first finish 1.13B, ud 0.68B); its first search
+  returned a partial line (d 13,903) where every other arm's was a full one. Cannonball best
+  28% (control 98% by 1.80B). Blue200 7-9/9 from 2.03B (a search line), best 13.62 s. Stopped
+  at 3.16B with the user's OK (22:31 UTC); box released 22:39.
+* The probe (4 sibling 0.5 s moves per root; Spearman with the actual outcome; A = the macro's
+  advantage sum from the head, V = R + g V, R = the macro's banked reward alone):
+
+  checkpoint  left_turn x4 mean A / V / R   blue100* A / V / R   training maps A
+  2B          0.03 / 0.20 / 0.52            0.01 / 0.11 / 0.17   -0.02 .. 0.06
+  3B          0.08 / 0.20 / 0.79            -0.02 / 0.15 / 0.12  -0.04 .. 0.01
+
+  The head ranks moves at chance on every map, the training maps included, and its sums do
+  not track the critic's own value change (r -0.11..0.13). Caveat: since it fails on the
+  training maps too, a mismatch between how the probe sums the head along a sampled 16-
+  decision macro and how the head was fitted is not ruled out. As measured, no.
+* Verdict: DAE is not adopted, as an estimator or as a move ranker. Across every critic tried
+  (100/d0, plain pay, d input, two heads, DAE) the best ranking of moves on a new map is the
+  reward the move banks; the open proposal stays a test-time search that ranks by banked
+  reward with no learned value at the leaves (7cbf9fe3).
+* Cost ~$2.6 for DAE (credit $24.10 -> $21.52). 5090 cap back to $0.60 in both configs, daemon
+  restarted (one). Files ~/ar_m2/runs/paytest/{ue_3m_try1, ue_3m_try2, ue_auxfull} (the last
+  with ckpt_3000582144.pt md5 a1f06ba7 and health/); the screens' and the 2B probe's logs in
+  the session scratchpad dae/.
+
+## 2026-11-23 23:35 UTC: PLAN - algorithm comparison on one map: PPO vs V-MPO, SAC, TD3
+
+* The user (2026-11-23), before the large multi-map run: "we used PPO all the time... I'm not
+  entirely convinced that this is the only way to go... test basically all three of them [V-MPO,
+  SAC, TD3]. Start with the easiest one to implement... If it breaks, try to fix something. If
+  it's not showing like obviously stronger results, then give up and iterate... try with just one
+  map... then select the best one and try to go for multi-map." Overnight, operator-run.
+* Testbed: surf_petrus_lite alone, from scratch, 1e9 steps, the incumbent recipe (v14) + round
+  2's arch + --maxvel 4000 + the multimap launch's mcts args, 1024 envs, seed 0; only the
+  learning algorithm changes. One RTX 5090 (cap $0.70/h for this program, the user's earlier OK;
+  back to $0.60 at the end), kept between runs by a queue driver (agent al, runs al_<name>,
+  branch mm/algo off mm/dae e4f6d79b; the box pulls the branch head before each launch).
+* Arms: al_ppo (the control, no change); V-MPO (--vmpo, Song et al. 2019: top-50% advantages,
+  psi = softmax(A / eta) with a learned temperature (eps_eta 0.02), trust region KL(pi_old ||
+  pi) per part - keys 0.005, view mean 0.01, view sigma 1e-5 - with learned multipliers (init
+  5 / 1 / 1), pi_old = the stored behaviour distribution; value loss and entropy bonus kept);
+  then a hybrid SAC and TD3 (off-policy, replay buffer, twin critics), built while the earlier
+  arms train.
+* Judged by the official grader on petrus: the first greedy finish (steps), the share finished
+  after it, the best time; stability (no collapse). A method that breaks gets a fix and a
+  rerun; one not clearly stronger than PPO is dropped; the best goes to the three-map test.
+* Budget: credit $21.52, floor $13 -> ~13 box-hours; ~$0.6 per 1e9-step arm.
+
+## 2026-11-24 01:10 UTC: RESULT - PPO stays: V-MPO, SAC and TD3 all far behind on petrus
+
+* Ran as PLAN aaa27eb4: surf_petrus_lite alone from scratch, 1024 envs, the incumbent recipe +
+  round 2's arch, seed 0, one RTX 5090 ($0.683/h, Germany, instance 62258900) kept through a run
+  queue 23:25-00:59 UTC, then released (0 instances). Code mm/algo b8630650 (--vmpo b6034dea,
+  --offpolicy b8630650; tests/python/test_vmpo.py, test_offpolicy.py; flags off bit-identical).
+* Official grader, best greedy progress % on petrus per eval (9 episodes each):
+
+  run                                    76M     152M    227M    first finish  note
+  al_ppo   PPO (control)                 45.6    59.3    99.9    303M (8/9)    64% after, 30.56 s
+  al_vmpo  V-MPO, paper's Atari eps      6.6     13.4    18.5    -             stopped 277M
+  al_vmpo2 V-MPO, eps_eta 0.1, keys      6.3     6.8     8.9     -             stopped 275M
+           0.02, mean 0.03, sigma 1e-4
+  al_sac   SAC, 16 updates/rollout       1.4     0.1     0.1     -             stopped 240M
+  al_td3   TD3, 64 updates, critic 1e-3  0.2     -       -       -             stopped 113M
+  al_sac2  SAC, 64 updates, critic 1e-3  0.7     -       -       -             stopped 99M
+
+  PPO's first finish came from training alone (its first search ran at 529M); 58 of 90 greedy
+  episodes finished from 303M on, best 30.56 s, 503k steps/s.
+* V-MPO: the trust region held (KLs at their bounds) but the policy improved ~5x slower than
+  PPO and its entropy fell faster; with looser bounds and a sharper E-step (vmpo2) the entropy
+  collapsed by ~100M (entropy term > 0) and progress was worse. Its M-step only raises the
+  likelihood of the better half of its own samples, which narrows the policy every update; PPO
+  also pushes the worse actions down. Two runs, both far behind: dropped.
+* SAC / TD3 (hybrid: twin critics per joint key bin over tanh(z), replay ring, 8-step targets):
+  the critic never ranked the key combinations. SAC kept the keys uniform (entropy 4.5 of
+  4.56) while its temperature was high and collapsed them to one choice (entropy 0.002) once
+  the temperature fell below ~0.006; TD3 committed by 50M and stalled (reward ~ -0.7, 93%
+  stall kills). 4x more updates (64 per rollout, critic lr 1e-3) did not change it and cost
+  2.5-3x the throughput (150-190k vs 500k steps/s). Read: one 30 ms decision moves the return
+  very little against its noise (the same reason DAE's head ranked at chance), so per-action Q
+  values are noise; PPO learns from sampled returns averaged over 500k steps/s. Dropped.
+* Not tried (ideas, not built): V-MPO with a stronger entropy term or all samples weighted;
+  off-policy with coarser decisions (act_every 8-16) so a key choice matters more per step.
+* Verdict: no algorithm is stronger than PPO here; the multi-map run keeps PPO. Cost ~$1.4
+  (credit $45.43 after the user's top-up). 5090 cap back to $0.60 in both configs, daemon
+  restarted (one). Logs and evals in the session scratchpad algo/runs/<name>/ (progress.csv,
+  run.json, launch.txt, traj.tgz); grader script algo/ana/grade.py.
+
+## 2026-11-25 00:01 UTC: PLAN - pre-launch fixes (mm/prelaunch) and the bf16 check on one 5090
+
+* The user's orders (2026-11-24) on the Fable 5.1 review (reports ~/ar_m2/reviews/2026-11-24):
+  "Fix it" (a --wd-skip-norms checkpoint does not resume, 51835 "known, not changed"), "lets fix
+  it" (the stale ratchet tests), "lets add them" (the PPO clip share and the gradient norm),
+  "lets test" (bf16 heads may put noise under the PPO ratio).
+* Code: branch mm/prelaunch off mm/algo b8630650, commit 33fedb3a:
+  - Resume: torch numbers a saved optimizer's parameters in param_groups order (matrices first,
+    then biases / norms / log-std under --wd-skip-norms); every warm-start helper read them in
+    model order, and widen_for_route refused conv.2.weight's moments against conv.0.bias. Now
+    opt_saved_groups names each saved index (new checkpoints carry "opt_names"; older ones are
+    re-derived from their own config and checked against the group sizes),
+    opt_state_to_model_order re-keys before the helpers, opt_state_to_run regroups by name
+    before opt.load_state_dict. A one-group checkpoint is left exactly as before.
+  - --update-stats 1 (default off; logging only; restored on resume): train/clip_frac (share of
+    rows with |ratio - 1| > clip, every minibatch), train/grad_norm (before the 0.5 clip),
+    train/grad_clipped (share of steps clipped), and at epoch 0's first minibatch, where the
+    weights are still the rollout's: train/noise0_logp (mean |logp - logp_old|),
+    train/noise0_logp_max, train/noise0_clip (rows outside the clip at ZERO update). One read
+    per iteration, appended after every other column; record_ckpt TRAIN_ONLY.
+  - Stale tests repaired (all fail identically on b8630650): test_race_ratchet 17 of 24 and
+    test_race_latch 13 (the FakeCore had no config.phys.sv_gravity), test_flags_round30 1 (same),
+    test_keys_hold 2 and test_yaw_cond 2 (source pins behind the new trailing columns, the --dae
+    mask site and --side-hold's sb in env.c).
+  - tests/python/test_prelaunch.py: 8 unit (every moment on its own parameter, derived and named;
+    one-group untouched; a widened --priv-critic resume onto a grouped checkpoint; Adam into a
+    grouped run; refusals) + 2 trainer smokes (CPU, two maps): round 2's arch + --update-stats
+    trains and resumes from its own checkpoint and from one without opt_names (fp32 on CPU:
+    noise0_logp exactly 0); flags off bit-identical to b8630650 (config, eval trajectories,
+    progress.csv minus fps, weights). Regression: 14 files, 245 passed, 13 skipped.
+  - Found, not changed: --priv-critic cannot warm-start a --view-continuous checkpoint (the view
+    head is registered after the priv MLP and widen_for_priv appends), with or without groups.
+* GPU check, one RTX 5090 <= $0.60/h, ~45 min, ~$0.45: hg_cb's ckpt_final.pt (round 2's arch on
+  cannonball, 4.0B steps, md5 52c209da, written before the fix; copied as a file, md5 on the box)
+  resumed twice for +100M steps with --update-stats 1 --auto-spine-delay 1e12: (1) as trained
+  (bf16 heads), (2) --fp32-heads 1. Read: the resume runs; noise0_logp / noise0_clip; clip_frac,
+  grad_norm, grad_clipped; fps.
+* Rule, set now: the long run takes --fp32-heads 1 if the bf16 arm reads noise0_logp >= 0.02 or
+  noise0_clip >= 1% AND --fp32-heads 1 cuts both by >= 3x at <= 5% fps; a bigger fps cost goes
+  to the user. Below both thresholds: bf16 heads stay.
+* Watchdog with harvest, dashboard tunnel :8687, credit $45.43 (floor $13).
+
+## 2026-11-25 00:36 UTC: PLAN - three pre-launch tests on the 3-map set: unstuck cap, floor, per-map V
+
+* The user (2026-11-25), on the Fable review's open items: "ok, test those" - the unstuck heat
+  cap 0.2 vs 0.5, a floor share for finished maps (their compute moves to unfinished maps, a
+  floor keeps them from being forgotten), and per-map return normalisation (the critic's error:
+  blue200 ~60% of the 7-map run's value loss for its first half, pb and sidistic ~1% each).
+* Three arms, each = the pay-test control ua_3m's exact line (PLAN 5603310c: recipe v14 + the
+  seven-map extras + round 2's arch; cannonball + petrus + blue200, 342 envs each; from scratch,
+  seed 0, 8e9 steps; config, run_arm.sh and box.py identical to ua_3m's eb9d0d99) + --update-stats
+  1 (logging only) + ONE change, branch mm/prelaunch, one RTX 5090 <= $0.60/h each:
+  - uk_3m: --unstuck-max 0.2 (ua: 0.5; the keytemp group's other three parts unchanged).
+  - pn_3m: --ret-norm 2 (to build): the critic's targets standardised PER MAP (one PopArt-lite
+    pair per map, as --ret-norm 1's one pair; V read back in each map's own units).
+  - fs_3m: --map-floor 0.25 (to build): a map finished in 2 evals in a row (>= 8 of 9) keeps a
+    quarter of an even share of the envs, the rest go to the unfinished maps; a floored map that
+    slips (2 evals <= 5 of 9) gets its share back. Each re-split = checkpoint + the trainer
+    re-executed in place on it (same pid) with the new split.
+* Measured as the pay test (official grader, every eval): per map the first finish, the share
+  finished after it, the best time; cannonball's last-5-eval best (ua: no finish, regressed to
+  2.5-8.3% from 5.41B). Own steps = fleet / 3 for uk and pn; fs is read in FLEET steps (its claim
+  is the compute split). Mechanism: uk unstuck/T per map; pn train/vloss_share and EV per map;
+  fs the split over time and the floored maps' evals.
+* Rule (one seed per arm, against ua_3m): BETTER = cannonball finishes or ends with its
+  last-5-eval best >= 50%, with petrus and blue200 each >= 60% finished after their first finish
+  (ua 79% / 98%); WORSE = petrus or blue200 finishes > 2x later than ua (0.376B / 1.578B own) or
+  < 50% after it; anything else = no clear difference.
+* uk_3m launches now; pn_3m and fs_3m when built and CPU-tested (a NOTE names each commit).
+  Budget ~$12 (credit $45.43, floor $13); watchdog + harvest per box, droplet watchers,
+  dashboards :8688 (uk) / :8689 (pn) / :8690 (fs).
+
+## 2026-11-25 01:00 UTC: NOTE - pn_3m's code is built: --ret-norm 2 (mm/prelaunch 29c86e9a)
+
+* As PLAN b8000189: one PopArt-lite pair per map (update-then-use from each map's own env
+  columns of the return); GAE's buffer, its bootstrap and the truncation bootstrap read V back
+  with the env's own map's pair; checkpoint ret_norm_map {tag: state}; CSV train/ret_mean.<tag>
+  and train/ret_std.<tag>. CPU smokes (two maps): trains, both pairs written and distinct,
+  resumes; refused without --maps / with DDP; flags off bit-identical to b8630650.
+* Also fixed: tools/az_mcts read a --ret-norm checkpoint's V un-normalised (value_norm now); the
+  training loop's search scores by rollouts and never read V, so no earlier result is affected.
+* pn_3m's rent loop starts now (dashboard :8689); uk_3m's has found no 5090 <= $0.60/h yet.
+
+## 2026-11-25 01:01 UTC: NOTE - fs_3m's code is built: --map-floor (mm/prelaunch 62c82de1)
+
+* As PLAN b8000189. (Correction: the NOTE above headed 01:00 UTC was written at 00:46 UTC.)
+* --map-floor F: per-map env counts (map_floor_counts: a finished map keeps max(8, round(F x the
+  even share)), the unfinished maps split the rest); FINISHED = 2 greedy evals in a row with
+  >= 85% of the map's episodes in the finish box (the env's own win test), back after 2 in a
+  row <= 60% (map_floor_step). A change of split: ckpt_latest (floor state: the last evals, the
+  floored flags, each map's own env steps, the counts), the searches beside the training
+  stopped, the trainer re-executed IN PLACE on it (same pid, log and arguments + --ckpt); the
+  counts come back from the checkpoint. Uneven splits refused with DDP, --dae, --rnn, --race-sr.
+* Section 0: the re-executed process restores the run's spine from the checkpoint, and the
+  guard needs SELF_STATES=1. It is declared there ONLY when every restored source is a file under
+  the run's own directory (its scratch spawn spine, its searches' lines; reexec_env); an
+  operator's declaration is inherited; anything else is refused as before.
+* CSV floor/envs.<tag> and floor/steps.<tag> (each map's own env steps). With F 0.25 on 1,026
+  envs: one map floored -> 86/470/470, two -> 86/86/854. fs_3m is read in FLEET steps.
+* CPU tests: the counts, the hysteresis, the declaration rule; a checkpoint flooring map 0
+  resumes at 8/56 envs, map 0's next eval (no finish) un-floors it, the trainer re-executes
+  itself and goes on at 32/32 (own steps sum to the fleet's); flags off bit-identical to
+  b8630650; regression 15 files: 276 passed, 13 skipped (test_multimap's FakeCore
+  fixed too: 3 tests failing on b8630650).
+* fs_3m's rent loop starts now (dashboard :8690). The three rent loops (and the bf16 check's)
+  have found no RTX 5090 <= $0.60/h since 00:01 UTC: with the 60 GB disk, 6 offers pass every
+  other filter up to $0.80/h, the cheapest $0.638.
+
+## 2026-11-25 01:42 UTC: NOTE - the 5090 cap raised to $0.80 for the four pre-launch test boxes
+
+* The user (01:38 UTC): "up to 0.8 is fine". No RTX 5090 <= $0.60/h had passed the filters since
+  00:01 UTC (60 GB disk priced in; 6 passed up to $0.80, the cheapest $0.638, then $0.71).
+* RTX_5090 0.60 -> 0.80 in the daemon policy (RL_Surf_pb autoresearch/config.json, dated in its
+  _max_dph_doc) and in mm/prelaunch's box.py config (local, not committed); the fleet watchdog
+  daemon restarted to read it (one: PID 615754). Restore both to 0.60, and restart the daemon,
+  when uk_3m, pn_3m, fs_3m and the bf16 check are released.
+
+## 2026-11-25 01:49 UTC: NOTE - the bf16 check's resume refused at startup; the arms measure it
+
+* PLAN c8606341's resume of hg_cb (box 62443787, Czechia, $0.711/h, ~3 min, ~$0.04, released):
+  both runs stopped at startup on section 0's guard - hg_cb's config restores its own scratch
+  spine (demo_file runs/hg_cb/auto/spine0.npy) and my driver passed no SELF_STATES declaration.
+  The guard was right to stop it. hg_cb's later search spine (10,271 rows) was never harvested,
+  so that checkpoint's curriculum cannot be resumed on a fresh box either.
+* Changed plan, same rule: the three arms run --update-stats 1 on bf16 heads from scratch, so
+  train/noise0_logp / noise0_clip are measured on GPU every iteration for 8B steps as the
+  policy sharpens. If they cross the rule (>= 0.02 or >= 1%), the --fp32-heads 1 comparison
+  runs on that arm's own final checkpoint on its own box (its spines present) before release.
+
+## 2026-11-25 03:05 UTC: NOTE - first hour of the three arms; the bf16 check is set on uk_3m's end
+
+* Running since 01:46 (fs_3m, Greece $0.710), 01:49 (uk_3m, Maryland $0.724, 24 threads) and
+  01:54 UTC (pn_3m, Idaho $0.624); 412-426k steps/s; 1.6-1.9B fleet steps at 02:57 UTC.
+* --update-stats on all three (bf16 heads, from scratch): noise0_logp mean rose from 0.004-0.008
+  (first minutes) to 0.014-0.019 (~1.7B), max 0.18-0.45, noise0_clip 0.00-0.10%; the gradient is
+  clipped on 100% of the steps (norm 3-13 against 0.5); clip_frac 0.24-0.36 per update.
+* The --fp32-heads comparison (PLAN c8606341's rule) now runs on uk_3m's own final checkpoint
+  before its box is released (scratchpad t3/fp32_ab.sh via the watcher): two +100M resumes with
+  the run's exact launch arguments (saved from /proc) + --update-stats 1, the search held off -
+  as trained, then --fp32-heads 1. SELF_STATES=1 declares the run's own --auto-spine-scratch
+  spines (runs/uk_3m/auto, policy-derived by construction).
+* Grader at 1.578B fleet steps: petrus first finish 0.677B in all three arms (ua 1.127B);
+  cannonball and blue200 no finish anywhere yet. Too early to read.
+
+## 2026-11-25 03:55 UTC: NOTE - fs_3m re-split twice at 3.16B: 854/86/86; the critic takes the step
+
+* fs_3m at 3,155,549,184 fleet steps: petrus floored (evals 100% / 89%) -> 470/86/470, ckpt +
+  in-place re-exec (same pid 3051; "SELF_STATES=1 declared for this run's own files:
+  runs/fs_3m/auto/cannonball/spine0.npy"; optimizer state "matched BY NAME (39 of 39 ...; 2
+  group(s) -> 2)": the resume fix on a real --wd-skip-norms GPU checkpoint). The re-executed
+  process's opening eval (one iteration later) gave blue200 a second 100% in a row -> floored
+  -> 854/86/86 (re-split 2). Weakness of the rule as built: a resume's opening eval of the same
+  weights counts as "the next eval in a row"; the hysteresis still applies. Not changed mid-arm.
+* After the second split: per-map advantage standardisation exact (adv_std_norm 1.00 on every
+  map), critic EV cannonball 0.97-0.98 / petrus 0.93-0.97 / blue200 0.87-0.93 (from ~0.95), but
+  cannonball's raw advantage spread doubled (5 -> 10-12; it now flies further) and with 83% of
+  the rows it holds 94-97% of the value loss: value loss 5 -> 30-50, grad norm 10-20 -> 70-145
+  (uk_3m / pn_3m stay 6-9), clip_frac 0.22 -> 0.10. The 0.5 global clip now spends most of each
+  step on the critic: a side effect of concentrating rows without per-map return scaling
+  (pn_3m's change), a reason to read fs_3m and pn_3m together.
+* Grader to 2.93B: blue200 first finish 1.803B in uk_3m and pn_3m (52/54 after; ua 4.73B, a
+  search draw there); petrus first 0.677B in all three (after 50-69%, ua 77%); cannonball none.
+
+## 2026-11-25 04:05 UTC: NOTE - fs_3m: the floored maps collapsed in 0.22B fleet steps; split back
+
+* Official grader, fs_3m: petrus 9/9, 8/9, 9/9 (2.93-3.16B) -> 0/9 at 3.382B (episodes end at
+  45-49% of the route); blue200 9/9 x3 at 3.156-3.157B -> 3/9, 4/9, 3/9 at 3.382B; cannonball,
+  the map the envs went to, 6% -> 13%, no finish. In those 0.226B fleet steps petrus had ~19M own
+  steps (86 envs) and every update was ~83% cannonball rows with the critic holding 94-97% of the
+  value loss (previous NOTE).
+* The rule's hysteresis undid it: petrus open (56% / 0%) and blue200 still floored -> 470/470/86
+  (re-split 3), the next process's opening eval put blue200 at 33% / 33% -> 342/342/342 (re-split
+  4) at 3.38B; grad norm back to ~14, clip_frac ~0.25. Four in-place re-executions, all clean
+  (same pid 3051, optimizer state matched by name each time).
+* Reading (one seed, mechanism only; the arm's verdict stays the PLAN's end-of-run rule): a
+  floor of a quarter share did NOT keep finished maps finished in this recipe - forgetting set in
+  within ~19M own steps - and fewer own samples and the critic-dominated shared updates are not
+  separated here. The arm runs on (whether it oscillates and what cannonball gets overall).
+* bf16 heads: fs_3m's noise0_logp mean is now 0.021-0.022 (past the rule's 0.02), noise0_clip
+  0.07%; the --fp32-heads comparison on uk_3m's final checkpoint decides the long run.
+
+## 2026-11-25 05:50 UTC: NOTE - fs_3m measured more than the floor: two --map-floor defects (fixed)
+
+* Defect 1 (my --map-floor code): every per-map clock under --maps (the --unstuck schedule, the
+  search retry and patience) reads the map's own steps as fleet steps x (its envs / all envs).
+  --map-floor changes the counts at each re-split, so that clock JUMPED: backwards for a map that
+  lost envs (blue200 at 3.157B: 1.45B -> 0.26B against its real own steps 1.05B; --unstuck stuck
+  time -544M), forwards for a map that gained them. Effect in fs_3m: a floored map whose last
+  --unstuck improvement was recent saw its stuck time drop under the 2e7 patience and its heat
+  (the key heads' temperature, at the 0.5 cap on every map in ua_3m, pn_3m and here otherwise)
+  cooled - blue200 0.5 -> 0.26 (3.16-3.38B) and 0.5 -> 0.003 (3.83-5.64B). Petrus, floored at
+  3.16-3.38B, kept 0.5 (its clock jumped back too, stuck time 909M -> 122M, but stayed above the
+  patience). So floored blue200 trained with fewer envs AND, most of that time, without its heat.
+* Defect 2 (the in-place re-execution): a resume re-arms --auto-spine-delay (3e8 own steps) and
+  restarts the patience clocks (patience 3e8, patience-max 1e9, patience-tau), and a re-split is
+  a resume. Seven re-splits so far: cannonball searched ONCE in fs_3m (0.90B fleet), against 5
+  times in uk_3m (0.90, 3.83, 4.73, 4.96, 5.63B) and 4 in pn_3m (0.90, 2.93, 3.83, 4.73B); the
+  arms agreed until fs_3m's first re-split (3.16B). After re-split 7 (5.86B) its trainer prints
+  "no search before step 2,985,783,040" (own steps; ~6.5B fleet).
+* Pre-existing, every resume (not only --map-floor): the search count restarts at 0, so the
+  first search after a resume is k01 again, and tools/auto_spine.py writes into an existing
+  --out (exist_ok): it shares the first search's folder and overwrites its beam / GE archives.
+  spine.npy is only written for a found line, which is then held, so the held line stays
+  consistent. Not hit in fs_3m yet (no search since its first re-split).
+* Fixed on mm/prelaunch (f0c8193c): under --map-floor every per-map clock reads the floor's own
+  counter (floor/steps, monotone, saved live in the checkpoint); a re-split carries each map's
+  search clocks (last, retry_at, t_hold, tau_low and the count) across its re-execution; any
+  resume numbers its searches (auto/<map>/kNN and fin/kNN) after the run's existing folders.
+  Also: --ret-norm 2's per-map columns are now train/retn_mean.<tag> / train/retn_std.<tag> -
+  train/ret_std.<tag> already named the rollout's std(G), so pn_3m's progress.csv has each
+  train/ret_std.<tag> TWICE (a csv.DictReader keeps the second, the normaliser's); read it by
+  column index.
+* Tests: the floor smoke now plants a recent --unstuck improvement in its checkpoint (the old
+  code drives that map's stuck time to -2,816; the fix keeps it >= 0) and checks that the
+  re-executed process restores the search clocks; search_k_max; every smoke's CSV header is
+  checked for duplicate names. test_prelaunch + test_multimap 42 passed; 18 more files 265
+  passed, 25 skipped (the princessburglar search smokes need that map's fields).
+* For the verdict: fs_3m is graded by the PLAN's rule as it ran, but it measured "a quarter-share
+  floor + no heat on floored blue200 + searches held off for every map", not the floor alone.
+  A floor-share retest needs the fixed code. The running boxes keep their own checkout (62c82de1).
+
+## 2026-11-25 07:23 UTC: RESULT - uk_3m (--unstuck-max 0.2): BETTER by the PLAN's rule, on timing alone
+
+* PLAN b8000189: ua_3m's exact line + --update-stats 1 + --unstuck-max 0.2 (ua 0.5), mm/prelaunch
+  62c82de1, from scratch, seed 0; RTX 5090 instance 62443528 (Maryland, $0.724/h, 24 threads),
+  01:45-07:18 UTC; 8,000,501,760 steps at 427k steps/s.
+* Official grader, every eval to 7.888B fleet steps (36 evals each), uk_3m vs ua_3m:
+  - petrus: first finish 0.677B vs 1.127B; finished after it 209/297 = 70% vs 221/279 = 79%;
+    best 29.79 s vs 29.98 s.
+  - blue200: first finish 1.803B vs 4.733B; 245/252 = 97% vs 132/135 = 98%; best 12.24 s vs
+    13.26 s.
+  - cannonball: no finish in either; last-5-eval best 72.0% vs 8.3%. The rule: BETTER.
+* What it is worth: little. uk_3m's own last two evals fell to 6% and 13% (last five 69, 72, 29,
+  6, 13): the 72% is inside the window by timing. Over the run both reached >= 50% in 11 of 36
+  evals, and the control's best (98.8% at 3.16B) is above uk_3m's (72.0% at 7.21B) - CLAUDE.md's
+  late single-seed mark. The early petrus and blue200 finishes are shared with pn_3m to the eval
+  (0.677B, 1.803B): this seed's search draws, not the cap.
+* Mechanism: the --unstuck temperature sat AT ITS CAP on every map for the whole run (uk 0.2;
+  ua 0.5 from ~1B), finished maps included - a finished map's reservoir reach cannot improve and
+  the patience is 2e7 steps. So --unstuck-max works as a constant key-head temperature here, and
+  0.2 against 0.5 changed nothing measurable.
+* For the long run: no evidence either way; the seven-map recipe's 0.5 stays.
+
+## 2026-11-25 07:23 UTC: RESULT - pn_3m (--ret-norm 2): no clear difference; petrus finished least often
+
+* PLAN b8000189: ua_3m's line + --update-stats 1 + --ret-norm 2 (one PopArt-lite pair per map),
+  mm/prelaunch 62c82de1; instance 62443864 (Idaho, $0.624/h), 01:50-07:11 UTC; 8,000,501,760
+  steps at 428k steps/s.
+* Grader, 36 evals to 7.888B, pn_3m vs ua_3m: petrus first 0.677B vs 1.127B, after 152/297 = 51%
+  vs 79% (the lowest of the four runs, just above the rule's 50% WORSE line), best 30.54 s;
+  blue200 first 1.803B vs 4.733B, 245/252 = 97% vs 98%, best 14.32 s; cannonball no finish,
+  last-5 best 69.9% (last five 64, 59, 70, 53, 65 - the steadiest end of the four), >= 50% in
+  11 of 36 evals as ua, best 78.1% at 1.127B. Rule: no clear difference (petrus 51% < 60%).
+* Mechanism, as built: in the units the critic trains on (raw share / the map's sd^2,
+  renormalised) cannonball held 14-20% of the value loss from 1B on (raw-unit share 2-17%; in
+  uk_3m, same seed, 2-13%), blue200 25-52% (raw 50-68%), petrus 31-51%. Normaliser sd per map:
+  cannonball 6-24, petrus 11-16, blue200 16-28. Per-map explained variance as in uk_3m
+  (cannonball 0.96-0.98; petrus and blue200 0.94-0.95 from 2B on).
+* So the per-map scaling moved the critic's weight onto cannonball as designed; cannonball got
+  no further for it and petrus finished less often. Not adopted.
+* Data: pn_3m's progress.csv holds each train/ret_std.<tag> twice (the rollout's std(G), then
+  the normaliser's sd); renamed train/retn_* in f0c8193c. Read this run's by column index.
+
+## 2026-11-25 07:23 UTC: RESULT - fs_3m (--map-floor 0.25): no clear difference; the floor did not hold
+
+* PLAN b8000189: ua_3m's line + --update-stats 1 + --map-floor 0.25, mm/prelaunch 62c82de1;
+  instance 62443345 (Greece, $0.710/h), 01:43-06:57 UTC; 8,000,501,760 fleet steps at 439k
+  steps/s; read in FLEET steps.
+* Grader, 45 evals to 7.893B: petrus first 0.677B vs 1.127B, after 226/378 = 59.8% (one finish
+  short of the 60% bar) vs 79%, best 30.00 s; blue200 first 3.156B vs 4.733B, 231/279 = 83% vs
+  98%, best 13.95 s; cannonball no finish, last-5 best 98.3% (last five 47, 97, 85, 98, 98: the
+  deepest end of any run; ua's best was 98.8% at 3.16B), >= 50% in 14 of 45 evals. Rule: no
+  clear difference.
+* The split: 9 re-splits (3.16B-7.44B), all clean in-place re-executions (same pid, optimizer
+  state by name). Fleet steps per split: even 48%, 470/470/86 46%, 854/86/86 6%. Own steps at
+  the end: cannonball 3.36B, petrus 3.02B, blue200 1.63B (2.67B each in the other runs).
+* The floor did not keep a finished map finished: petrus 9/9 -> 0/9 within 0.23B fleet steps on
+  86 envs (~19M own steps; 3.16-3.38B), and 8/9 twice -> 3/9, 2/9 within 0.23B (7.22-7.44B, the
+  trainer's win test);
+  blue200 9/9 -> 5-6/9 over 1.8B (3.83-5.64B). Each slip gave the envs back; blue200 recovered
+  at its full share within 0.23-0.45B and was floored again (three floors in all), petrus stayed
+  unsteady until 7.22B. A quarter share (86 of 1,026 envs) is below what holds a finished map in
+  this recipe.
+* Confounded (NOTE a85a408b; fixed in f0c8193c): floored blue200 lost its --unstuck heat (0.5 ->
+  0.003, the clock bug); each re-split re-armed the search delay and patience (cannonball
+  searched at 0.90B and 6.54B only, against 5 searches in uk_3m and 4 in pn_3m); each
+  re-execution restored the held spines with neutral keys (any resume does; the policies
+  override held keys at their first decision, ledger 2026-11-14 05:30 UTC, ablation wave 3).
+  The 6.54B search reused auto/cannonball/k01 (a resume's count restarts at 1) and found a new
+  line (7,516 states): it replaced the held line's file and was itself held, so the curriculum
+  stayed consistent; the first search's archives were overwritten.
+* Not adopted. A retest would need the fixed code and a larger floor (or no floor: at a quarter
+  share forgetting set in within ~20M own steps).
+
+## 2026-11-25 07:23 UTC: RESULT - the bf16 check: fp32 heads do not remove the update noise; bf16 stays
+
+* PLAN c8606341, as changed by NOTE 314104e5. On bf16 heads from scratch, the zero-update noise
+  |logp - logp_old| (epoch 0, minibatch 0: the rollout's own weights) rose with training in all
+  three arms: mean 0.013-0.014 (0-2B) -> 0.024-0.027 (6B to the end); share of rows outside the
+  clip 0 -> 0.13-0.43%. It passed the rule's 0.02 at ~3-4.5B.
+* A/B on uk_3m's final checkpoint (8.0005B) with its exact launch arguments + --update-stats 1,
+  the search held off, SELF_STATES=1 for its own spines, +100M steps each, same box, one after
+  the other: bf16 heads (as trained) noise mean 0.0263 (median 0.0264), outside the clip 0.30%;
+  --fp32-heads 1: 0.0222 (0.0224), 0.19%. fp32 heads cut them 1.18x and 1.6x, at 438.7k ->
+  358.6k steps/s steady (-18%) plus a 73 s first compile.
+* The rule (fp32 heads only if they cut both >= 3x at <= 5% fps): NO. The long run keeps bf16
+  heads. Most of the noise is not in the heads (the trunk runs bf16 autocast in both); at 0.2-0.4%
+  of rows outside the clip it is small next to the update's own clip fraction (0.23-0.27).
+* Also seen on all three arms: the gradient norm before the 0.5 global clip had medians of 5.6-12
+  per 1B (fs_3m 18 in 3-4B, peaks of 70-145 right after its 854/86/86 split): the clip binds on
+  every step.
+
+## 2026-11-25 07:23 UTC: NOTE - pre-launch tests done: boxes released, cap restored, nothing adopted
+
+* All four boxes released by 07:18 UTC; vastai show instances: 0; the fleet registry empty.
+  RTX_5090 back to 0.60 in both configs (the daemon's policy and the mmpre worktree's); the
+  daemon restarted on it (one, pid 748922).
+* Cost at the listed prices: $3.72 (fs) + $4.02 (uk, with the bf16 check) + $3.34 (pn) = ~$11.1;
+  credit $45.43 -> $34.17 (-$11.26, with the refused hg_cb attempt).
+* Harvest: ~/ar_m2/runs/t3/<run>/ (ckpt_final.pt md5 6ebb0d5b uk_3m, dff4dd32 pn_3m, 55f58947
+  fs_3m; small files in sync/; uk_3m also progress_b16/f32.csv, launch_b16/f32.txt,
+  fp32_ab.out). The auto/ spine folders were not pulled (policy-derived, not needed here).
+* Outcome of the user's "ok, test those" (and "lets test" for bf16): none of the three changes
+  is a clear gain on this 3-map set at one seed, and bf16 heads stay. The incumbent (v14 + round
+  2's arch, unstuck cap 0.5, one return normaliser, the even split) goes into the long run as it
+  is. The fixes the tests produced stay on mm/prelaunch (f0c8193c): optimizer resume by name,
+  the --map-floor clocks, the search numbering after a resume.
+* Open for the user: the remaining review items (a late lr / exploration anneal fork, the wider
+  net at a 20-30-map pilot, a Fable 5.2 review rerun), and a resume rule for the long run: today
+  any resume re-arms --auto-spine-delay (3e8 own steps with no search) and restarts the patience,
+  and restores held spines with neutral keys.
+
+## 2026-11-25 14:40 UTC: NOTE - the world-record metric (mm/m20 fc94586e); on our simulator the seven-map agent is under 2 of the 5 comparable records
+
+* The user (2026-11-25), ordering the 20-map run: "keep world record timers somewhere and have a
+  metric something like which % of maps in training beaten the WR".
+* Records: docs/leaderboards/<stem>.json (speedrun.eu, top 100 per map). Refreshed 2026-11-25 for
+  the 20-map candidates; one record moved since 2026-09-12 (kei_luupy 14.48 -> 14.20 s).
+  tools/leaderboard.py snapshot freezes one run's set into a single json.
+* Clock: a human run is timed from the start trigger, ours from spawn. surfgym.wrclock: the record
+  clock is (n - i_s) ticks, i_s = the last row whose origin is inside the start trigger (the
+  engine's brush-trigger rule; a plain box = its bounds grown by the standing hull). It counts from
+  the last touch, so it is one tick longer than counting from leaving the trigger: never in our
+  favour. Spawn -> start-trigger time on the seven-map agent's last eval: cannonball 1.08-1.10 s
+  (the WR demo's 0.96 s), celestial 1.08-1.10, petrus 0.55, sidistic 1.31-1.34, uf2 0.77-0.79,
+  blue200 0.64-1.42. Princessburglar's hand-labelled start is never touched; it has no record on
+  speedrun.eu anyway.
+* Where the metric is computed:
+  - score.py reports best_record_s per eval (the score is unchanged).
+  - autoresearch/wr_metric.py tabulates every eval: maps finished; comparable maps beaten (now
+    and ever); median best time / record.
+  - train_fast --wr-file logs race/maps_wr, race/maps_wr_ever, race/wr_ratio_med and
+    race/eval_rec_s.<tag> (logging only; the flags off are bit-identical).
+  - Comparable = a record exists AND both the start and the finish are triggers.
+* mmg_S1c (the seven-map agent), raw weights, its last 20 harvested evals (70.0-80.0B fleet):
+  - 5 comparable maps (blue200 and princessburglar have no record).
+  - At the last eval, 2 of 5 under the record:
+    - petrus_lite 26.98 s on the record clock (27.54 s from spawn) vs 27.74 s (50 records);
+    - sidistic 112.04 s vs 115.99 s (a single record).
+  - Best ever: petrus 26.64 s and sidistic 111.40 s (0.960 x record each); cannonball 73.26 s
+    (1.068 x), uf2 38.77 s (1.102 x), celestial 40.34 s (1.161 x).
+  - Median time / record 1.07-1.10 over the 20 evals.
+* The 4000 cap these two maps trained at does not change these lines: the fastest axis component
+  in any episode is 1,851 u/s on petrus and 2,317 u/s on sidistic, under the record servers'
+  sv_maxvelocity 3500. Our 7.667 ms tick (130.4 Hz) against the records' ~131 fps gives fewer
+  air-accelerate impulses: in the records' favour.
+* Not a world record yet. Our physics is the C core and neither line has been replayed in the
+  game engine. petrus_lite's record is tightly contested (27.74 / 27.75 / 27.76 s), so an agent
+  0.2-0.8 s under it is a flag to verify in the game, not a claim. Sidistic's record is one run.
+
+## 2026-11-26 11:32 UTC: PLAN - the 20-map run: control + floor share / per-map return norm / 2x net / late anneal fork
+
+* The user, 2026-11-25: "Let's try these ideas on 20 map run. One additional thing: ideally we want
+  to keep world record timers somewhere and have metric something like 'which % of maps in training
+  beaten the WR'". All four ideas get an arm, one arm (one seed) each; the unstuck cap is left out.
+  2026-11-26: 5090s up to $0.80/h ("Up to $0.80/h"); the fork resumes with --resume-search-state 1.
+* Maps (20): the seven (princessburglar_b26, src_sidistic, unitfarmer2, src_cannonball,
+  edgeflow_blue200, src_celestial, petrus_lite) + 13 picked without opening a map: round 20's
+  verified trigger-finish maps with a speedrun.eu record, the 13 with the most records (gi_rino,
+  prechasm, src_mellow, sg_guater, simulatedway, src_ing, kei_luupy, latebra, lowestbidder,
+  freeland_uncapped, src_hollow, src_volcanic, secret_passage). Files: speedrun.eu's downloads,
+  delivered by the user 2026-11-26 (md5 list ~/ar_m2/maps20/README_incoming.txt). Intake on the
+  droplet: all 13 (and 3 spares) load in today's core (512-entity tables), start and finish are
+  triggers, tools/verify_maps.py at cell 32 passes every one (finish reachable from every spawn).
+* Line, every arm: recipe v14 + the round-2 arch (--wd 0.01 --wd-skip-norms 1 --conv-norm 1
+  --final-ln-affine 0 --mlp-act leaky) + --update-stats 1 (= ua_3m's line), --maps of the 20,
+  --envs 1020 (51 per map), --maxvel 3500 on every map (the record servers' sv_maxvelocity; five of
+  the seven trained at 4000 before), --tick-ms 7.63, the search mix + --adv-norm-per-map 1,
+  --wr-file autoresearch/records_m20.json (18 records frozen 2026-11-25; pb and blue200 have
+  none), from scratch, seed 0, 2e10 fleet steps (1e9 own per map), an eval every 37.5e6 own steps
+  (0.75e9 fleet). Branch mm/m20 7466b394. The 13 new maps' grids are baked once on the control's
+  box (--warm-caches), pulled back and packed (mm20_maps.tar.gz) for the other boxes.
+* Arms, one RTX 5090 each:
+  - m20c_1: the control.
+  - m20f_1: + --map-floor 0.5 (finished maps keep half an even share of the envs, the rest goes
+    to unfinished maps; the fixed code of f0c8193c).
+  - m20n_1: + --ret-norm 2 (per-map return normalisation).
+  - m20w_1: + --conv-mult 2 --emb 1024 --hidden 896 (every width doubled, ~4.8M -> ~19M weights).
+  - m20a_1: a fork of m20c_1 at ~13.3e9 fleet steps (two thirds): its checkpoint and its search
+    lines copied box to box (md5), resumed with --lr-final 1e-4 --ent-final 0.001 --anneal-start
+    <fork step> (lr 3e-4 -> 1e-4 and entropy 0.005 -> 0.001, linear to 2e10) and
+    --resume-search-state 1 (7466b394: the search clocks and the held lines' keys continue, so the
+    fork differs from the control only by the anneal).
+* Metrics, from the official grader (score.py / score_maps.py / wr_metric.py on the harvested
+  evals; never the trainer's own counts):
+  - PRIMARY: maps held at the end = maps with a verified finish in at least 2 of the last 3 evals
+    (of 20).
+  - Secondary: each map's first finish (own steps); retention (maps that finished once and stopped
+    finishing); the record metric (comparable maps under the record on the record clock, at the
+    last eval and ever, of 18; median best time / record).
+* Rule, each arm vs m20c_1 at matched fleet steps (one seed: single-map marks are noisy, the gate
+  ladder is binary): BETTER = maps held >= control + 3; WORSE = maps held <= control - 3; else no
+  clear difference. The fork (m20a_1 vs m20c_1 over 13.3e9..2e10): BETTER = maps held >= the
+  control's AND median time / record <= 0.97 x the control's; WORSE = maps held <= control - 2;
+  else no clear difference. The wide arm runs slower per step (0.86x on seven maps): read it by
+  steps, not by hours.
+* Ops: one box per arm, <= $0.80/h, fast desktop CPUs (config cpu_exclude); the fleet watchdog
+  (cap 5 boxes) registered with a harvest per box; a droplet watcher per arm syncs the small files
+  every 3 min (only what changed), deletes finished searches' archives on the box (a 60 GB disk),
+  extends the deadline 2 h at a time and stops the trainer below the $13 credit floor. Cost
+  estimate ~$50-55 (four arms ~17-20 h, the fork ~6 h).
+
+## 2026-11-26 13:32 UTC: NOTE - the 20-map arms are running at half the assumed speed; the user: run to 10B and decide there
+
+* PLAN 7cbcfd60. All four arms launched from scratch on mm/m20 946dd1d5 (pack mm20_maps.tar.gz,
+  md5 8ae1f67c), one RTX 5090 each: m20c_1 instance 62695619 (Japan, $0.683/h, Ryzen 9 7945HX),
+  m20f_1 62696012 (Argentina, $0.683/h, Ryzen 9 9950X), m20n_1 62696268 (Japan, $0.739/h), m20w_1
+  62696706 (Maryland, $0.698/h); launched 13:14-13:20 UTC, record gates 80 recordings in 276-360 s.
+* The 13 new maps' grids were baked once on a first box (62686796, Nevada): its HOST rebooted 45 min
+  into the bake (uptime reset inside the container); the bake finished in place (every written cache
+  matched), the machine is blocklisted (unreliable) and the box was released. Map buffers on the GPU:
+  9.34 GiB for the 20 maps (src_ing 1.79, gi_rino 0.80, cannonball 3.78).
+* Speed: 162-209k fleet steps/s per arm (45 s samples at ~0.1B), against 409k for the seven-map run
+  and 427-439k for the 3-map tests, with the GPU 11-21% busy and ~7 of 32 CPU threads in use. The map
+  fleet steps, rewards and renders the maps one after another (surfgym/mapfleet.py: one core.step of
+  51 envs per map per tick), so at 20 maps the per-call overhead dominates. Stepping the maps
+  concurrently is the fix to build before a 100-map run; not changed under running arms.
+* At this speed 2e10 steps is ~30 h per arm (~$92 for the four arms and the fork). The user chose
+  "Decide at 10B": every arm stops at its first milestone checkpoint at or past 1e10 fleet steps
+  (droplet watcher STOP_AT), the milestone and ckpt_latest are pulled (md5) with the run's search
+  lines, the boxes are released, and the user then decides whether to continue to 2e10 (each arm
+  resumed from its 10B milestone with --resume-search-state 1). The PLAN's rule is read at 10B (last
+  three evals at 8.25, 9.0 and 9.75e9). The anneal fork waits for that decision.
+
+## 2026-11-26 23:40 UTC: RESULT - m20n_1 (--ret-norm 2 on 20 maps): stopped at 5.57B by the user, behind the control at every eval
+
+* PLAN 7cbcfd60, NOTE 30d7544c. m20n_1 = the control's line + --ret-norm 2 (one return normaliser
+  per map), instance 62696268 (Japan, $0.739/h), 13:19-23:34 UTC, 5.57e9 fleet steps. The user,
+  23:3x UTC: "Let's destroy return norm, because it's clearly behind". The trainer was stopped, the
+  watcher pulled the evals, the search lines, ckpt_latest.pt (md5 c4c7fcb2) and the milestone
+  ckpt_5000448000.pt (md5 6672f7e7) to ~/ar_m2/runs/m20/m20n_1, and released the box. The PLAN's
+  rule (maps held at 10B) was not reached; this is the user's early stop on the evidence below.
+* Official grader, every common eval, m20n_1 vs the control m20c_1 (maps with a verified finish /
+  median over the 20 maps of the best episode's progress):
+  - 0.75B: 0 / 18.2% vs 0 / 30.1%
+  - 1.50B: 0 / 26.1% vs 1 / 36.1%
+  - 2.25B: 0 / 25.8% vs 1 / 47.7%
+  - 3.00B: 0 / 28.0% vs 2 / 51.9%
+  - 3.75B: 0 / 34.6% vs 2 / 48.4%
+  - 4.50B: 0 / 38.3% vs 2 / 46.5%
+  - 5.25B: 0 / 28.1% vs 3 / 46.6% (wide m20w_1: 5 / 57.6%)
+  - not one verified finish in 8 evals x 180 episodes.
+* Training signals against the control at matched steps (1.5-2.4B): episodes shorter (929-1,060 vs
+  1,160-1,460 ticks), training reward lower (15-17 vs 21-24), approx_kl higher (0.046-0.060 vs
+  0.026-0.041). The normalisers were finite and sensible (per-map sd 0.5 on princessburglar to 22 on
+  gi_rino at 2.5B). The 3-map pre-launch test pointed the same way (pn_3m finished petrus least
+  often; RESULT 47600529). One seed. --ret-norm 2 is not adopted.
+
+## 2026-11-27 08:51 UTC: RESULT - the 20-map run at 10B: no arm clears the rule (wide net +1 map, floor -2); joint training is behind the seven-map run on every original map
+
+* PLAN 7cbcfd60; NOTE 30d7544c (stop at 10B, the user's "Decide at 10B"); RESULT a02c62d5 (m20n_1
+  stopped at 5.57B). Each arm stopped at its first milestone at or past 1e10 fleet steps and its
+  watcher pulled that milestone + ckpt_latest (md5) with the run's evals and search lines to
+  ~/ar_m2/runs/m20/<run>: m20f_1 ckpt_10257315840.pt (e0587d50; its --map-floor re-splits shift
+  its milestones), m20w_1 ckpt_10000896000.pt (8d8a33f7), m20c_1 ckpt_10000896000.pt (d0a8dfeb).
+  Boxes released 05:02, 07:58 and 08:43 UTC; no instance is live.
+* The PLAN's rule (official grader; maps held = a verified finish in >= 2 of the last three evals
+  at or before 10B: 8.26, 9.01, 9.76B):
+  - m20c_1 control: 3 held (sg_guater, simulatedway, src_mellow); 3 finished at some eval.
+  - m20w_1 (--conv-mult 2 --emb 1024 --hidden 896): 4 held (petrus_lite, sg_guater, simulatedway,
+    src_mellow) = control + 1: no clear difference by the rule (BETTER needs + 3). Every
+    secondary favours it: 8 maps finished at some eval (adds prechasm 5.25B, gi_rino 6.75B,
+    lowestbidder 7.51B, kei_luupy 9.76B) against 3; first finishes on the shared maps at
+    1.50-2.25B against 1.50-5.25B; median best record clock / record on its held maps 1.102
+    against 1.178; median best progress at the 9.76B eval 43.0% against 31.3%.
+  - m20f_1 (--map-floor 0.5): 1 held (sg_guater) = control - 2: no clear difference by the rule
+    (WORSE needs - 3); it lost simulatedway and src_mellow after its searches began (a finished map
+    keeps half an even share of the envs).
+  - m20n_1 (--ret-norm 2): stopped at 5.57B by the user, behind at every eval (a02c62d5).
+  - The anneal fork m20a_1 was not run: it forks at 13e9 and needs the run continued to 2e10.
+* Records: none beaten. Closest: sg_guater 24.69 s (control) / 24.78 s (wide) vs 23.36 s (1.06x);
+  simulatedway 25.06 s vs 23.48 s (1.07x, wide); petrus_lite 31.55 s vs 27.74 s (1.14x, wide).
+  Record clock, our simulator.
+* Searches began at 6e9 fleet (--auto-spine-delay 3e8 own steps per map) and every arm then dipped
+  as in mm7_1 (adopted lines move practice to their ends): median best progress control 48.5% at
+  6.0B, 33.3% at 7.5B, 31.3% at 9.76B; wide 63.3% at 6.75B, 43.0% at 9.76B. The 10B read falls
+  inside that dip for every arm.
+* Joint training on the seven original maps at matched own steps per map (the 9.76B eval = 488M
+  own; mm7_1, the seven-map v14 run, at 525M own from the 2026-11-17 20:55 NOTE): mean eval progress
+  control / wide / floor against mm7_1: sidistic 5.1 / 9.0 / 9.9 vs 25.0; unitfarmer2 9.3 / 1.6 /
+  3.3 vs ~9.5; cannonball 2.7 / 5.2 / 6.7 vs 19.2; celestial 27.2 / 26.6 / 18.0 vs 35.5; blue200
+  51.5 / 50.9 / 51.0 vs 60.3; petrus 39.1 / 82.1 (2/9) / 20.4 vs 48.2 (1/9); princessburglar 0
+  everywhere. At 300M own (before any search in either run) all three arms were behind mm7_1 on
+  all seven maps as well (sidistic 15 vs 26, unitfarmer2 1.5 vs 9.5, cannonball 11-19 vs 55,
+  petrus 61-75 vs 100). Alone, v14 finished petrus at 0.30B own: the 20-map control had not by
+  0.49B, the wide net had. mm7_1 itself matched the single-map runs on sidistic and unitfarmer2
+  and trailed them on cannonball and celestial (2026-11-17 23:10 NOTE). So per own step the 20-map
+  joint agent learned every original map slower than the seven-map one, and per wall-clock hour
+  6-8x slower again (the maps are stepped one after another, NOTE 30d7544c). No hard map
+  (princessburglar, sidistic, unitfarmer2, cannonball) finished in any arm; in the seven-map runs
+  they first finished at 3.6-11B own steps, out of this run's reach at 10B or 20B.
+* Caveats: one seed per arm; the seven-map reference is one run, at sv_maxvelocity 4000 on five of
+  the seven maps (3500 here; unitfarmer2 and princessburglar were 3500 in both); the new maps have
+  no single-map run to compare with.
+* Spent: ~$43 (four arms + the bake), credit $18.6 after the release.
+
+## 2026-11-27 11:33 UTC: PLAN - DAgger distillation of the seven-map agent into a fresh network (mm/distill)
+
+* The user (2026-11-27, after the 20-map result): "let's now try this policy distillation idea with
+  Dagger idea. Let's start with 7 maps that we had before" - the last try at ONE agent before a
+  write-up: per-map experts, then one student trained "in a supervised manner" by DAgger (Ross,
+  Gordon & Bagnell 2011), and does it generalise better than RL (Lyle et al. ICML 2022:
+  post-training distillation into a fresh network improved Procgen generalisation).
+* TEACHER: the seven-map agent mmg_S1c, ckpt_latest.pt at 79.99B fleet steps (md5 70119029,
+  ~/ar_m2/runs/mmg/mmg_S1c), its weight average 0 (half-life 300M; 345 of 378 verified finishes
+  over its last six tests, 59/63 at the last: RESULT 4838a9d2). The single-map experts of the
+  seven maps were deleted in the 2026-11-21 purge (only two cannonball runs remain), so the first
+  test uses the one joint teacher. Lineage: recipe v14 from scratch, every search line its own -
+  no demo (CLAUDE.md section 0; --distill refuses a demo_contaminated teacher).
+* STUDENT: a fresh network of the teacher's architecture and observation (recipe v14's 160 tokens:
+  hidden 448, SimBa towers, keys-hold, potential channel, absolute view, act_every 4, tick 7.63),
+  the seven maps with the teacher's physics (maxvel 3500 on princessburglar and unitfarmer2, 4000
+  elsewhere), 147 envs per map, one RTX 5090. `--distill` (mm/distill 1004c19f, surfgym/distill.py):
+  every PPO minibatch row also goes through the frozen teacher and the loss is KL(teacher ||
+  student) over the four key heads + the closed-form KL of the two view Gaussians (each side's own
+  sigma) + 0.5 (V - V_teacher)^2; `--distill-rl 0`: NO reward gradient. DAgger's beta
+  (`--distill-drive 0.5 --distill-drive-steps 1e9`): the teacher flies half of every map's envs
+  at step 0, falling linearly to none at 1e9 fleet steps; every state either network flies is
+  labelled by the teacher. No search (`--auto-spine-delay 1e15`). `--eval-ema 3e8`. 3e9 fleet
+  steps, an eval every 37.5M own steps (262.5M fleet).
+* ZERO-SHOT TEST SET: the 13 speedrun.eu maps of mm/m20 (gi_rino, prechasm, src_mellow, sg_guater,
+  simulatedway, src_ing, kei_luupy, latebra, lowestbidder, freeland_uncapped, src_hollow,
+  src_volcanic, secret_passage), never trained on by teacher or student; record_ckpt, 9 greedy
+  episodes from the map start, --maxvel 3500 (the record servers'); the teacher (ema0) beside the
+  training, the student at each 1e9 milestone (raw) and at the end (raw and ema0); graded by
+  score.py (verified finishes on the finish hull, best progress %).
+* Tests (local CPU, tests/python/test_distill.py): the terms are the exact KLs; flags off the run
+  is bit-identical to the parent (config, every eval trajectory, every CSV row, the weights); a
+  student resumed from its own teacher's weights scores KL 0, value 0, agreement 1 and a zero
+  gradient at every update; a fresh student closes on its teacher; the drive share follows its
+  schedule and the driven envs' stored actions are the teacher's draws; the refusals.
+* RULE, fixed now:
+  - RETENTION (the seven training maps; maps held = a verified finish in >= 2 of the last 3
+    evals at or before 3e9): WORKS >= 6 held; PARTIAL 3-5; FAILS <= 2. Secondary: each map's
+    first verified finish (fleet steps) against the teacher's own RL history (petrus, blue200,
+    celestial before 7.50B; cannonball 25.36B, unitfarmer2 36.40B, princessburglar 49.00B,
+    sidistic 76.84B).
+  - GENERALISATION (the 13 maps): the student's final raw weights against the teacher's ema0.
+    BETTER = >= 9 more verified finishes (one map's worth, of 117) or a median best progress
+    >= 5 points higher; WORSE = the mirror; else SAME. The milestones show the trend.
+* Box: one RTX 5090 <= $0.60/h (the standard cap), the fleet watchdog with a harvest, a $13
+  credit floor, a dashboard tunnel. Credit $43.11 before the rental. One seed.
+
+## 2026-11-27 14:44 UTC: RESULT - DAgger distillation of the seven-map agent: the skill is copied in under 1B steps, generalisation unchanged (stopped at 1.52B by the user)
+
+* Run mmds_1 (PLAN f6be38b8, code mm/distill 1004c19f): box 62859436 (RTX 5090 + Ryzen 9 9950X,
+  Maryland, $0.698/h), 13:12-14:42 UTC, about $1.1. No fast-CPU 5090 passed at <= $0.60 for 90
+  min; the user OK'd up to $0.80/h for this run only (cap back to 0.60, daemon restarted). The first
+  box (Oman, machine 150482) failed gpu_health in deploy and is blocked. Trainer launched 13:16,
+  stopped by the user at 1.52B fleet steps ("maybe now you can stop"), before the PLAN's 3e9.
+* Throughput ~374k steps/s once the teacher's zero-shot pass ended; that pass (3 recordings at ~7
+  cores each) held the trainer near 200k, and the later passes were capped at 2 x 2 threads.
+* RETENTION (official grader, raw weights; finishes of 9 for pb / sidistic / uf2 / cannonball /
+  blue200 / celestial / petrus):
+  - 0.26B: 2 0 4 0 9 7 9 (5 maps); 0.53B: 2 0 8 0 9 9 9 (5); 0.79B: 4 1 7 2 9 8 9 (ALL 7);
+    1.05B: 1 0 9 1 9 9 9 (6); 1.32B: 6 0 9 1 9 9 9 (6).
+  - Held over the last three evals (0.79 / 1.05 / 1.32B): 6 of 7, all but sidistic = WORKS by the
+    rule's threshold (>= 6), read at 1.32B instead of the planned 3e9. Weight average 0: 4 held, 6 of
+    7 finished at 1.32B.
+  - First verified finishes: pb, uf2, blue200, celestial, petrus 0.26B; sidistic, cannonball 0.79B.
+    The teacher's own RL run: cannonball 25.36B, uf2 36.40B, pb 49.00B, sidistic 76.84B fleet.
+  - Best times over the run (raw, spawn clock) against the teacher's last test (raw / ema0): pb
+    68.15 (68.75 / 68.32), sidistic 112.78 (113.37 / 112.04), uf2 39.61 (39.68 / 39.66), cannonball
+    75.96 (75.81 / 75.12), blue200 12.20 (12.30 / 12.17), celestial 41.68 (41.42 / 41.60), petrus
+    27.22 (27.54 / 27.26) s.
+  - Distillation terms: KL over the key heads 1.15 -> 0.035, view KL 4.1 -> 0.07, value MSE 757 ->
+    0.5, argmax agreement 53% -> 86%; the teacher flew 50% -> 0% of the envs over the first 1B.
+* GENERALISATION (the 13 speedrun.eu maps, never trained on; 9 greedy episodes each from the map
+  start, maxvel 3500, score.py): teacher ema0 0/117 finishes, median best progress 13.7%; student
+  raw at 1.0B 0/117, 13.1%; at 1.52B raw 0/117, 13.9%, ema0 0/117, 9.4%. Per map within a few points
+  of the teacher (gi_rino 5.2 -> 7.5%, src_ing 6.2 -> 14.6%, simulatedway 14.5 -> 5.9%). SAME by the
+  rule.
+* Reading: supervised DAgger copies an 80B-step RL agent's seven routes into a fresh network in
+  about 1% of the RL steps, at the teacher's pace, with no reward gradient; the copy generalises
+  exactly as poorly as the original. With seven training maps the student learns seven routes,
+  not a skill that transfers - what Lyle et al. (Procgen, 200 levels) and Mediratta et al.
+  (diversity beats amount) lead one to expect at this diversity. The user's next step
+  (2026-11-27): per-map RL experts on the ~100 speedrun.eu maps plus the expert loop for records,
+  then distillation on the large set, where choices that failed under RL (recurrent memory) can be
+  retried under supervision.
+* Files: ~/ar_m2/runs/distill/mmds_1 (sync/: run.json, progress.csv, the launch log, every eval;
+  zs/: the four zero-shot passes and grade.json; ckpt_latest.pt md5 a779d28b, ckpt_1000484352.pt
+  md5 538f2de1). One seed.
+
+## 2026-11-27 15:12 UTC: PLAN - per-map experts on the 13 speedrun.eu maps (mm/experts), stage 1: RL from scratch
+
+* The user (2026-11-27, after the 100-map estimate): "$800 is clearly too much. I'd aim for ~$200
+  max. I think we can use cheaper GPUs with proper CPU. And we can start doing the map experts and
+  adjust our estimates based on real data, not guesses ... we can try to solve 13 other maps (RL +
+  expert loop), see how it goes." Paper part 1: per-map experts + the expert loop for records;
+  part 2: distil them (dc056c96).
+* Maps: the 13 speedrun.eu maps of mm/m20 (gi_rino, prechasm, src_mellow, sg_guater,
+  simulatedway, src_ing, kei_luupy, latebra, lowestbidder, freeland_uncapped, src_hollow,
+  src_volcanic, secret_passage), queued hardest first by the 20-map run (the six it had not
+  finished by 0.5B own steps first). The seven development maps keep mmg_S1c as their expert.
+* Recipe: v14 (the 160 tokens that finished all seven maps from scratch, c1d4d88e) + its launch
+  extra (the search mix), --maxvel 3500 (the record servers'), --wr-file
+  autoresearch/records_m20.json; from scratch, one map per run, seed 0, an eval every 75M steps.
+* Boxes: up to 4 at once, RTX 5080 (cap $0.35/h; 4080 / 4080S fallback at $0.25), a fast desktop
+  CPU (>= 16 threads, >= 4.5 GHz listed, no EPYC / Xeon), one map at a time per box from a shared
+  queue (scratchpad experts/farm_w.sh on mm/experts 6c571f83: box.py launch --map). The fleet
+  watchdog with each run's harvest, a $13 floor, a dashboard tunnel per box (8701-8704).
+* A map ENDS at DONE = >= 7 of 9 verified finishes (official grader) in 3 evals in a row, at the
+  cap of 8e9 steps, or when its trainer dies; its ckpt_latest.pt is pulled (md5) and the box takes
+  the next map. The trainer is stopped with every process under it (its searches).
+* Measured per map (results.jsonl): steps and hours to the first verified finish and to DONE, the
+  box price, the best time against the record. They replace the guesses of the 100-map estimate
+  (low $165 / mid $390 / high $825) under the user's target of ~$200 for the whole program.
+* Budget for this stage: <= $30 even if every map ran to its cap (13 x 8e9 steps at ~0.33M
+  steps/s and ~$0.31/h); expected $10-15. Stage 2 (the expert loop on the finished maps) gets its
+  own PLAN. One seed per map.
+
+## 2026-11-27 16:36 UTC: PLAN - per-map experts, stage 2: the expert loop on every finished expert
+
+* Stage 1 (c3a56467) is running: 4 RTX 5080 boxes at $0.33-0.35/h train at ~426k steps/s; the
+  first expert is done (latebra: first finish 0.60B, DONE at 1.51B in 1.1 h; best 40.83 s on the
+  record clock vs 32.69 s, 1.25x).
+* Every map whose RL run ends DONE goes to the loop queue (scratchpad experts/conductor.sh); a loop
+  worker (loop_w.sh, one RTX 5080, agents mml1.., tunnels 8705..) pushes the expert's
+  ckpt_latest.pt by scp (md5 on the box) and runs tools/exit_local.py on it: search (beam_tas
+  waves from the policy's own proposals) -> distil (plan_to_bc) -> warm training with the BC term
+  and the planner's line as the spawn spine -> eval -> gate. The same flags on every map (CLAUDE.md
+  0b): za_loop's proven loop (zlEXIT1) minus its energy-specific planning (--score dh,
+  --allow-nonfinisher --score-energy 30, --max-ticks 25000): --rounds 6 --deadline-h 3 --waves 4
+  --plan-envs 4096 --greedy-envs 128 --resample 25 --keep 16 --spawn-per-wave 1 --train-steps 3e8
+  --lr 3e-4 --lr-halve-after 3 --lr-min 5e-5 --bc-coef 0.5 --bc-value-coef 0 --bc-target dist
+  --eval-eps 9 --gate-evals 3 --gate-rematch 1 --gate-rule expected --distil-max-over-greedy 0
+  --distil-args=--no-value-target, the trainer extras of zlEXIT1 (respawn machinery off, BC keys
+  by engine action). Every line the loop sees is the policy's own (SELF_STATES=1 by construction).
+* Boxes: loop workers start while the fleet holds < 5 instances (the daemon's cap), up to 4 once the
+  RL workers release theirs; a box with no queued work is released at once.
+* Measured per map (loop_results.jsonl): the planner's best line per round, the gated policy's
+  best and mean time and finishes per round, hours and price - how far the loop moves a fresh
+  expert toward the record, which the 100-map estimate needs.
+* Budget: 13 x ~3.3 h at ~$0.35/h = ~$15. The two stages together stay under ~$45, within the
+  user's ~$200 for the program. Records claimed later need an in-game replay check (our physics is
+  the C core).
+
+## 2026-11-27 18:09 UTC: NOTE - expert farm: stage 1 pace, the experts are fragile, stage 2 (the expert loop) stopped after two collapsed rounds
+
+* Stage 1 (c3a56467), 4 RTX 5080 boxes at $0.33-0.35/h, ~426k steps/s: DONE so far latebra (first
+  verified finish 0.60B, DONE 1.51B, 1.1 h, ~$0.39), src_hollow (0.91B / 1.74B, 1.2 h), freeland_uncapped
+  (2.64B / 2.87B, 2.0 h, ~$0.67); finishing src_ing (first 1.43B) and src_volcanic (0.60B). Best
+  record-clock time / record: freeland 1.074, hollow 1.136, volcanic 1.176, src_ing 1.233, latebra
+  1.249 - and falling while the runs train (volcanic 1.215 -> 1.176 over 1.4B steps).
+* The experts are FRAGILE. src_hollow's pulled ckpt_latest (step 1.757B, saved after three evals of
+  7, 7, 8 / 9) finishes 1/9 in the trainer's own eval at --lr 0 (weights verified identical), 6, 7, 8 / 9
+  one PPO iteration later (three seeds) and 7/18 in record_ckpt: the tools are right, the weights swing
+  between ~10% and ~80% within minutes of training. DONE says the map is learned, not that a saved
+  checkpoint is good: a teacher or a record claim needs its exact weights verified (or weight averages).
+* Stage 2 (2ee4864a) first failed on a flag (a v14 checkpoint restores --demo-success-bonus-energy-only,
+  which refused the loop's --demo-success-bonus 0: fixed, mm/experts 3a4c15c3, the flag takes an explicit
+  0, tests/python/test_experts.py) and on the planner's greedy gate (--plan-args=--allow-nonfinisher
+  added). Then on latebra: round 0 the planner's best line 42.24 s, the policy after the round's training
+  0/27 finishes; round 1 42.60 s and 1/27 against the seed's 12/27 - both rejected by the gate; the
+  planner's lines were no faster than the expert's best eval (41.68 s). The warm rounds (lr 3e-4, BC on
+  the planner's lines, the spine curriculum, the respawn machinery off) wreck a knife-edge policy, as the
+  seven-map loop's rounds did (mmx_E1, four rejected rounds). Stage 2 STOPPED after the two rounds (the
+  loop box released, files in ~/ar_m2/runs/experts/mml1_xl_latebra); the RL farm continues.
+* Spent today ~$5.4 (credit $37.70), the farm's own share ~$4.
+
+## 2026-11-27 23:13 UTC: RESULT - per-map experts, stage 1: recipe v14 learns 12 of the 13 speedrun.eu maps from scratch for $10.5; the median best time is 1.13x the record
+
+* PLAN c3a56467; code mm/experts (6c571f83 box.py launch --map, 3a4c15c3, 94fad2da); scratchpad
+  experts/farm_w.sh with 5 RTX 5080 boxes at $0.33-0.35/h (Core Ultra 5 250 / i9-14900K), ~426k
+  steps/s, 15:13-23:12 UTC; one map at a time per box from a shared queue; DONE = >= 7/9 verified
+  finishes in 3 evals in a row, else the 8e9 cap. Every expert's ckpt_latest.pt pulled (13 of 13
+  md5-checked) with its evals to ~/ar_m2/runs/experts/<run>; the search spines of 12 (sg_guater's
+  lost: its box was released 20 s after its end).
+* Per map (first verified finish / end, hours, $, best record-clock time / record):
+
+| map | status | first finish | end | hours | $ | best / record |
+|---|---|---|---|---|---|---|
+| prechasm | done | 0.30B | 0.45B | 0.33 | 0.11 | 16.28 / 15.54 = 1.048 |
+| sg_guater | done | 0.38B | 0.60B | 0.49 | 0.17 | 24.82 / 23.36 = 1.062 |
+| freeland_uncapped | done | 2.64B | 2.87B | 2.04 | 0.67 | 34.25 / 31.89 = 1.074 |
+| lowestbidder | done | 0.68B | 1.66B | 1.14 | 0.38 | 28.93 / 26.91 = 1.075 |
+| gi_rino | done | 0.30B | 4.83B | 3.65 | 1.28 | 32.84 / 29.08 = 1.129 |
+| simulatedway | done | 0.30B | 0.91B | 0.60 | 0.20 | 26.60 / 23.48 = 1.133 |
+| src_hollow | done | 0.91B | 1.74B | 1.21 | 0.42 | 41.78 / 36.77 = 1.136 |
+| src_mellow | done | 0.30B | 1.06B | 0.77 | 0.25 | 33.20 / 26.66 = 1.245 |
+| latebra | done | 0.60B | 1.51B | 1.10 | 0.39 | 40.83 / 32.69 = 1.249 |
+| kei_luupy | done | 2.42B | 2.57B | 1.99 | 0.66 | 19.25 / 14.20 = 1.356 |
+| src_volcanic | cap (2-8/9 per eval) | 0.60B | 7.93B | 5.37 | 1.88 | 49.43 / 44.41 = 1.113 |
+| src_ing | cap (3-7/9 per eval) | 1.43B | 7.93B | 6.01 | 2.07 | 74.95 / 61.75 = 1.214 |
+| secret_passage | cap, no finish (best 59.65%) | - | 7.93B | 5.69 | 1.99 | - |
+
+* 10 DONE (median 1.12 h, $0.38, 1.59B steps), 2 learned but not reliable by the rule, 1 not learned;
+  30.4 box-hours, $10.46 of box time; the three capped maps took 57% of it. The 20-map joint run
+  had held 3-4 of these 13 maps at 10B fleet steps (05d49d62).
+* Best record-clock time / record over the 12 maps with a finish: median 1.131, 1.048-1.356; no
+  record beaten (and any claim would need an in-game replay of the line).
+* Fragility (NOTE 8be0f6b6) stands: the saved ckpt_latest of a DONE map need not be a good weight
+  set (src_hollow's: 1/9 at its exact weights). These are the checkpoints the next stage starts from.
+* Re-estimate for the ~100 speedrun.eu maps from these numbers: ~$0.85 per map at an 8B cap,
+  ~$0.55 at a 4B cap (the capped maps finish now and then by 4B), so ~$55-90 of box time and ~2 days
+  on 5 boxes for the RL stage - against the user's ~$200 for the program.
+* Credit $30.85 at 23:15 UTC; no box is up.
+
+## 2026-11-27 23:37 UTC: PLAN - per-map experts, the consolidation pass: one teacher per map, chosen on its exact weights
+
+* The user (2026-11-27): "Yes" to step 1 of the order RL -> distillation / generalisation test ->
+  the expert loop later. Why: the experts are fragile (8be0f6b6) - a saved checkpoint of a DONE map
+  can finish 1/9 on its exact weights - and a distillation teacher passes on what its weights do.
+* The 12 experts with a finish (stage 1, 233dcb96; secret_passage left out), unreliable ones first:
+  src_ing, src_volcanic, gi_rino, sg_guater, kei_luupy, freeland_uncapped, src_hollow, latebra,
+  lowestbidder, src_mellow, simulatedway, prechasm.
+* Each expert resumes for 5e8 steps (box.py launch --resume -> run_arm.sh ARM_RESUME, the record gate
+  on the source) with recipe v14's full token list (+ --maxvel 3500, the search mix, --wr-file) and
+  --lr-final 3e-5 --ent-final 0.001 --anneal-start <its step> (lr 3e-4 -> 3e-5, entropy 0.005 ->
+  0.001 over the 5e8) --eval-ema 1.5e8 --auto-spine-delay 1e15 (no search); its search spines are
+  restored from the droplet (sg_guater's were lost: --demo-file=, the run builds its own).
+* Verdict per map (scratchpad experts/cons_eval.py on the box): the expert as pulled (orig), the run's
+  final weights (raw) and its weight average 0 (ema0), 18 exact-weight greedy episodes each
+  (record_ckpt, seeds 1 and 2), graded by score.py: the most verified finishes wins, a tie the faster
+  best record-clock time; the winner is that map's teacher (teacher.pt, md5-pulled to
+  ~/ar_m2/runs/experts/mmc<k>_c_<tag>). Reported: finishes and times of all three per map, so the pass
+  also measures whether an annealed tail stabilises and speeds an expert.
+* Boxes: 4 RTX 5080 (cap $0.35/h), scratchpad experts/cons_w.sh, tunnels 8701-8704, the fleet
+  watchdog with each run's harvest, a $13 floor. Budget ~$3 (12 x ~0.6 h). Credit $30.85.
+
+## 2026-11-28 01:40 UTC: RESULT - per-map experts, the consolidation pass: 12 teachers, 213 of 216 exact-weight finishes, every map faster
+
+* Plan 16b8fd86. Each of the 12 experts with a finish (stage 1, 233dcb96) resumed for 5e8 steps with
+  recipe v14's full token list and --lr-final 3e-5 --ent-final 0.001 --anneal-start <its step>
+  --eval-ema 1.5e8 --auto-spine-delay 1e15 (no search). Then three weight sets were flown greedily
+  on their EXACT weights, 18 episodes each (record_ckpt seeds 1 and 2), graded by score.py on the
+  finish hull: the expert as pulled (orig), the run's final weights (raw), its weight average 0
+  (ema0). Best = best record-clock time / the speedrun.eu record.
+
+    map                 orig            raw             ema0            teacher
+    src_ing             3/18  1.250x   14/18  1.195x   17/18  1.204x   ema0
+    src_volcanic        9/18  1.138x   18/18  1.071x   17/18  1.090x   raw
+    gi_rino            18/18  1.166x   15/18  1.083x   18/18  1.099x   ema0
+    sg_guater          17/18  1.092x   18/18  0.958x   18/18  0.982x   raw
+    kei_luupy          18/18  1.352x   18/18  1.227x   18/18  1.258x   raw
+    freeland_uncapped  16/18  1.075x   18/18  1.021x   18/18  1.031x   raw
+    latebra            10/18  1.266x   18/18  1.152x   18/18  1.168x   raw
+    src_hollow          7/18  1.165x   17/18  1.085x   12/18  1.118x   raw
+    lowestbidder       18/18  1.087x   18/18  1.013x   18/18  1.046x   raw
+    src_mellow         14/18  1.280x   16/18  1.146x   17/18  1.187x   ema0
+    simulatedway       18/18  1.133x   18/18  1.072x   17/18  1.094x   raw
+    prechasm           18/18  1.025x   18/18  0.981x   18/18  0.993x   raw
+
+* Totals: orig 166/216 (76.9%, 6 maps at >= 17/18), raw 206/216 (95.4%), ema0 206/216 (95.4%),
+  the chosen teacher 213/216 (98.6%, all 12 maps at >= 17/18). Best / record median 1.151 (orig) ->
+  1.078 (raw) / 1.079 (teacher). raw is faster than orig on 12 of 12 maps and faster than ema0 on 12
+  of 12. Reliability between raw and ema0 is a draw: ema0 ahead on src_ing, gi_rino, src_mellow, raw
+  ahead on src_volcanic, src_hollow (17 vs 12), simulatedway, tied on six. So the average is not
+  uniformly better, and the teacher has to be chosen per map on its exact weights.
+* The two experts unreliable at the 8e9 cap (src_ing 3/18, src_volcanic 9/18) and the one whose
+  saved weights flew 1/9 (src_hollow, 8be0f6b6; 7/18 here) end at 17/18, 18/18 and 17/18.
+* Under the record on the record clock, IN SIMULATION ONLY (not a record claim until the line is
+  replayed in the game): sg_guater 22.39 s (raw; ema0 22.93 s) vs 23.36 s (FiZz, 137 records),
+  0.958x; prechasm 15.24 s (raw; ema0 15.43 s) vs 15.54 s (JiZz, 238 records), 0.981x. Both are
+  trigger maps (sg_guater: two trigger_multiple, *13 and *18, both fire the button but_stop ->
+  counter_off, so the zone union is the game's; prechasm: trigger *8 -> counter_off), 26 and 20
+  brush entities (far below the old 128 tables), on a core with 6bd7f931.
+* NOT separated: there was no constant-lr control, so the gain is the pass as a whole (5e8 more
+  steps + the lr / entropy anneal + the weight average). Best-of-18 times are a noisy statistic,
+  but the direction holds on 12 of 12 maps.
+* Teachers: ~/ar_m2/runs/experts/mmc<k>_c_<tag>/teacher.pt (md5 in the scratchpad's
+  experts/cons_results.jsonl, all 12 verified on the droplet), plus end.tgz (run.json,
+  progress.csv, the evals). The top-level key teacher_choice names the variant. An ema0 teacher
+  carries the average's weights as "policy", so --distill loads exactly what was flown, without
+  --distill-ema (record_ckpt --ema and the distill loader both read only ["policy"] of the slot).
+* Ops: the first launch was REFUSED by run_arm.sh. The restored demo_file is the expert's own
+  auto-spine (recipe v14's search line from its own policy, no demo), and a restored source needs
+  the SELF_STATES declaration (CLAUDE.md section 0). The local smoke test had set SELF_STATES=1
+  itself and so hid it. Fixed by passing box.py's --self-states with that provenance, and the queue
+  restarted. 4 RTX 5080 at $0.283-0.35/h (Ontario, Japan, 2 x South Korea), 12 x 0.42-0.49 h.
+  Cost $2.07 of credit ($30.85 -> $28.78), including the refused first wave. No box is up.
+* Next (needs the user): step 2, the generalisation test.
+
+## 2026-11-29 17:58 UTC: PLAN - the 100-map expert farm: one RL expert per new speedrun.eu map, 4e9-step cap
+
+* The user, 2026-11-29, after topping up $100: "I want you to train agents for all maps, like we
+  discussed. Have some upper bound on amount of steps. If some maps aren't finishing in the limit,
+  skip them, return to them later." Stage 1 of the expert farm (RESULT 233dcb96) on the rest of the
+  record list; the consolidation pass (RESULT ca535e0c) of the finished maps gets its own PLAN.
+* Maps (83): the 80 maps of docs/leaderboards/index.json with a record not used before (request
+  ~/ar_m2/maps100/MAPS_NEEDED.md), each the maps/<map>.bsp of speedrun.eu's download of
+  2026-11-29, delivered by the operator session (md5 list ~/ar_m2/maps100/README_incoming.txt, all
+  80 re-checked on the droplet, all BSP v30, byte-identical to the user's corpus), plus the three
+  spares of the 20-map intake (hamburglar_love, hollow_lite, volcanic_lite).
+* Intake on the droplet (CPU, no rental; ~/ar_m2/maps100/intake.sh, the maps20 checks): all 80
+  load in today's core (512-entity tables); finish kind from surfgym.zones: 16 touch triggers, 64
+  buttons (58 with a start button too). tools/verify_maps.py at cell 32, one map per process: 73 of
+  73 checked so far pass (finish reachable from the spawn); the 7 largest grids are still being
+  checked (one at a time, address space capped at 6.5 GB) and a map trains only once its verdict
+  is pass (the worker checks). 11 maps exceed 8,192 u on an axis; the three largest grids
+  (src_inferno_b1 536M, src_kairo_b2 594M, src_utopia 762M voxels at cell 32; cannonball 657M)
+  go last.
+* Button maps (CLAUDE.md 4b): the simulator cannot press a button, so the finish is the 64 u
+  padded box around the end button; their times do not compare with the records and are reported
+  apart. Record-clock ratios only on the 19 trigger maps (16 new + 3 spares).
+* Recipe, every map, no constant changed (same as stage 1): box.py launch --map maps/<map>.bsp =
+  config incumbent_recipe (recipe v14, 175 tokens) through run_arm.sh SCRATCH, + --auto-spine-mcts-args
+  "--mcts-mix-rule sib --mcts-mix-floor 0.05 --mcts-mix-horizon 256 --mcts-mix-warm 2" --maxvel 3500
+  (the record servers' sv_maxvelocity) --wr-file autoresearch/records_m20.json (logging only), from
+  scratch, seed 0, an eval every 75e6 steps. No demo: the searches start from the map's spawn
+  (provenance: map spawn + own search). Branch mm/experts 94fad2da (pushed), pack mm20_maps.tar.gz.
+* New per-map step: the map's artifacts are baked on its training box with the training launch's
+  own argument list (run_arm.sh DRY_RUN + the trainer's --warm-caches), pulled back (md5) into
+  ~/ar_m2/maps100/pack, and the official grader's config is built from the baked goalc_32 at the
+  spawn points (the mm/m20 rule; it reproduces prechasm's, gi_rino's and kei_luupy's configs to
+  0.0 u). Grading as stage 1: score.py on the finish hull, never the trainer's own counts.
+* Stop rule per map: DONE = >= 7 of 9 verified finishes in 3 evals in a row; CAP = 4e9 steps (the
+  user's upper bound; stage 1 used 8e9: 9 of its 13 maps were DONE by 2.87e9, gi_rino at 4.83e9,
+  three ran to the 8e9 cap, two of them finishing now and then): a capped map is skipped for now,
+  its checkpoint and spines kept for a later pass; a dead trainer is recorded and the map skipped.
+* Queue (one list, flock): the 3 spares, the 6 other trigger maps (most records first), the 7
+  src_* trigger maps, the 64 button maps (most records first), the 3 largest grids last.
+* Ops: 5 workers (the fleet cap), one RTX 5080 each (<= $0.35/h; RTX 4080/4080S <= $0.25 second
+  tier), deployed once, maps one after another; dashboards on localhost:8701-8705; the fleet
+  watchdog registered per run with its harvest; small files synced every 3 min; the $13 credit
+  floor stops the farm; 2 h deadline extensions. Scripts in the session scratchpad m100/
+  (farm2_w.sh frozen as farm2_run.sh md5 a245fe36, bakecmd.py, mkcfg.py, grade_map2.py,
+  records ~/ar_m2/maps100/records_m100.json).
+* Budget: credit $128.74 after the top-up, floor $13. Stage 1's rate (mean 2.34 box-h per map at
+  an 8e9 cap; ~1.6 h had the same 13 maps stopped at 4e9) and ~$0.33/h give ~$0.5-0.9 per map plus
+  the bake and the overhead: ~$55-80 for the 83 maps. If the spend runs ahead of that, the farm is
+  stopped (STOP file) and the user asked.
+* Reported per map: status (done / cap / died), first verified finish (steps), steps at DONE, best
+  time; on trigger maps the best record-clock time / record; box-hours and cost.
+
+## 2026-11-30 01:25 UTC: PLAN - backbone experiment: a small ViT in place of the CNN (--trunk vit), surf_fallway
+
+* The user, 2026-11-30, while the 100-map farm runs: "dedicate one box for small experiments.
+  So take some map that was finished already, that finished quickly, but maybe not super quickly
+  ... replace the CNN that we have with some transformer, for example, VIT ... maybe pre-trained,
+  maybe from scratch ... roughly the same amount of parameters ... and see if it helps."
+* Box: farm box mmy5 (instance 63204489, RTX 5080 + Core Ultra 5 250, $0.31/h) taken out of the
+  farm (its worker stopped; its map surf_freeland, 0.45B steps at 1% progress, requeued at the
+  head of the queue); the farm continues on four boxes. The CNN control is the farm's own
+  mmy5_fallway run ON THIS SAME BOX (PLAN bde1a809): first verified finish 0.605B steps, DONE
+  0.831B (0.65 h), best 31.75 s on the record clock (record 28.3 s), 384.6k steps/s.
+* Arm mmy5_vitfall, mm/vit e7ea4f4b (mm/experts + score.py d5c6774a + --trunk vit): exactly the
+  farm's line on surf_fallway (config incumbent_recipe through run_arm.sh SCRATCH, --auto-spine-
+  mcts-args "--mcts-mix-rule sib --mcts-mix-floor 0.05 --mcts-mix-horizon 256 --mcts-mix-warm 2"
+  --maxvel 3500 --wr-file autoresearch/records_m20.json), from scratch, seed 0, + --trunk vit.
+  The only change is the image encoder: the three convs (5x5 s2 16, 3x3 s2 32, 3x3 s2 64) become
+  a ViT on the 4x8 patch grid the plain trunk pools to (8x8 patches at 64x32, a 64-wide token per
+  patch + a learned position, 4 pre-LN blocks of 4 heads, GELU MLP 4x, a final LayerNorm); the
+  2048 -> 512 embedding Linear (+ --simba's LayerNorm, ReLU) and everything after it are the
+  plain trunk's. Trunk parameters 1.27M vs 1.07M; ~8.5M vs ~2.6M multiply-adds per image. From
+  scratch, not pre-trained: an ImageNet ViT expects 3-channel natural images (ours: depth,
+  potential and face colour, 5 channels at 64x32), and the smallest one (ViT-Tiny, 5.7M, 12
+  blocks of 192) would cost ~65x the plain trunk's compute per image at ~100k forward passes/s.
+* Stop rule as the farm: DONE = >= 7 of 9 verified finishes (official grader) in 3 evals in a
+  row; CAP 2.5e9 steps (3x the control's DONE).
+* Read, one seed each (CLAUDE.md: single-map marks are noisy, the gate ladder is binary; only a
+  large effect means anything): steps and wall-clock to the first verified finish and to DONE,
+  steps/s, best record-clock time, against the control above. BETTER = DONE in <= 0.5x the
+  control's steps; WORSE = no DONE by 2.5e9 or >= 2x its steps; else no clear difference (and the
+  wall-clock cost of the slower encoder is reported beside it).
+* Ops: scratchpad m100/exp_w.sh (the farm's per-map monitor without the queue), the fleet
+  watchdog re-registered with the arm's harvest, the $13 floor; the box is released when the
+  arm ends unless the next arm is ready. Budget ~$1 (2.5e9 steps at ~250-380k steps/s).
+
+## 2026-11-30 04:50 UTC: NOTE - 100-map farm: two bugs found (grader, core), nine maps deferred
+
+* Grader (mm/experts d5c6774a): score.curtains() sorted (n, lo, hi) tuples; two checkpoint
+  curtains with the same number (surf_src_yellow has two sgcp_2) made the sort compare numpy
+  boxes, which raises, so none of that map's evals could be graded (it would have run to the cap
+  regardless of what it learned). Now sorted by the number alone; regression test in
+  test_score_maps.py. Only src_yellow was affected (5 empty grades, re-graded fine after).
+* Core (mm/experts c701b701, NOT yet on any box): src/bsp.c's solid brush class list lacked
+  button_target, which HLSDK spawns SOLID_BSP (buttons.cpp, it never moves). surf_freeland's
+  spawn-room floor is one: all 9 episodes of every eval free-fell 1.6 s (1,037 u) into the map's
+  bottom trigger_teleport, 1.3% progress at 3.17B steps. Nine of the 83 farm maps have a
+  button_target (budna, chess, downfloors_final, dup, freeland, hopee_v2, sandhog, ut0pia, vrx; a
+  scan of every SOLID_BSP class against the core's list found no other missing class in any map we
+  use); no map trained before has one. Test: straight-down traces from three freeland spawns stop on
+  the floor (they reached the trace's end on the old core).
+* Farm: the seven queued ones were taken out of the queue and freeland and chess (2.5% at 0.76B)
+  stopped; the nine train later on a box built with c701b701. The running boxes keep the old core
+  for the rest of the queue (no remaining queued map has a button_target).
+
+## 2026-11-30 05:05 UTC: RESULT - backbone experiment: the ViT trunk is WORSE on surf_fallway (no finish by 2x the CNN's DONE steps, 2.7x slower)
+
+* PLAN f06c54b9. Arm mmy5_vitfall (mm/vit e7ea4f4b, --trunk vit) on surf_fallway: the farm's
+  line, from scratch, seed 0, on the SAME RTX 5080 box (instance 63204489) as the CNN control
+  mmy5_fallway; 01:17-05:01 UTC, 3.72 h, ~$1.15; box released after.
+* Official grader, 9 greedy episodes per eval from the map start (verified finishes / best progress):
+
+  step     0.23B   0.30B   0.38B   0.45B   0.53B   0.61B   0.68B   0.83B   1.06B   1.36B   1.74B
+  CNN      0/65.0  0/65.6  0/72.3  0/78.0  0/65.8  5/100   8/100   8/100   (DONE at 0.831B)
+  ViT      0/43.2  0/66.8  0/66.8  0/66.8  0/76.0  0/76.2  0/76.1  0/67.9  0/75.9  0/76.2  0/75.8
+
+  CNN: first verified finish 0.605B, DONE 0.831B, best 31.75 s on the record clock (record 28.3 s).
+  ViT: 0 finishes in 24 evals; best progress 76.2%, a plateau from 0.53B on (16 evals at
+  72.9-76.2%); stopped at 1.737B by the PLAN's WORSE rule (no DONE by 2x the control's DONE steps).
+* Speed: 137.2k steps/s against 370-385k for the CNN on the same box (2.7x slower per step, GPU at
+  100%): the encoder's ~3.3x multiply-adds per image are the bottleneck, so per wall-clock hour the
+  ViT also gets 2.7x fewer steps. Update size the same (approx KL ~0.10 for both over 100-220M).
+* The searches ran as on the CNN: search 4 adopted a deeper line at 1.13B (end d 5,433 vs the
+  greedy frontier 6,862, the 76% plateau), and the greedy policy did not get past the plateau in
+  the 0.6B steps after it.
+* Verdict: WORSE. One seed each, but the gap is large (the CNN finished at 0.6B steps, the ViT had
+  not at 1.74B) and the wall-clock cost is 2.7x on top. Not tried: a pre-trained ViT (ImageNet RGB
+  vs our 5-channel 64x32 depth / potential / colour image; ViT-Tiny would cost ~65x the plain
+  trunk's compute per image), a CNN stem + attention hybrid, a smaller / faster ViT, a lower
+  learning rate or warmup for the transformer (it ran at the recipe's 3e-4).
+
+## 2026-12-01 05:55 UTC: PLAN - consolidation pass of the 100-map farm's experts (47 maps)
+
+* As announced at the farm's start (PLAN bde1a809) and done for the first 13 (RESULT ca535e0c:
+  166/216 -> 213/216 exact-weight finishes, faster on every map): each expert that finished resumes
+  for 5e8 steps with the stage-1 consolidation line - recipe v14's resume tokens
+  (scratchpad experts/v14_tokens.txt) + --lr-final 3e-5 --ent-final 0.001 --anneal-start <its step>
+  --eval-ema 1.5e8 --auto-spine-delay 1e15, through box.py launch --resume --self-states (its own
+  auto-spine lines, no demo) - then cons_eval.py flies orig / raw / ema0 18 exact-weight greedy
+  episodes each (record_ckpt seeds 1 and 2) on the official grader and writes the winner (most
+  finishes, then the faster best record-clock time) as teacher.pt.
+* Experts (47): the 39 solved maps (8 trigger, 31 button) and the 8 capped maps that finish now and
+  then (src_petrus, src_saturday, src_yellow, excav_final, vrx, ph_nostalgija, quickfizz,
+  lostgarden_big). Not: shortbox (invalid under the button rule), the never-finished capped maps,
+  the giants without a finish. The button-rule shortcut solves (ut0pia 0.10x, fl_wierd2 0.22x,
+  desert_city 0.54x of the record) are consolidated but stay flagged; whether they teach is decided
+  at distillation.
+* Boxes: RTX 5080 (<= $0.35/h), up to 4 workers (cons2_w.sh, agents mmd1-4, dashboards 8711-8714)
+  as the farm's last boxes release; each box is moved to mm/experts 2e2e36a2 (the four fixes of this
+  farm) from a git bundle and its core rebuilt; per map the farm's own pulled artifacts and grader
+  config are pushed (md5) and restamped, so nothing rebakes. Watchdog with harvest, $13 floor.
+* Budget: ~0.55 box-h per expert -> ~$9-11 (credit $65.8 at 05:30 UTC).
+
+## 2026-12-01 07:05 UTC: RESULT - the 100-map expert farm: 39 of 82 maps solved at a 4e9-step cap; four simulator / tool bugs fixed
+
+* PLAN bde1a809; side experiment f06c54b9 / 6bde496d (ViT trunk: worse); bugs NOTE c3817a28.
+  2026-11-29 17:57 UTC to 2026-12-01 06:59 UTC (37 h), up to 5 RTX 5080 ($0.31-0.35/h, Core Ultra 5
+  250) + one RTX 5090 ($0.683/h, the user's approval of 2026-11-30 for the three largest grids,
+  still running src_utopia). 86 map runs, 170.8 box-hours, $61.19 of map time; credit $128.74
+  -> $62.95 (incl. rent / deploy gaps and the ViT arm). Recipe, every map: the farm's line (config
+  incumbent_recipe + the search mix + --maxvel 3500 + --wr-file), from scratch, seed 0.
+* Outcome of the 83 maps (80 new speedrun.eu maps + 3 spares), official grader on the finish hull:
+  - SOLVED (DONE: >= 7/9 verified finishes in 3 evals in a row): 39 - 8 touch-trigger maps (arcs,
+    dedicated, fallway, hollow_lite, rapira, sabuleum, src_jive, src_lockdown_b2) and 31 button maps.
+    Median DONE at 1.06e9 steps (0.23e9-3.93e9), first verified finish median 0.60e9; 0.78 box-h
+    median per solved map. Late breakthroughs at 2.4e9-3.9e9 (ph_ramp, dedicated, sabuleum,
+    very_nice, century_final, hopee_v2) are why the cap stayed at 4e9.
+  - CAPPED (4e9, skipped for later): 42 - 8 finish now and then (src_petrus, src_saturday, src_yellow,
+    excav_final, vrx, ph_nostalgija, quickfizz, lostgarden_big; consolidation candidates) and 34 never
+    finished (near misses at the finish: volcanic_lite under its finish curtain, texture, nightway,
+    floatstation_nosc, src_inferno_b1 99.6%, src_forsaken 1.3k u short; stuck earlier: hamburglar_love,
+    krs_bigman, src_raphaello, snow, gi_zelda_final, enterprise, grayway, ...). 2.91 box-h median each.
+  - INVALID: shortbox (its end button sits ~160 u from the spawn behind a wall; the 192 u button pad
+    makes every run a 0.04 s "finish" even after the hull fix). PENDING: src_utopia (re-baking with
+    the sweep fix on the 5090).
+* Record clock, trigger maps (best record-clock / record): sabuleum 42.22 / 45.15 = 0.935 (UNDER the
+  record, simulation only, not replayed in the game), lockdown_b2 1.053, hollow_lite 1.082, petrus
+  1.088 (capped), fallway 1.122, saturday 1.143 (capped), arcs 1.158, yellow 1.170 (capped), jive
+  1.195, dedicated 1.203, rapira 1.382. Button-map times do NOT compare with records (192 u padded box,
+  timer from the spawn, no start button): 21 solved button maps finish 210-335 u from the real button,
+  7 of them with no line of sight to it; flagged shortcut solves: ut0pia 0.10x, fl_wierd2 0.22x,
+  desert_city 0.54x of the record.
+* Four bugs found by the farm, fixed on mm/experts (local, not pushed; on the boxes by git bundle):
+  d5c6774a score.py curtain sort (src_yellow's evals could not be graded); c701b701 the core lacked
+  button_target in its solid classes (SOLID_BSP in HLSDK; 9 maps; freeland's spawn floor: 1.3% at
+  3.3e9 -> solved at 1.06e9 on the fixed core, chess / budna / sandhog / hopee_v2 solved too);
+  c1d607da the button pad clamp kept the spawn point, not the standing hull, clear (shortbox);
+  2e2e36a2 the goal-field bake's 8000-sweep cap (src_utopia did not converge; all 76 other bakes
+  stopped by 4,160 sweeps, so no other map changes).
+* Next: the consolidation pass of the 47 finishing experts (PLAN 437bf5f5, running); src_utopia; the
+  34 never-finished maps and shortbox are the "return later" set.
+
+## 2026-12-01 12:10 UTC: RESULT - consolidation of the 100-map farm's experts: 732/846 -> 818/846 exact-weight finishes; 43 teachers at >= 17/18
+
+* PLAN 437bf5f5. 47 experts (39 solved + 8 capped-but-finishing), 4 RTX 5080 boxes on mm/experts
+  2e2e36a2, 05:56-12:08 UTC, 20.8 box-hours, $7.21; credit $52.92 (the src_utopia 5090 still running).
+  Every expert resumed 5e8 steps with the stage-1 consolidation line; cons_eval.py flew orig / raw /
+  ema0 18 exact-weight greedy episodes each (official grader) and kept the winner as teacher.pt.
+* Exact-weight verified finishes: as pulled 732/846 (86.5%) -> chosen teacher 818/846 (96.7%).
+  Winners: raw 31, ema0 14, orig 2. 43 teachers finish >= 17/18; below: fallway 16 (from 12),
+  lostgarden_big 15 (from 8), src_yellow 12 (from 12), ph_nostalgija 4 (raw and ema0 0/18; the only
+  map consolidation made worse, orig kept).
+* Capped maps rescued: src_lockdown_b2 6 -> 18 (it had passed DONE in training), excav_final
+  6 -> 18, quickfizz 9 -> 17, src_petrus 16 -> 17, vrx 17 -> 18, src_saturday 17 (orig was already 17).
+* Trigger-map teachers (best record-clock / record): sabuleum 41.02 / 45.15 = 0.909 (simulation only),
+  src_lockdown_b2 1.013, hollow_lite 1.021, src_petrus 1.053, src_jive 1.081, arcs 1.086, fallway
+  1.093, src_saturday 1.135, src_yellow 1.160, dedicated 1.189, rapira 1.268; every trigger teacher
+  is faster than its expert as pulled.
+* Bug found and fixed in cons_eval.py (scratchpad, pushed to the four boxes mid-pass): the tie-break
+  read only the record clock, absent on a button map, so surf_bgc_final kept orig (18/18, 21.11 s)
+  over raw (18/18, 17.15 s); it now uses the spawn clock when a variant has no record clock;
+  bgc_final's teacher rebuilt from raw (md5 3b914ef8, the bug's pick kept beside it). The first
+  batch's 13 maps all had a record clock (not affected).
+* Shortcut button solves stay flagged (ut0pia, fl_wierd2: teachers 18/18 but not the map's route;
+  desert_city): exclude or keep at distillation.
+
+## 2026-12-01 12:40 UTC: PLAN - longer-cap pass of the 100-map farm: 36 capped maps resumed from their 4e9 checkpoints to 10e9
+
+* The user, 2026-12-01: before any generalisation step, try to solve the maps that did not finish in
+  time; train them longer ("10 billion or 15 billion"), starting from the checkpoints we have; look
+  inside the maps that still do not finish; leave out maps already solved elsewhere (princessburglar,
+  sidistic: not in this farm). Fix the finish box of the map that finishes instantly and retrain it.
+* What runs: each capped map's farm checkpoint (ckpt_latest.pt, ~3.93e9 steps) + its own search
+  spines (auto_small.tgz; the policy's own lines, declared with --self-states) resumed with recipe v14
+  UNCHANGED (the consolidation pass's v14 token list without its anneal / no-search flags; search on;
+  --maxvel 3500; --tick-ms 7.63) to a total of 10e9 steps. Same DONE rule as the farm (>= 7 of 9
+  verified finishes in 3 evals in a row, official grader grade_map2.py), stop at DONE, 10e9 or death.
+  One seed, one run per map, no map-specific change.
+* Queue (nearest first): 7 near misses (forsaken, floatstation_nosc, texture, pyk_yougi, lastdrop,
+  nightway, volcanic_lite), 2 unreliable finishers (ph_nostalgija, src_yellow), 11 maps at 40-90% of
+  the route, 14 under 40% (krs_bigman, hamburglar_love, skids2, enterprise, ...); the two giant near
+  misses (src_inferno_b1, src_kairo_b2) on one RTX 5090 after src_utopia, under the user's 5090
+  approval of 2026-11-30 (the 3 largest maps, one after another).
+* Boxes: 4 x RTX 5080 (workers mmz1-4, ext_run.sh md5 e9e958f0, mm/experts 2e2e36a2 via bundle),
+  1 x RTX 5090 (mmz5); fleet watchdog registration + harvest per map; credit floor $13 stops the pass.
+  Credit $52.65 at launch; worst case for all 36 to 10e9 is ~$54, so the hardest maps (last in the
+  queue) may not fit; the operator reports before the money runs out.
+* Before their turn: nightway (100% progress, 0 finishes) and volcanic_lite (passes under its finish)
+  are audited for a finish-zone defect, and the hardest group is inspected for simulator gaps.
+* Read: per map, DONE or not and the step of the first finish; the maps still unsolved at 10e9 get
+  a failure analysis (where the greedy policy dies and why), not more steps.
+
+## 2026-12-01 14:00 UTC: CORRECTION to d095ac1b and 1cec5298 - 8 button maps finished only through a wall; ZONE_RULE 2 (connected button finish) adopted
+
+* A finish-zone audit of the farm (sub-agent, read-only; scripts in the operator's scratchpad
+  zone_audit/) and the operator's own line-of-sight tool (button_los.py, written earlier,
+  independently) agree: on bgc_final, chess, kns, ph_18, skyscrapers_final, ut0pia and fl_wierd2
+  (solved) and vrx (finishing sometimes) every recorded finish enters the 192 u padded button box
+  from the far side of a wall, floor or roof (0 of 8-9 finishes per map can see the button;
+  e.g. bgc_final and chess from under the end-room floor, skyscrapers_final from above the 1 u
+  roof of the button room, vrx through a 54 u wall at 15.5 s vs a 27.2 s record). surf_shortbox's
+  box reached 15 u into its spawn room (already declared invalid). desert_city's shortcut is the
+  map's open walkway (finishes see the button): kept, flagged.
+* surf_nightway (100% "progress", 0 finishes): its goal field's seed layer (zone box + 24 u,
+  snapped outward to 32 u voxels) sat in a crawlspace behind the button's wall, 32-92 u outside
+  the armed finish; the policy learned to fly there. volcanic_lite: zone correct, skill gap (the
+  only way in from the agent's side is a gap under the finish wall; 0 of 477 eval episodes).
+* The user chose "one rule for all" (2026-12-01): mm/experts 55e962ca (local), zones.ZONE_RULE 2:
+  a button finish keeps only the part of the padded box a standing player reaches through open
+  space from where the button can be pressed (16 u origin lattice; free standing hull outside
+  kill volumes; seeds within the 65 u +use reach whose eye sees the button; 26-neighbour flood;
+  trimmed of unreached free origins; faces one step out, never past the old face; shrunk by the
+  hull). The goal field seeds a connected finish on exactly the armed origins (box + hull,
+  inward voxel snap). Trigger finishes unchanged. Old-rule button zone files re-detect. Tests:
+  tests/python/test_button_connected_box.py (5, incl. shortbox = the audit's box) + 58 related
+  existing tests pass. All 64 button zones regenerated in maps100 pack/ and stage/ (backups kept):
+  64/64 connected, 64/64 equal to the audit's boxes; 59 boxes change.
+* CORRECTED counts: farm solved 39 -> 32 (bgc_final, chess, kns, ph_18, skyscrapers_final,
+  ut0pia, fl_wierd2 out); finishing-sometimes 8 -> 7 (vrx out). Consolidation: those 8 teachers
+  (all 18/18 before) are void; 35 teachers at >= 17/18, not 43; their timer gains in the operator's
+  per-episode re-score are void too. Every other solved button map keeps its finishes under the
+  new box (lostgarden_big loses 1 of 173).
+* Queue changes: the 24 unsolved button maps whose box changed + the 8 maps above + shortbox
+  train on the corrected boxes (ext2_run.sh md5 4c1730c4 with experts_fix3.bundle; ext_queue2.txt,
+  33 maps; the 6 with a real route resume from their farm checkpoints, shortbox / ut0pia /
+  fl_wierd2 from scratch). Trigger maps and the 4 unchanged button maps stay on ext_queue.txt.
+
+## 2026-12-01 16:15 UTC: NOTE - surf_src_forsaken: why 5B+ steps at 99% never finish (longer-cap pass, run stopped at ~7.9B)
+
+* mmz1_x_forsaken (resume of mmy2_forsaken at 3.98B, recipe v14 unchanged) sat at 98.7-99.2% of
+  d0 in every eval since the farm run's 2.42B (5B+ steps flat, 0 finishes); stopped by the operator
+  with the user's agreement at ~7.9B ("you need to look inside").
+* Where: the finish is a trigger curtain at x 14,240-14,272, z -4,160..-2,432, on the far side of a
+  ~2,400 u gap after the last structure (func_wall *110 box x 4,224-11,840, top z -4,224), above a
+  reset teleport floor (z -6,464..-6,336). In the last evals 8 of 9 runs reach x 13,000-13,770 at
+  63-65 s (record 53.36 s) at 2,550-2,670 u/s horizontal but z -5,300..-5,700, i.e. 1,100-1,500 u
+  BELOW the curtain's bottom edge, and hit the reset floor ~1 s later (min d 1,440-1,750). They ride
+  the last stretch ~1,000 u below the structure's top; E = z + v^2/1600 ~ -700 is ample for the
+  climb (1,000 u costs ~300 u/s), so it is a line choice, not a lack of energy. The run's own search
+  (auto-spine search 5, beam) ended its best line at (14,191, 71, -4,636), d 428: 49 u short in x,
+  476 u below the curtain, refused as a dead end. Side view: operator scratchpad
+  forsaken/forsaken_side.svg (sent to the user).
+* Not a zone defect (the curtain's clip hull is a box, in open air) and no simulator gap near the
+  end (no trigger_push; the finish's entities all load). Separately, some evals lose 4-5 of 9 runs
+  mid-map at (3,700, 2,900, ~800) at ~36 s, killed moving up at ~1,200 u/s.
+* Reading: the goal field treats open air as flyable at any height (no gravity), so a run that is
+  far too low reads "1,500 u from the finish" and nothing rewards climbing on the last ramp seconds
+  earlier - the cannonball end-of-map deception class (CLAUDE.md: "free flight through open space").
+  Generic fixes on the table, none built: a gravity-aware progress coordinate (ballistic reach from
+  (position, velocity)), or searches rooted earlier on the policy's line with height/energy cells.
+  Next: the same failure read for every map still unsolved when its longer run ends, to see whether
+  "arrives too low at the end" is common enough to justify one generic fix.
+
+## 2026-12-01 19:15 UTC: NOTE - end-of-map failures: the finish is visible, a gravity rule cuts the map, and a field seed leak (fixed, seed rule 2)
+
+* The user asked whether the finish "glows" in the agent's view at the end of the maps stuck at 99%.
+  Rebuilt on the CPU with the simulator's point traces (64x32, 120x90 deg, 11,500 u range, the finish
+  read as the goal as --obs-potential-curtain does): yes, and the finish is the frame's strongest
+  potential signal on every map - but only in the last seconds: forsaken 4 s before the end (38 px,
+  z-score -3.0, above the image centre), inferno_b1 3 s (6 px, -5.8), and arcs, which FINISHES, only
+  1 s (126 px). Seeing the finish early is not what separates them; the long open-air last stretch is.
+* src_inferno_b1 stopped at the user's order at ~9.1B (same class as forsaken: 9/9 runs die at a kill
+  volume ~1,500-2,000 u short and ~420 u below the curtain, flat at ~99% for 4.7B steps); src_kairo_b2
+  held (not a near miss: farm median 30.7%). 5090 released, cap back to 0.60, daemon restarted.
+* A gravity-honest climb rule (goalfield gravity_dir v2: climbs only beside up-facing surfaces, not
+  walls or ceilings) was built and tested on synthetic grids, then baked for volcanic_lite on the CPU:
+  it cut the reachable set from 199,229 to 31,954 voxels (the start became unreachable) - surf routes
+  gain height from momentum (ramp launches, steep ramps) a position-only rule cannot see. REVERTED, not
+  committed. The velocity-aware version stays open.
+* The same comparison exposed a seed LEAK: on volcanic_lite BOTH fields read the policy's dead end
+  outside the finish doorway as 15-163 u from the finish. Seed rule 1 (box + max(0.75 cell, 20 u),
+  outward voxel snap) seeds up to 56 u past the hull reach, through the finish wall. Fixed in
+  mm/experts f4330bd1 (local): seed rule 2 seeds exactly the origins the finish test accepts (box +
+  standing hull, voxel centres inside only) for every finish, in every field signature (_s2), so
+  every cache re-bakes once. Rebuilt for volcanic_lite: reachable set unchanged (199,229), the dead
+  end now reads 651-787 u. Tests: test_goal_seed_exact.py (3) + 48 related pass. Among the never-
+  finished maps only nightway (0 u, already fixed by ZONE_RULE 2) and volcanic_lite (14 u) show the
+  leak signature (best point < 50 u with no finish); the next closest are 146 u and up.
+* Rollout: volcanic_lite (mmz1_x_volcanic_lite, stopped at 6.70B) re-runs from its checkpoint on
+  ext3_run.sh (md5 23ec7ab1, experts_fix4.bundle = f4330bd1) workers mmz2/mmz4, queues
+  ext_queue3.txt (volcanic first) then ext_queue2.txt; mmz3 (fix3, 55e962ca: button seeds already
+  exact) serves ext_queue2.txt; mmz1 (fix2) serves the old-code-safe ext_queue.txt.
+
+## 2026-12-01 20:15 UTC: RESULT - seed rule 2 unsticks surf_volcanic_lite: first finish 0.23B steps after the resume, DONE in 26 minutes
+
+* Same farm checkpoint (mmy3_volcanic_lite, 3.98B, 99.96% and 0 finishes; 2.7B more steps on the
+  leaking field in mmz1_x_volcanic_lite also gave 0 finishes), recipe v14 unchanged, resumed on
+  mm/experts f4330bd1 (seed rule 2: the finish seeds only the origins its test accepts) on one RTX
+  5080 (mmz4, Sweden, $0.33/h): first finish at 4.210B, evals 6, 7, 8 of 9 -> DONE at 4.512B
+  (0.43 h incl. the field re-bake). Best 37.21 s record clock vs 33.49 (1.11x). One seed, one map;
+  the before/after is the same checkpoint and recipe with only the field's seed changed.
+* Solved under the corrected rules: 35 of 82 (32 after the ZONE_RULE 2 correction + src_utopia +
+  floatstation_nosc (flagged: it flies under the map's anti-shortcut glass floor, 0.30x the human
+  record; needs an in-game check) + volcanic_lite).
+
+## 2026-12-01 20:30 UTC: NOTE - breakable walls count as broken (user's choice); texture was sealed in the simulator
+
+* surf_texture (longer-cap resume mmz3_x_texture, stopped at 5.59B): every run stops ~250 u short of
+  the finish box at the wall y ~1,952 (dmin 286 u, flat since the farm's 98.29%); a point trace from
+  the runs' best point toward the finish hits the world wall, and the passage is a func_breakable
+  (*3, x 1,968-2,088, y 1,952-1,984, z -2,560..-2,432; spawnflags 0 = broken by damage) that src/bsp.c
+  loaded as a permanent solid. The finish was unreachable in the simulator.
+* The user chose: a breakable the player can break counts as already broken (same approximation as
+  the button rule). mm/experts 493fc86c (local): src/bsp.c skips func_breakable unless spawnflags & 1
+  (trigger only) or material 7 (unbreakable glass); vision.breaks_open mirrors it (solid count, thin
+  panes, the surfability mesh); entity_tag appends _b1 on maps holding one, so only those rebuild
+  their caches. Tests test_breakable_open.py (3) + 15 related pass. Verified on texture's bsp: a
+  standing hull passes the breakable's opening at z -2,500 (the wall above it still stops at -2,440).
+* Farm maps with breakables: dedicated (trigger-only, unchanged), excessus (5, solved, kept), and
+  texture, gi_zelda_final, enterprise, skyscrapers_final (moved to ext_queue4.txt, new-code boxes
+  only: ext4_run.sh md5 ab0382e7, experts_fix5.bundle, 5th worker mmz5).
+
+## 2026-12-01 21:15 UTC: RESULT - surf_nightway solved once its field stopped leaking (ZONE_RULE 2)
+
+* Farm checkpoint mmy3_nightway (3.98B: "100%" progress and 0 finishes for 4B steps, the policy
+  flying to a crawlspace behind the button wall where the old field's seed sat), resumed on the
+  ZONE_RULE 2 code (mm/experts 55e962ca: connected button box, the field seeded on exactly the armed
+  origins) on one RTX 5080 (mmz3): first finish 4.129B, DONE 5.110B after 0.82 h (8/9). Best 25.78 s
+  record clock vs 24.19 (1.07x; a button map, times not comparable to records).
+* With volcanic_lite (seed rule 2), two of the farm's near misses were field defects, not skills.
+  Solved: 36 of 82.
+
+## 2026-12-01 23:00 UTC: NOTE - staged maps excluded (the user); re-solves on the corrected boxes; fl_wierd2 flagged
+
+* The user: "teleports mean staged map. We exclude staged maps for now from training at all."
+  surf_ut0pia excluded: three stages joined by teleports (destinations 1 = start, 2, 3); under race
+  rules any teleport touch fails, and on the ZONE_RULE 2 box the trainer's kill-aware check refused
+  it (the finish unreachable from the start without a teleport) - its old "solve" was the
+  through-wall box. Policy: a map the trainer refuses for that reason is staged -> excluded
+  (m100/excluded_maps.txt).
+* Re-solved on their corrected (connected) boxes, each within 12-31 minutes of resuming: bgc_final
+  (1.07B, best 18.83 s spawn clock), chess (2.87B, 18.14 s vs 17.99), kns (1.10B, 17.30 s vs 10.97 -
+  the through-wall line was 11.5 s), ph_18 (3.11B, 39.18 s spawn clock).
+* surf_fl_wierd2 from scratch: DONE at 0.38B in 0.3 h, but 3.3 s record clock vs an 18.25 s record
+  (0.18x); it has stage-style teleport destinations (part1, part2): likely a staged map whose stages
+  the agent skips. Flagged, not counted; exclusion put to the user.
+* Stopped as stuck with no simulator defect found (re-queued at the end): pyk_yougi (stalls ~10% in),
+  ph_nostalgija (presses on a world wall 1,500 u short). CORRECTION to the 22:18 event: their
+  func_train / multi_manager / func_wall_toggle counts are the maps' built-in timer displays (the
+  same prefab on 20+ maps), not route mechanics. lastdrop stopped: every run dives into a solid
+  block that doubles as a teleport-to-start trap beside the finish (the field reads 153 u there).
+* Solved: 40 of 81 in the pool (ut0pia out; floatstation_nosc flagged but counted; fl_wierd2 not).
+
+## 2026-12-02 10:05 UTC: RESULT - surf_vrx on the death-aware field: 48% -> 57% of the record's route, no finish
+
+* The field leaked through vrx's death floor: from the agent's death spot (the east ramp, 13.0 s
+  into the 27.2 s record) the race field's own route dives through two teleport sheets, runs under
+  the death floor at height -592 and comes back up into the finish tunnel; the record (dawsonn,
+  speedrun.eu demo 93676, ANALYSIS ONLY) instead goes down the east side, up the ladder (15.8-17.5 s)
+  and round the spiral, climbing ~2,600 u against that field. Under --race-kill-aware the record's
+  route only goes down (largest rise over any 1 s: 0 u; old field 1,009 u).
+* Same farm checkpoint (mmy6_vrx, 3.99B), same budget (to 10B), same card (RTX 5080): old field
+  (mmz3_x_vrx) 0 finishes, every eval stops at 13.1-13.2 s of the record's route; death-aware field
+  (mmz6_x_vrx, ext5 worker, extra switch --race-kill-aware 1) 0 finishes, every eval from the second
+  one on reaches 15.4-15.7 s (the agent now follows the record toward the ladder and dies just
+  before it, ~100 u too low over a death sheet). 4.8 h, $1.49.
+* Ladders: the simulator climbs them (PM_LadderMove port) but passes pitch 0 to the movement code
+  (src/env.c, "pitch is lidar-aim only"), so a climb is the game's level-view climb: 200 u/s facing
+  the ladder, 283 u/s at 45 degrees with W+D; the record looks 64 degrees up for 396 u/s. Not a
+  blocker for finishing; a fidelity gap for record times, not fixed.
+
+## 2026-12-02 09:05 UTC: NOTE - record-vs-field audit of the unsolved maps (the user's method)
+
+* The user: if a map we cannot pass has many completions (> ~100 on speedrun.eu), suspect our
+  simulator or field and examine the world record's demo. For 31 unsolved maps: completions, the
+  record and its demo (speedrun.eu /demos/<id>/download, parsed by tools/demo/parse_hldemo.py,
+  ANALYSIS ONLY), the record's route read on the race field as trained and on the death-aware
+  field (the largest climb against each), the field's own route from where that climb starts
+  (open air / death volumes / point-blocked steps), and how far along the record's route the
+  agent's latest eval gets. 24 maps done (scratchpad audit/, summary.py, shortcut.py); 3 rerunning
+  (enterprise, seasons, snow); 4 giants too big for the droplet (kairo_b2, inferno_b1, forsaken,
+  raphaello: 265-606M voxels).
+* Death-volume shortcuts (the death-aware field shortens the record's climb): vrx 2,643 -> 69 u,
+  grayway 2,777 -> 607, hamburglar_love 2,966 -> 1,705, ctm_inferno and downfloors_final late in
+  the route.
+* Thin-wall shortcuts (a step between free voxel centres crosses solid the 8 u lattice misses):
+  lastdrop (the field reads its finish 423 u away; the record flies 23,488), pyk_yougi, krs_bigman,
+  shortbox, grayway, sg_impossibru.
+* Open-air shortcuts (the field climbs where a player cannot): shortbox (up and over a wall),
+  abyss (1,568 u straight up), sg_impossibru, looping_tutorial (the record laps once more for
+  height), cityen_b2; "arrives too low" also on journey_cut (260 u under an opening), forsaken,
+  inferno_b1 and vrx's ladder approach. No fix exists; the largest open class.
+* Finish box stricter than the game: skyscrapers_final (157 completions): the record presses the
+  stop button through a 10 u wall (the engine's +use has no line-of-sight test); ZONE_RULE 2's box
+  left that side out.
+* Field agrees with the record (the failure is flying): ctm_guater-ran (340 completions), dup,
+  journey_cut, ph_restyle, ph_xd, one_day_awesome, ph_nostalgija, unitfarmer1.
+* Staged: sabaka_ebaka (166 completions) - the record teleports mid-route at 38.63 s; the trainer's
+  kill-aware check refused it at launch -> excluded (the user's staged-map rule). skids2 suspect
+  (a start teleport; the death-aware field cannot reach 59% of its record's route).
+* Retracted on the spot: the clip-brush hypothesis (only quicksand's field route crosses a
+  player-only clip, 2 steps).
+
+## 2026-12-02 11:40 UTC: NOTE - the user's three answers; mm/experts a1aea284 (death-aware default, thin-wall cut, ZONE_RULE 3)
+
+* The user chose: (1) the death-aware field for every remaining map; (2) build the thin-wall fix;
+  (3) the engine's button rule. All generic, same constants on every map.
+* (1) ext5 workers (queue lines may carry trainer switches) ran grayway and hamburglar_love with
+  --race-kill-aware 1 from their farm checkpoints.
+* (2) --race-wall-edges: every step between free voxel centres is traced exactly with the point
+  hull (new additive export surf_trace_steps) plus the player's occupancy sampled for clip
+  brushes; blocked steps are cut both ways (an int16 bit per direction). Tests: a 0.5 u sliver
+  between two centres disconnects the far side. surf_lastdrop: the record's climb against the
+  field 4,541 u (as trained) / 5,818 (death-aware alone) -> 16 u (death-aware + cut); the start's
+  distance 1,722 -> 21,431 u (the record flies 23,488).
+* (3) ZONE_RULE 3: a button finish is the player origin within 64 u of the button's absmin/absmax
+  (bounds + 1 u), from any side (new additive export surf_set_goal_radius, checked before every
+  other goal rule; zones.json use_box + use_radius; the field seeds exactly those origins; the
+  grader checks it). 64 button maps re-detected in staging, none degenerate (nearest spawn 159 u,
+  shortbox). The existing skyscrapers_final run never came within 64 u of the button: it needs
+  training under the rule, not a re-grade.
+* record_ckpt / beam_tas now mirror the kill mask of the shaping field (recordings of kill-aware
+  runs rendered the free-space field before).
+* Rollout: ext6 workers (experts_fix6.bundle, origin/mm/experts..a1aea284) take ext_queue6 (16 maps,
+  all with --race-kill-aware 1 --race-wall-edges 1; lastdrop, pyk_yougi, skyscrapers_final first)
+  as the five current boxes finish their maps (ext6_rotate.sh). Pack zone files stay rule 2 until
+  the rule-2 runs end; fixed-code boxes re-detect them on load.
+
+## 2026-12-02 11:45 UTC: RESULT - longer-cap pass, the night and the morning
+
+* Solved: surf_ph_xd (resumed from its 75% farm checkpoint; DONE in 0.68 h at 4.90B, 9/9; 26.12 s
+  record clock vs 28.19 - a button map, not comparable) and surf_unitfarmer1 (DONE in 0.81 h at
+  5.05B, 9/9; 37.30 s vs 36.22 = 1.03x). Both on the newest code (zone rule 2, seed rule 2,
+  breakables); the audit found their fields agree with the records. Solved: 50 of 81 (pool without
+  ut0pia and sabaka_ebaka; floatstation_nosc counted, fl_wierd2 not).
+* Capped at 10B with no finish: ctm_inferno (86.7%), one_day_awesome (36.3%), shortbox from scratch
+  (25.9%), looping_tutorial (85.5%), skyscrapers_final (100% of the old box's field, never within
+  64 u of the button), ctm_guater-ran (74.9%), vrx twice (above).
+* Lost: mmz2 and mmz3 (machines 137802 and 125509, one provider in Ontario) together at ~07:36 UTC
+  when the provider's public IP changed (70.48.115.94 -> 184.144.134.242; machine up 40 days); the
+  workers destroyed both after 30 min without ssh. dup lost 3.4 h of training (checkpoint on the
+  box), ph_xd 10 min; both requeued from their farm seeds. Not blocked (one incident).
+
+## 2026-12-02 20:15 UTC: NOTE - the game's view pitch (core ABI 10, --pitch-physics), the ladder glow, vrx's jump trap, grayway solved
+
+Code (mm/experts, local, NOT pushed): 0ebf419c ladder glow, 200c3454 the game's view pitch.
+
+* Ladder glow (`--obs-potential-ladders`, the user's suggestion): a potential-channel ray that
+  enters a ladder volume (func_ladder, or func_illusionary / func_water with skin
+  CONTENTS_LADDER) at or before its hit + one depth cell reads min(own sample, the best honest
+  field value over the climb region: box +-16 u sideways, +72 u above the top). Off is
+  bit-identical (constexpr); GPU parity on surf_seasons: triton = torch on 100% of pixels.
+* THE GAME'S VIEW PITCH (the user: "just do exactly like the real player does", after asking
+  about ladders several times). Our pm.c ports CS's PM_LadderMove / PM_WaterMove (they read the
+  full view direction) and the usercmd replay path always passed the pitch, but the TRAINING
+  step fed pm_tick pitch 0 and clamped the view to the lidar's [-70, 30]. Measured with the
+  seasons record's own usercmds (wr.frames.npz, analysis only) through surf_play_step: ladder
+  *50, 200 ticks, position error median 1.65 u / max 4.7 u with the record's pitch, median
+  88.8 u / max 290.5 u with pitch 0 (no climb: ends at z 320 instead of 586). Ladder *49:
+  the climb speed matches (391-393 u/s); the offset left is input reconstruction (a one-tick
+  earlier attach; the record ducks at the top and its demo button bits do not show it). The
+  record server sends rollangle 0 (movevars), so walk and air movement are pitch-free.
+  Fix: SurfEnvConfig.pitch_physics (ABI 9 -> 10); under it the training step and
+  surf_pm_step_single hand pm_tick -state pitch and clamp the view to +-89 (cl_pitchup /
+  cl_pitchdown); the absolute pitch command keeps its [-70, 30] scale and is mapped linearly
+  onto [-89, 89] in the core, so no z -> command tool changes. `train_fast --pitch-physics`
+  (restored on resume, no shape change); mirrored in record_ckpt, beam_tas, diversity_bench,
+  auto_spine -> explore_phase1 (explores pitch, meta key) -> ge_replay. Tests:
+  test_pitch_physics.py (14; e.g. pitch up 80 + W climbs at 231.7 u/s facing the ladder and
+  162.2 u/s facing away, the engine's "face up and move down ... by design"; the training step
+  equals surf_pm_step_usercmd bit for bit); view / search / explorer / tick / potential suites
+  265 passed, the 6 failures that also fail on the base remain. Gaps left to a real player
+  (control limits, not physics): pitch turn rate 1.02 deg/tick = 133 deg/s at 7.63 ms (the
+  record turns ~235 deg/s at *49), one decision per 30.7 ms.
+* surf_seasons, same farm checkpoint mmy2_seasons (3.99B) -> 10B:
+  - mmz12 fields only (kill-aware + wall-edges): CAP 9.95B, NULL (grader 79.3%), 0 climbs of
+    ladder *50 (touched in 10 of the last 54 greedy episodes; on it 276 ticks: facing it 1%,
+    forward 61%, jump 13%).
+  - mmz17 + glow: stopped at 6.32B (superseded), 0 climbs (108 ticks on it: facing 14%,
+    forward 15%, jump 39%).
+  - mmz18 + glow + the game's pitch: launched 19:29 UTC (Ryzen 7800X3D + RTX 5080, $0.31/h).
+* surf_grayway SOLVED (mmz14, kill-aware + wall-edges + ZONE_RULE 3): first finish 7.61B, 9/9,
+  best 30.48 s (record 24.92 s); the finishing line runs 55-57 u (median) off the record's and
+  presses THROUGH THE WALL 48-64 u from the record's own press point. 55 of 81 solved.
+* Capped at 10B, no finish: hamburglar_love (best 6.48%, dies within seconds of the start),
+  downfloors_final (best 29.5%, 14-16% of the record's route). Both: look inside.
+* surf_vrx (the user: "a very simple map ... we need it solved"). The death-aware run mmz6_x_vrx
+  (10B) follows the record's line to the kicker before the pit 1.3 s AHEAD of it (1,083-1,155
+  vs 904-988 u/s), then JUMPS at t 13.18 s (vz 732), flies up to (3268, -3654, -9), hits the
+  wall there (|v_h| 605 -> 61) and falls into the pit (dies at z ~ -500): 9 of 9. The record
+  does not jump: it flies low over the pit (z -336 to -415), lands on the ledge at the ladder's
+  foot (3000, -3819, -373) and climbs at 396 u/s looking up 64 deg (W+A). The run's field
+  (goalkcw_32, baked on the droplet) reads the record's route MONOTONE (7952 -> 7883 over the
+  pit -> 7760 foot -> 7572 mid-ladder -> 7371 top) but the jump's apex 7420: the field flies
+  through open air to the ladder top, so the jump pays 532 u and the death costs nothing.
+  gravity_dir does not remove it (apex 7420, foot 7886). Relaunch: `--death-charge 1
+  --death-charge-window 2` (Grzes 2017; the windowed, ratchet-consistent form of 2026-10-30:
+  a death takes back what the ratchet paid in its last 2 s) + glow + the game's pitch, from
+  mmz6_x_vrx's 10B checkpoint (source dir vrxz6: the same ckpt + both runs' auto archives,
+  because its spine path points into mmy6_vrx; the first relaunch failed on exactly that),
+  TARGET 16e9, worker mmz24 (renting: no RTX 5080 under the cap with a desktop CPU at 20:00).
+* The nine maps held for the credit floor are requeued (credit $41.8 at 18:50 UTC) on fix8 with
+  --race-kill-aware 1 --race-wall-edges 1 --obs-potential-ladders --pitch-physics; ladders on
+  journey_cut (1), quicksand (1), snow (2), cityen_b2 (2), shortbox (2), none on skids2, abyss,
+  sg_impossibru, raphaello; no water on any. journey_cut (mmz19) and quicksand (mmz21) running.
+
+## 2026-12-02 21:20 UTC: RESULT - surf_vrx SOLVED (death charge + the game's movement pitch), surf_krs_bigman SOLVED; 57 of 81; ABI 11 correction; round 3
+
+* surf_vrx (mmz24_x_vrx, from mmz6_x_vrx's 9.99B checkpoint via source dir vrxz6): DONE 0.67 h
+  after the relaunch with `--death-charge 1 --death-charge-window 2` + `--pitch-physics` (ABI 11)
+  + `--obs-potential-ladders` + kill-aware + wall-edges. First finish 10.59B, 9/9 three evals in a
+  row, best 28.85 s (record 27.2 s). The finishing runs no longer jump at the kicker, glide low
+  over the pit, climb the ladder from its foot (z -386 -> +21, ~180 ticks) and follow the
+  record's route to 22-27 u median (71-85 u 90th pct) to the button. The jump trap (the field
+  paid 7952 -> 7420 for a fatal launch) was the blocker; the death charge removed its payoff.
+* surf_krs_bigman (mmz25_x_krs_bigman, krs_bigmanR3 = mmz11_x_krs_bigman's 9.98B checkpoint,
+  its own switches kill-aware + wall-edges): DONE 0.2 h after the relaunch (8, 9, 9 of 9),
+  best 25.96 s (record 23.4 s). It had started finishing at 9.64B, just before its 10B cap.
+* CORRECTION to the 20:15 entry: ABI 10 opened the CAMERA to +-89 and resumed policies stared at
+  the sky (seasons median camera pitch +89, 77-84% of ticks >= 80 deg; journey_cut 57-59%;
+  seasons stopped reaching its ladder). ABI 11 (mm/experts 9b7389d2): the camera keeps [-70, 30]
+  and the movement code reads it mapped linearly onto the game's [-89, 89]
+  ((pitch + 20) * 89 / 50); test_pitch_physics.py rewritten (14 pass). seasons and journey_cut
+  restarted from their farm checkpoints on ABI 11; quicksand (camera median -22) was unaffected.
+* Launcher (mm/experts fd226785, 9f13a927): the pre-launch record gate gets 1800 s
+  (GATE_TIMEOUT) and the post-launch wait 2400 s (GATE_WAIT). Goal-field caches baked before
+  seed rule 2 (2026-12-01) are rebuilt inside the first recording on a fresh box, and on big maps
+  (src_yellow, src_forsaken) that outlasted the 420 s default ("timed out after 420s" on
+  record_ckpt), while small maps passed on the same box. src_inferno_b1 does not fit a 16 GB card
+  (OOM in its gate; it ran on an RTX 5090 before).
+* Round 3 (the user: "at least 60 maps solved"): ext9 workers (relative budget +4e9 per map),
+  queue = near-solved capped maps first (yellow, forsaken, seasons, ctm_inferno, dup,
+  looping_tutorial, ph_restyle, journey_cut, ...), then the held maps; one uniform switch set
+  (kill-aware, wall-edges, ladder glow, the game's movement pitch, death charge window 2 s) except
+  maps that already finish, which keep the settings they finish with (krs_bigman, yellow).
+
+## 2026-12-03 00:45 UTC: RESULT - src_yellow and ph_restyle SOLVED (59 of 81); the stale goal-field caches; dup's open-air trap under its button
+
+* surf_src_yellow (mmz30_x_yellow, yellowR3 at 9.99B, its own plain-field settings): DONE 0.91 h
+  after the relaunch (three evals >= 7/9), best 58.79 s (record 50.44 s).
+* surf_ph_restyle (mmz30_x_ph_restyle, ph_restyleR3 at 9.99B, round 3's switch set): DONE 1.26 h
+  after the relaunch, first finish 11.35B, 8/9, best 26.97 s (record 24.84 s); the finishing runs
+  follow the record's route at 45 u median. Neither the record nor the agent uses the map's 10
+  ladders: this solve came from the death charge / death-aware / thin-wall fields and the steps.
+* seasons (mmz25, + death charge): CAP at 7.91B, 79%, never reached ladder *50 (route reached
+  30.5-30.9 s of the record's 83 s; the no-death-charge runs reached 31.3-33.6 s); requeued without
+  the death charge (mmz28, launched 00:14 UTC).
+* surf_dup (mmz28, round 3 switches): CAP at 13.91B, 84% -> 98.3% of d0, no finish. The runs arrive
+  directly UNDER the end button (x 668-749, y 1099-1218, z -635; the button's use box z -229..-163,
+  the record presses it at z -192) and wander there until the episode ends: the field reads the
+  open air between that floor and the button as a 430 u path. A ladder (x -160..-64, y 2244, z
+  -648..-288) climbs from that floor; the agent passes it at ~230 u and never touches it (its glow
+  value 1024 > the ~430 the field gives the floor under the button). The open-air class again; the
+  death charge cannot act (no death).
+* STALE CACHES: every goal_32 / goalc_32 in maps100/pack predates seed rule 2 (2026-12-01; the
+  cache signature now ends in "_s2"), so the first recording on a fresh box rebakes them. Small maps
+  pass; big ones do not fit any launch limit: src_yellow 25 min for both fields on a 9950X3D + 5080;
+  src_inferno_b1's corner-cut field alone 2,506 s on a 9700X + 5090. Fresh _s2 caches baked on the
+  boxes were copied back into the pack (yellow, inferno_b1; forsaken baking). The big maps (giants
+  inferno_b1 / kairo_b2 on the approved RTX 5090, forsaken, raphaello) run round 3 WITHOUT
+  --race-kill-aware / --race-wall-edges (a kill-aware + thin-wall bake of a giant outlasts every
+  limit): death charge + the game's movement pitch + ladder glow on their own fields.
+
+## 2026-12-03 04:15 UTC: RESULT - surf_enterprise SOLVED: 60 of 80 (the user's goal "at least 60 maps solved")
+
+* surf_enterprise (mmz30, enterpriseR3 at 9.99B, round 3's switch set: kill-aware, wall-edges,
+  ladder glow, the game's movement pitch, death charge window 2 s): DONE 1.36 h after the relaunch
+  (39% -> finishing), first finish 11.43B, 7-9 of 9 per eval, best 47.02 s (record 42.27 s). The
+  finishing runs follow the record's route (56-63 u median, ~270 u 90th pct); neither the record
+  nor the agent uses its 4 ladders.
+* The pool is 80 counted maps since the user dropped surf_looping_tutorial (2026-12-03: "the same
+  type of map as za_loop, which didn't work with our recipe"); ut0pia and sabaka_ebaka stay excluded.
+* Round 3 so far (since 2026-12-02 20:40 UTC): krs_bigman, vrx, yellow, ph_restyle, enterprise
+  solved (55 -> 60 with grayway earlier that evening). Not solved this round: seasons (twice;
+  reaches ladder *50 in 18% of runs without the death charge, never climbs: look-up + W + no jump
+  never coincide), dup (98.3%: the open-air trap under its end button), ctm_inferno and
+  ctm_guater-ran (worse under the round-3 settings), looping_tutorial (dropped), journey_cut
+  (stopped), quicksand (stopped). Running: forsaken (approaches ~500 u higher than before, still
+  ~800 u under the curtain), inferno_b1 (RTX 4090), abyss (51 -> 68%), one_day_awesome.
+
+## 2026-12-03 09:00 UTC: RESULT - surf_snow SOLVED by climbing its ladder (61 of 80): the first solve the game's movement pitch delivered
+
+* surf_snow (mmz28, from the farm checkpoint mmy1_snow at 3.99B, round 3's switch set incl.
+  --pitch-physics ABI 11 + --obs-potential-ladders): 12% (its best ever) -> DONE 1.84 h after the
+  launch, first finish 5.95B, 9/9 three evals in a row, best 33.57 s (record 29.76 s listed, 32.65 s
+  in the demo file). The finishing runs CLIMB the record's ladder (x -2960..-2880, y 1432..1440, z
+  -96..544): the record 155 ticks and +579 u, the agent ~220 ticks and +589-595 u. Elsewhere the
+  agent's line differs from the record's (540 u median, ~1,870 u 90th pct) and is slower (34.4-36.1
+  s), not a shortcut.
+* Not solved, stopped or skipped since the 04:15 entry: inferno_b1 (RTX 4090, 99.3%, cap 13.09B),
+  forsaken (99.3%, cap 11.83B), abyss (51 -> 68.6%, cap), cityen_b2 30%, one_day_awesome 27%,
+  downfloors_final 28%, shortbox 26% (caps); sg_impossibru stopped (0.00% for 2B steps under the
+  kill-aware field, though its start is connected: 4,615 u); skids2 refused at launch (the
+  kill-aware graph disconnects its start: staged-like, as ut0pia / sabaka_ebaka); kairo_b2 skipped
+  (stale giant fields, median 31%). Running: hamburglar_love, quicksand, ctm_inferno; queued:
+  journey_cut, raphaello.
+
+## 2026-12-03 10:45 UTC: RESULT - surf_journey_cut SOLVED by a recovery ladder (62 of 80)
+
+* surf_journey_cut (mmz28, from the farm checkpoint mmy2_journey_cut at 4.0B, round 3's switch
+  set): 41% (previous best) -> 55% -> DONE 1.72 h after the launch, first finish 6.11B, 8/9 three
+  evals in a row, best 28.08 s (record 14.43 s). The audit had it arriving ~260 u under an opening;
+  the finishing runs now climb the map's ladder (index 0, 87-100 ticks, +258-291 u) at that point
+  and reach the end button (the record, 16.6 s in its demo file, never touches the ladder: it
+  arrives high enough). Route otherwise within ~100 u (median) of the record's. The second solve
+  the game's movement pitch delivered (after snow), here as a recovery from the arrives-too-low
+  failure.
+* Also capped since: hamburglar_love (6.5%), quicksand (19.6%). Running: ctm_inferno (~72%
+  plateau), raphaello (launching). The queue is empty; the round ends with these two.
+
+## 2026-12-03 19:15 UTC: NOTE - round 3 winds down; hamburglar_love on a 20B run from scratch (the user's request)
+
+* surf_src_raphaello: 37% (v14 best) -> mmz32 (round 3, its own fields + death charge + pitch +
+  glow) 65.1% at 7.90B, still climbing -> continued +4e9 on an RTX 5090 (mmz42, $0.589/h; no 5080
+  passed for 2.5 h): best 69.71% at 9.25B, then regressed to ~37% and capped at 11.89B, no finish.
+* Capped without a finish since 10:45: ctm_inferno (the 72% plateau of the kill-aware field again),
+  quicksand 19.6%, hamburglar_love (round 3 resume) 6.5%.
+* surf_hamburglar_love, the user (2026-12-03): "one of the hardest maps ... put it on train for long
+  time (like princessburglar, like 20B)". Diagnosis first: the record crosses the opening half-pipe
+  north (y ~2,800 -> 3,500 in ~1.5 s) and exits; every earlier run (to 13.9B) dropped into the
+  half-pipe's south end and surfed across it at y ~2,700 for 15 s, or died within 3.4 s. In the plain
+  field the record's route then climbs a ~1,000 u barrier after its first drop (d 20,893 -> 21,883),
+  and the kill-aware field puts the start 4,195 u further away (27,193 vs 22,998: the plain field's
+  death shortcut). Run mmz41_x_hamburglar_love: FROM SCRATCH, TARGET 20e9, round 3's switch set,
+  RTX 5080 $0.23/h, launched 11:19 UTC. By 5.2B it crosses the half-pipe like the record (max y
+  ~3,580 at 5.5 s) and dies 15-19 s in, much deeper (z ~1,060); best 10.02% of the kill-aware d0,
+  flat from 1B to 10.1B so far.
+* Scoreboard: 62 of 80 (pool 83 - ut0pia, sabaka_ebaka, looping_tutorial); skids2 refused at
+  launch under the kill-aware field (staged-like), not excluded.
+
+## 2026-12-03 21:35 UTC: PLAN - record attempts on solved maps: long consolidation vs the expert loop (surf_src_jive)
+
+* The user (2026-12-03, after the 13.54B stop of hamburglar_love): "I think we stop here. Next, we
+  want to try to break world record on the maps that are done. We have 2 options: consolidation run
+  (reduce lr etc) and expert loop. I want you to ablate one vs another on some map." The solve phase
+  ends at 62 of 80. hamburglar_love's 20B run from scratch (mmz41) stopped at 13.54B: flat at ~9.5%
+  from 1B on, best 10.02%, 0 finishes (ckpt md5 d378356c, ~/ar_m2/runs/experts/mmz41_x_hamburglar_love).
+* Map: surf_src_jive - a touch-trigger finish (times comparable to the record), record 33.55 s
+  (49 records on speedrun.eu); no ladders, water or breakables. Seed of BOTH arms: the consolidation
+  teacher mmd2_c_jive/teacher.pt (raw weights, md5 f7c0e237, step 1,272,971,264; its consolidation
+  eval 18/18, best 36.26 s, median 36.49 s on the record clock = 1.081x / 1.088x the record).
+* Arm A, LONG CONSOLIDATION (mmz41_cons_jive; RTX 5080 + Core Ultra 9 285, $0.23/h): the
+  consolidation pass's recipe stretched from 0.5B to 5B steps - a resume with the v14 tokens plus
+  --lr 3e-4 --lr-final 3e-5 --ent 0.005 --ent-final 0.001 --anneal-start 1272971264 --eval-ema 1.5e8
+  --auto-spine-delay 1e15 (no search); the trainer's greedy + ema0 evals every 75M steps. ~355k
+  steps/s, so ~3.9 h.
+* Arm B, EXPERT LOOP (wrb_loop_jive; RTX 5080 + Core Ultra 7 265K, $0.269/h): tools/exit_local.py
+  from the same teacher with the farm's stage-2 loop flags (latebra's, 2026-11-27) except --rounds
+  20 --deadline-h 4: per round 4 beam_tas waves of 4096 envs (keep 16 fastest, own spawn per wave),
+  plan_to_bc, 3e8 steps of PPO + BC (coef 0.5) with spawns along the planner's lines, 3 x 9 gate
+  episodes per side on shared spawns, gate rule expected (DNF 180 s), lr 3e-4 halving after 3
+  rejections. NOTE: the training rounds inherit the teacher's own anneal from its config (lr_final
+  3e-5, anneal_start 772.8M), so round 0 trains at lr ~1.3e-4 -> 3e-5 and ent ~0.0025 -> 0.001, not
+  at a constant 3e-4 (latebra's seed had no anneal in its config).
+* Budget: ~4 h wall-clock per arm on one RTX 5080 each (same card; the CPUs differ: throughput
+  reported). Watchdog with harvest specs on both boxes.
+* Verdict, fixed before any result: wr_eval.py on one box - the teacher, A's final raw and ema0
+  weights and B's best_mean.pt (its last accepted policy; the teacher if none) flown greedily on
+  their exact weights, 36 episodes each (spawn seeds 1-4 x 9, the same for all), graded by score.py
+  (finish hull, record clock). A's deliverable = the better of raw / ema0 (more finishes, then the
+  lower median). PRIMARY: median record-clock time of the finishers, with the finish count.
+  Secondary: the best record-clock time (under 33.55 s = the record beaten IN SIM only - a game
+  replay comes before any claim), the time course (A's evals; B's gate evals), and B's fastest
+  search lines (open-loop, tool-assisted: reported apart, never as the policy's time).
+* Started: A's trainer 21:19 UTC (the record gates rebaked jive's goal fields for seed rule 2: the
+  pack's were older; the new goal_32 c097c23a / goalc_32 82846be8 went to box B and maps100/pack);
+  B's driver 21:30 UTC. The teacher's baseline on the current code (box B, wr_eval): 34/36 finish,
+  best 36.049 s, median 36.467 s record clock (2 DNFs; the old-field consolidation eval was 18/18).
+  A's first evals after the lr re-warm to 3e-4: greedy medians 39.9 -> 38.8 s, ema0 37.7-38.1 s
+  (slower than the teacher, as the 0.5B consolidation's own lr-3e-4 weights were: its "orig").
+
+## 2026-12-03 22:05 UTC: NOTE - record ablation: arm B restarted with the polishing loop settings (B2)
+
+* B1 (the farm's stage-2 loop flags, as planned in 86ea8960): round 0's planner found lines 0.6-1.1 s
+  faster than the greedy from each wave's spawn (best 36.563 s spawn clock vs greedy 37.14-37.74 s),
+  but the trained policy fell from the teacher's 27/27 (expected 37.60 s) to 17/27, best 47.83 s,
+  mean 52.00 s (expected 99.41 s, DNF 180 s): gate rejected - latebra's wreck again (2026-11-27). The
+  training itself looked healthy (kl 0.02-0.04, ev 0.98) and the BC fit reached head-acc 0.999 /
+  joint-acc 0.997 on the round's 57 lines. Two settings of that flag set came from za_loop's loop
+  (zlEXIT1), whose seed was an un-polished lr-3e-4 policy: --lr 3e-4 (here 1.3e-4 -> 3e-5, through the
+  teacher's inherited anneal) and --bc-coef-final 0.5 (the BC term never decays). The loop that
+  polished princessburglar (pbEXIT2, 9/9 at 62.89 s, search line 60.07 s) ran --lr 3e-5 with BC
+  0.5 -> 0 over each round, and skate_laby's loop was accepted again only at lr 5e-5 / 2.5e-5.
+* B1 stopped at 21:58 UTC in round 1 (box B, 28 min used). B2 = wrb_loop2_jive, the same command
+  with --lr 3e-5 (no --lr-halve-after) and no --bc-coef-final override (BC 0.5 -> 0), from the same
+  teacher. Budget: box B trains at 303k steps/s against box A's 396k (Core Ultra 7 265 vs Ultra 9
+  285), so B2 gets --deadline-h 4.6 (--round-h 0.45) = A's ~3.5 h of training in equal compute.
+  The verdict rule is unchanged. A deviation from the plan, made after one round, recorded as such;
+  B1's round 0 is reported with the result.
+
+## 2026-12-03 22:30 UTC: NOTE - why the expert loop wrecks v14 experts: its training step drops the novelty schedule (B3)
+
+* B2 (polishing settings: lr 3e-5, BC 0.5 -> 0) round 0, same planner lines as B1 (36.563 s): the
+  trained policy finished 0/27 (gate rejected, expected 180.0 vs 37.6 s). Inside the round the
+  training episodes' win rate fell 89% -> 11% and the stall-kill share rose 1% -> 29%: the policy
+  learned to stop making progress. A lower learning rate made it WORSE than B1 (17/27), so the
+  step size was not the cause.
+* ROOT CAUSE: tools/exit_local.py trains each round with a bare resume (the loop's own flags plus
+  --extra). The recipe v14 tokens --int-coef-progress 2.5:0.25:0.1 and --int-share-max 0.25 are
+  launch-only: they are not in the checkpoint's config, so the round restored --int-coef 2.5 and
+  paid novelty at the raw 2.5 (x1.5 under --unstuck, whose count decays kept refreshing it): 80-850
+  novelty per episode against arm A's 9-10 (A runs the full v14 line: coefficient 0.25, share cap
+  m <= 1). A config diff of A's trainer and the loop's round (run.json) shows no other reward
+  difference besides the loop's intended ones (BC, spine spawns, respawn machinery off, demo
+  success bonus 0, lr) and --demo-rehearse 0.25 (a spine-curriculum term the loop replaces).
+  This also explains latebra's loop (2026-11-27, a v14 expert: 12/27 -> 0/27) and likely mmx_E1's;
+  the loop's successful runs (skate_laby, pbEXIT2, zlEXIT1) predate v14's novelty schedule.
+* B3 = wrb_loop3_jive (22:22 UTC): B2 + "--int-coef-progress 2.5:0.25:0.1 --int-share-max 0.25" in
+  --extra (the trainer restores the coefficient 0.25 from the checkpoint; the loop's training has no
+  greedy evals to move it). Budget 4.6 h (equal compute), verdict rule unchanged. Generic fix for
+  later: exit_local should pass the seed run's own launch tokens (minus the loop's overrides), not a
+  bare resume.
+
+## 2026-12-04 03:00 UTC: RESULT - record attempts, long consolidation vs the expert loop on surf_src_jive: the (fixed) expert loop wins; the record is not broken
+
+* Final shared evaluation (wr_eval.py on box B: 36 exact-weight greedy episodes each, spawn seeds
+  1-4 x 9, score.py on the finish hull, RECORD clock; the teacher's and A's rows are identical on
+  box A, so the two boxes evaluate alike). Record 33.55 s.
+
+  | policy                                       | finishes | best s | median s | mean s |
+  | teacher (consolidated, mmd2_c_jive)          | 34/36    | 36.049 | 36.467   | 36.432 |
+  | A long consolidation, final raw (deliverable)| 35/36    | 35.213 | 35.512   | 35.531 |
+  | A long consolidation, final ema0             | 35/36    | 35.550 | 35.888   | 35.900 |
+  | B expert loop, best_mean = round 8 (deliv.)  | 36/36    | 34.922 | 35.194   | 35.242 |
+  | B best.pt (round 6's challenger, rejected)   | 36/36    | 34.569 | 35.171   | 35.148 |
+  | B round 1 (accepted)                         | 33/36    | 35.359 | 35.903   | 35.888 |
+  | B round 3 (accepted)                         | 36/36    | 35.060 | 35.562   | 35.650 |
+
+* VERDICT (the rule of 86ea8960): B, the expert loop - more finishes (36 vs 35 of 36) and a
+  0.32 s lower median (35.194 vs 35.512). Against the teacher: B -1.27 s median (-3.5%), A -0.96 s
+  (-2.6%). The record is NOT broken: the best policy run is 34.569 s (B best.pt, +1.02 s), the
+  best search line 34.216 s (open-loop, rounds 10-11, +0.67 s; tool-assisted, not the policy's).
+* Time course (36-episode medians): A raw/ema0 at +1B (0.7 h) 38.46/37.44, +2B 37.75/36.61, +3B
+  35.90 (33/36)/35.78, +4B 36.04/35.98, +5B (3.4 h) 35.51/35.89 - the lr re-warm to 3e-4 cost
+  ~2 s first and the gain came below lr ~1e-4. B: accepted rounds 1 (0.67 h) 35.90 (33/36), 3
+  (1.3 h) 35.56 (36/36), 8 (2.6 h) 35.19 (36/36); rounds 9-12 rejected (plateau); planner best
+  per round 36.56, 36.62, 35.97, 35.97, 35.59, 35.70, 35.58, 35.67, 35.64, 35.43, 35.36, 35.36,
+  35.38 s spawn clock (record clock 35.43 -> 34.22).
+* Budget: A 5.0e9 steps in 3.4 h (411.7k steps/s, RTX 5080 + Core Ultra 9 285, $0.23/h); B3 13
+  rounds in 4.24 h (RTX 5080 + Core Ultra 7 265, 303-315k steps/s, $0.269/h): per round 4 planner
+  waves (~2.1 min), 3e8 PPO+BC steps (~14.7 min), 6 x 9 gate episodes (~2.5 min); compute within
+  ~5% of A's. Whole ablation incl. B1/B2 (0.9 h of box B), a France box that failed readiness and
+  the evaluations: credit $17.15 -> $14.84 ($2.31). Both boxes released 00:53 / 02:46 UTC.
+* The gate is the loop's weak point: 10 of 13 rounds rejected, 8 of them on 1-3 DNFs in 27 episodes
+  (DNF = 180 s), while round 6's rejected challenger (24/27 at its gate) finishes 36/36 here with
+  the fastest single run. Small samples of rare DNFs decide the gate.
+* Caveats: one map, one run per arm (the rule), times in sim only (a game replay comes before any
+  record claim). B ran only after the fix of 00ea3bb6 (the loop's training step dropped v14's
+  novelty schedule; B1/B2 wrecked the policy for that reason).
+* Files: ~/ar_m2/runs/wrab/mmz41 (A_final.pt md5 05b9e14a, A_end.tgz with every eval), ~/ar_m2/
+  runs/wrab/wrb (B_best_mean.pt md5 3b562ee6, B_best.pt 1d2a314f, B_end.tgz: loop logs, summary,
+  gate evals, best lines, wr_eval files); operator files in the session scratchpad wrab/.
+
+## 2026-12-04 04:30 UTC: PLAN - generalisation, step 1+2: one student distilled from the per-map teachers, 9 maps held out (mm/gen)
+
+* The user (2026-12-04), after the record ablation: "let's move to generalization problem ... train
+  one policy that covers all the maps in supervised manner ... using the dagger method ... see how it
+  performs on the maps on which it is trained. Next step would be to leave a few maps ... easy maps,
+  maybe even blue 200 or blue 100 ... the map that I created ... left turn ... and see how the agent ...
+  performs on the maps that it's never seen. If the performance is not good, try search ... If search
+  doesn't work ... shape the observation space and the action space, given that we are no longer in
+  the reinforcement learning paradigm". Steps 1 and 2 share ONE run: train on every map with a teacher
+  except the held-out set; the held-out maps are evaluated at every eval and never trained on.
+* Teachers (76 maps have one): 59 consolidation teachers (cons pass 1: 12, cons2: 47) + 17 later
+  solves (raw RL checkpoints) + mmg_S1c's weight average for the dev maps. All share one network
+  (emb 512, hidden 448, SimBa, keys-hold, absolute velocity view, potential channel norm, 7.63 ms,
+  act_every 4, 64x32). The student trains on the CLASSIC v14 field (no kill-aware, no wall-edge cut,
+  no ladder glow, no movement pitch): 65 teachers trained on it; the 11 trained on the kill-aware field
+  (enterprise, grayway, journey_cut, krs_bigman, lastdrop, ph_nostalgija, ph_restyle, pyk_yougi,
+  skyscrapers_final, snow, vrx) are SET ASIDE (one field kind per run; per-map field settings do not
+  exist yet), with src_utopia (giant grid) and the flagged ut0pia / fl_wierd2 / desert_city /
+  floatstation_nosc. Training maps: 57 farm/expert maps + 6 dev maps (cannonball, celestial,
+  sidistic, petrus_lite, princessburglar_b26, unitfarmer2; teacher mmg_S1c ema0) = 63.
+* Held out (never trained): the user's surf_left_turn, _wall, _wall_sym, _curve; surf_edgeflow_blue100
+  and surf_edgeflow_blue200; surf_one_wave, surf_zinho, surf_bom (easy farm maps with teachers and a
+  known RL cost: first finish 0.23-0.38B, DONE <= 0.6B from scratch).
+* Teacher qualification on the run's own code before the launch (current mm/experts code: seed rule
+  2 fields and zone rule 3 rebuild every cache): each teacher flown on its map, 9 greedy episodes on
+  its exact weights (raw RL checkpoints also on their weight average 0; the better is the teacher); a
+  map trains only if its teacher finishes >= 6/9 - the rule fixed here. This is also each map's
+  reference for the student's retention.
+* Student: train_fast --maps (box.py launch --multimap, recipe v14, 32 envs per map) from scratch with
+  --distill <map>=<teacher> for every map (pure distillation, --distill-rl 0), --distill-drive 0.5 ->
+  0 over 1e9 steps (the teachers fly half of each map's envs at first), --auto-spine-delay 1e15 (no
+  search), --eval-ema 3e8, --eval-greedy-only, --heldout-maps (the 9), per-map --maxvel (3500; the dev
+  maps mmg_S1c's own, blue100/blue200 4000). Budget: up to 1e10 steps on one RTX 5090 (the user OK'd
+  up to $0.70/h for this run), stopped earlier when the training maps plateau.
+* Read-out: (1) retention = training maps the student finishes (>= 2 of its last 3 evals, and a
+  final 18-episode exact-weight test per map) against each teacher's qualification score;
+  (2) zero-shot = finishes and best progress on the 9 held-out maps, against mmg_S1c's zero-shot
+  where measured (blue100 9/9 near transfer; the left-turn maps 0) and against RL from scratch on
+  one_wave / zinho / bom. Then step 3 (test-time search on the held-out maps) per the user.
+* Code: branch mm/gen (local; = mm/experts 9f13a927 + the config 9722b1f1), deployed by bundle;
+  maps tarball gen_maps.tar.gz (72 maps, 640 MB); scripts in the session scratchpad gen/.
+
+## 2026-12-04 16:30 UTC: LAUNCH - gen1_s1 (generalisation step 1+2): 48 training maps after the teacher check; deviations from the PLAN
+
+* Box: vast 64073955, one RTX 5090 + Ryzen 9 9950X (16 cores), 60 GB RAM, $0.676/h (the user's cap
+  for this run $0.70), Ukraine. The first offer (machine 9910, Japan, $0.617/h) was still pulling
+  the image at 330 s: blocklisted and destroyed by box.py.
+* Artifacts: the 72 maps' caches rebuilt on the run's code (seed rule 2, zone rule 3). Eight bakes
+  at once ran the 32 GB card out of memory on 9 big maps (cannonball, celestial, sidistic,
+  petrus_lite, princessburglar_b26, src_petrus, volcanic, saturday, unitfarmer1); rebaked 2 at a
+  time (100 min, all built). The pack lacked the hand-labelled zones.json of surf_left_turn_wall,
+  _wall_sym and _curve (held out); pushed from the paytest stage (md5 equal, bsp md5 equal).
+* Teacher check (the PLAN's rule, fixed in advance: a map trains only if its teacher finishes >= 6
+  of 9 greedy episodes on this code; seed 1): 48 of 63 kept, 30 of them 9/9. None of the 12 raw RL
+  teachers carries a weight average (record_ckpt --ema 0 refused), so every teacher is its raw
+  weights. DROPPED (15): airstyle, budna, d, excav_final, floatstation, gordonsway, hopee_v2,
+  lastway, mini, ph_18, ph_xd, sandhog, very_nice (0/9 each), nightway and src_yellow (1/9).
+  Cause, measured on the recordings with the map's own no-corner-cut field: the teachers still fly
+  the map and stop at its end - airstyle 9/9 die after ~23 s at 98.5-98.8% of the spawn's geodesic
+  distance, surf_d 9/9 run out the 230 s clock at 99.4% - and every one of the five maps inspected
+  has its finish rebuilt under zone rule 3 (a func_button box padded 192 u). The teachers predate
+  the rule and miss the new finish; a map whose finish moved is not a student question.
+* Deviation 1 - held-out maps: --heldout-maps is refused beside the recipe's --eval-parallel 1 (a
+  held-out map's eval core is 1 env wide). The 9 held-out maps are scored apart, as mmds_1 did:
+  zs_box.sh on the box, record_ckpt, 9 greedy episodes from the map start, seed 1, the map's own
+  --maxvel (blue100/blue200 4000, the rest 3500); a ckpt_latest snapshot every 3e8 steps (raw) and
+  every numbered checkpoint (--ckpt-every 1e9) and the final one (raw and ema0); 2 recorders x 2
+  threads while the trainer runs. Finish = the run's finish box (as the trainer and the teacher
+  check count it); progress = the share of the spawn's geodesic distance covered (diagnostic).
+* Deviation 2 - a false refusal fixed: --distill's semantic check refused 46 of the 48 teachers on
+  obs_potential_d0 (the re-baked fields moved each map's start distance by 0.03-4%), a value the
+  --obs-potential norm channel does not use (vision.LidarPotential.from_cfg: norm and rel carry no
+  scale). mm/gen 7abdd9b0: the check skips obs_potential_d0 under norm / rel (abs / logabs still
+  compare it; a mode change is still named); tests/python/test_distill.py extended, 4 passed
+  locally; 0 mismatches on all 48 teachers afterwards. Nothing the network sees changed.
+* Launch: gen1_s1, trainer up 16:13 UTC, record gate passed 16:27 UTC. box.py launch --multimap
+  (recipe v14, 48 maps, 1536 envs, --adv-norm-per-map 1, --ckpt-every 1e9) --steps 1e10
+  --record-every 3e8 -- --distill <48 map=teacher pairs> --distill-drive 0.5 --distill-drive-steps
+  1e9 --auto-spine-delay 1e15 --eval-ema 3e8 --eval-greedy-only (defaults: --distill-rl 0 = pure
+  distillation, --distill-vcoef 0.5). Watchdog: daemon registration with harvest spec; a keeper
+  extends the deadline 2 h at a time while the trainer lives and credit > $13.
+* First numbers (78M steps): 90-92k steps/s with the GPU at ~20% (the 48 map slots are stepped one
+  after another on the CPU), so 1e10 steps would take ~31 h; distill/agree 0.60, distill/kl 0.81,
+  teacher drive 0.47. Credit $37.65 at 16:28 UTC.
+
+## 2026-12-04 17:20 UTC: CORRECTION - gen1_s1 restarted: --record-every is per map on a --maps run
+
+* The 16:27 launch passed --record-every 3e8 meaning one eval per 3e8 fleet steps, but a --maps run
+  evaluates every map at that rate in its OWN steps (train_fast REC_EVERY_G = --record-every x the
+  map count): 3e8 x 48 = 1.44e10 fleet steps, i.e. no greedy eval of the training maps in the whole
+  1e10 run - and the recipe's eval-fed parts (the greedy-line spawn pool, the unstuck detector's
+  readings) would never refresh. Seen at 345M steps (no second traj file); stopped and set aside
+  (box runs/gen1_s1_rec48, zs_rec48; its one zero-shot pass at 302M: 0/81, best field share 7-41%).
+* Relaunched 17:03 UTC (record gate passed 17:17), everything else identical, RECORD_EVERY=6.25e6
+  per map = one eval of all 48 maps per 3e8 fleet steps (mmds_1 used 37.5e6 x 7 maps = 2.6e8). The
+  unstuck patience is counted in steps, so it is unchanged; it gets more readings. Throughput after
+  the first launch's gate: ~122k steps/s, so 1e10 is ~23 h.
+
+## 2026-12-04 19:00 UTC: NOTE - gen1_s1 at 0.9B: the same-size student does not fit 41 teachers on 48 maps (distillation gap plateaus ~12x above the 7-map run)
+
+* Evals (one greedy eval of all 48 maps per 3e8 steps, 9 episodes each): 0.30B 1 map finishes
+  (excessus 5/9), 0.60B 2 maps (excessus 8/9, ph_ramp 1/9), 0.90B 2 maps; 9 of 432 episodes against
+  the teachers' 408. Held out: 0/81 at 0.30B and 0.61B (best field share 5-49%).
+* The distillation terms, gen1_s1 vs mmds_1 (7 maps, ONE teacher, the same network, n_steps 128,
+  16 minibatches, 4 epochs, lr 3e-4) at the same TOTAL steps: kl_cat 0.51 vs 0.04, kl_view 1.58 vs
+  0.08, agree 0.70 vs 0.85 at 0.9B; gen1_s1's kl_cat went 0.56 / 0.52 / 0.51 at 0.3 / 0.6 / 0.9B (a
+  plateau). Per map steps do not explain it: mmds_1 reached kl_cat 0.10 at 0.1B (~49k gradient
+  steps, 14M steps per map); gen1_s1 has had ~293k gradient steps and 19M steps per map.
+* Most of kl_view is a structural floor, not a mean error: the student's view sigma is ONE global
+  parameter (log_std yaw -2.24, pitch -0.95) while the 41 teachers' range from -3.29 to -2.10 (yaw)
+  and -2.99 to -0.69 (pitch); for a typical teacher the sigma mismatch alone is ~1.2 nats with the
+  means exactly matched. kl_cat has no such floor, and it is ~12x the 7-map level.
+* Reading: one network of the teachers' size interferes across 41 different teachers (the 6 maps
+  taught by mmg_S1c, as in mmds_1, are several times worse than there too). Not a verdict yet: the
+  teachers stopped driving at 1e9, and finishes are what decide. The obvious next arm is a WIDER
+  student, which needs the teachers built in their own networks (--distill strict-loads them into
+  the student's) - code work, not built.
+
+## 2026-12-04 20:10 UTC: PLAN - gen1 fit series (the user: "try wider student or experiment with input encoding... experiment autonomously until it works"): arm 1 = a 2x-wide student
+
+* Baseline (control): gen1_s1, stopped at ~1.25B and kept as runs/gen1_base (box) / ~/ar_m2/runs/
+  gen/gen1_base: training-map finishes 5 / 9 / 9 / 20 of 432 and kl_cat 0.564 / 0.521 / 0.514 /
+  0.497, agree 0.679 / 0.695 / 0.704 / 0.715 at 0.3 / 0.6 / 0.9 / 1.2B; held out 0/81 at every pass.
+* "Works" (fixed here): the student finishes >= 80% of its training maps (>= 39 of 48) in >= 2 of
+  its last 3 greedy evals. Then step 2 (zero-shot) is read on that student.
+* Arm 1, gen1_w2: the gen1_s1 line unchanged plus --emb 1024 --hidden 896 --conv-mult 2 (mmw_W2's
+  2x-wide net, x3.98 weights); the teachers are built in their own (default-size) networks (mm/gen
+  583ebd41 + test fix 4f3ef36d; trainer smokes on the box). Same box, same 48 maps, same teachers,
+  RECORD_EVERY 6.25e6 per map, the same zero-shot loop. Read at matched steps against the baseline
+  (0.3 / 0.6 / 0.9 / 1.2B): training-map finishes first, kl_cat / agree as the diagnostic.
+  Cut early if it is no better than the baseline at 0.9-1.2B.
+* Queue after it, by what arm 1 shows: wider or deeper still, a learning-rate decay, the view
+  sigma (one global sigma against 41 teachers' own), then input encodings.
+
+## 2026-12-04 23:40 UTC: RESULT (arm 1, matched to 1.2B) + PLAN (arm 2) - gen1 fit series
+
+* Arm 1 gen1_w2 (2x wide: --emb 1024 --hidden 896 --conv-mult 2; teachers in their own networks,
+  mm/gen 583ebd41), same box, same line as the baseline. Training-map finishes of 432 at 0.3 / 0.6 /
+  0.9 / 1.2B: 27 / 55 / 67 / 85 (baseline 5 / 9 / 9 / 20); maps finished in >= 2 of the last 3
+  evals at 1.2B: 16 (baseline 5); kl_cat 0.381 / 0.366 / 0.354 / 0.338 (baseline 0.564 / 0.521 /
+  0.514 / 0.497), agree 0.732 / 0.739 / 0.754 / 0.759. Speed ~0.87-0.90x (106-109k steps/s, the GPU
+  now at 100%). Held out: 0/81 at every pass (0.30, 0.62, 0.93, 1.00 raw and ema0, 1.23B); best
+  field share 9-53%. Width is a clear gain on fitting the training maps; far from ">= 39 of 48"
+  and nothing on the held-out maps yet. Arm 1 KEEPS RUNNING (still improving).
+* The value term is the largest part of the student's loss: 0.5 x v_mse = 0.5 x 7.15 = 3.58 against
+  kl_cat + kl_view = 1.57 at 0.9B (mmds_1: 0.30 against 0.12, but its v_mse was 0.61). Each of the
+  41 teachers carries its own value scale; pure distillation never uses the student's V, yet its
+  regression shapes the shared trunk. The six mmg-taught maps fit no better than the rest (per-map
+  KL median 1.485 vs 1.490), so teacher-to-teacher inconsistency is not the explanation.
+* Arm 2, gen1_w2v0, on a SECOND box (agent gen2; the gen1 box's built maps and teachers streamed
+  over, restamped, md5-checked; no re-bake): arm 1's line + --distill-vcoef 0 (the trunk fits the
+  teachers' policies only). Read at matched steps against arm 1 (0.3 / 0.6 / 0.9 / 1.2B). The value
+  head is then untrained; nothing in a --distill-rl 0 run reads it.
+
+## 2026-12-05 00:45 UTC: arm 1 stopped at its plateau; arms 2 and 3 launched (gen1 fit series)
+
+* Arm 1 gen1_w2 (2x wide) stopped at 1.72B: training-map finishes 27 / 55 / 67 / 85 / 79 of 432 at
+  0.3 / 0.6 / 0.9 / 1.2 / 1.5B (17-18 maps), kl_cat 0.381 / 0.366 / 0.354 / 0.338 / 0.335; held out
+  0/81 at every pass (raw and ema0). A plateau near 80 of 432, far from ">= 39 of 48 maps".
+  Kept on the gen1 box (runs/gen1_w2, zs_w2).
+* Second-box incidents: a capped 5090 (166 vs 234 TFLOPS, blocklisted by deploy), then 64157256
+  went offline during the trainer's liveness check (machine 143672 blocklisted as unreliable by
+  hand: the instance was gone). A fresh box's bundle must be based on origin/mm/experts 94fad2da
+  (the local mm/experts 9f13a927 was never pushed).
+* Arm 2 = arm 1 + --distill-vcoef 0, now on the gen1 box as gen1_w2v0 (mm/gen 5d8b5800).
+* Arm 3 = arm 1 + --distill-view-fit teacher (mm/gen 5d8b5800: the view-mean error of each row
+  weighed by ITS teacher's sigma instead of the student's one global sigma; the logged kl_view is
+  still the KL; unit tests + trainer smoke passed on the gen1 box), on a new box 2 as gen2_w2vf.
+* Both read at matched steps against arm 1 (0.3 / 0.6 / 0.9 / 1.2B); the better one(s) combined
+  next. Credit $31.61 at 00:41 UTC.
+
+## 2026-12-05 02:10 UTC: CORRECTION - gen1 baseline eval numbers were read one eval late
+
+* The per-map eval cells are carried forward on every progress row and an eval records map by map
+  over a few minutes, so a row read right at an eval's start still holds the previous eval. Read
+  20M steps after each eval's start, the baseline gen1_s1 (gen1_base) is: 0.30B 1 map / 5 of 432,
+  0.60B 2 maps / 9, 0.90B 5 maps / 20; its 1.2B eval never completed (stopped at 1.2025B). The
+  entries cfb049de, 191c7e7d and a1f863c4 gave "5 / 9 / 9 / 20 at 0.3 / 0.6 / 0.9 / 1.2B"; the right
+  matched comparison is arm 1 (2x wide) 27 / 55 / 67 vs baseline 5 / 9 / 20 at 0.3 / 0.6 / 0.9B
+  (3.4x at 0.9B, not 7x). Arm 1's own numbers were read late enough and stand (27 / 55 / 67 / 85 /
+  79); arm 2 at 0.3B: 10 maps / 45 of 432. kl_cat readings are unaffected (not eval cells).
+
+## 2026-12-05 02:25 UTC: RESULT (arm 2, interim) - dropping the value term roughly doubles the wide student's fit; arm 3 re-based on arm 2
+
+* Arm 2 gen1_w2v0 = arm 1 + --distill-vcoef 0 (gen1 box, same line otherwise). At 0.3B: 10 maps
+  finished (>= 1 of 9), 4 at >= 6/9, 45 of 432 runs; at 0.6B: 22 maps (45.8%), 10 at >= 6/9
+  (20.8%), 99 of 432 - already above arm 1's BEST eval (1.2-1.5B: 18 maps, 7 at >= 6/9, 85 runs);
+  arm 1 at 0.6B: 11 / 5 / 55. kl_cat 0.278 at 0.65B (arm 1: 0.366 at 0.6B, 0.335 at its end).
+  Held out: 0/81 at 0.30 and 0.61B (best field share 5-50%, as every other model).
+* Reading: the value regression onto 41 teachers' own value scales (0.5 x v_mse ~3.6, twice the
+  policy terms) was taking the shared trunk away from the policy. The student's value head is now
+  untrained (v_mse ~2,900), which a --distill-rl 0 run never reads.
+* Arm 3 re-based: arm 2 + --distill-view-fit teacher (run gen2_w2v0vf, a new box 2; hybrid P/E
+  Intel CPUs excluded from the rent filter after the i7-14700K box ran this line at 0.58x).
+  Read against arm 2 at matched steps. Credit $29.72 at 02:20 UTC.
+
+## 2026-12-05 04:00 UTC: RESULT arm 2 (stopped at its plateau) + arm 3 interim + PLAN arm 4 (3x wide)
+
+* Arm 2 gen1_w2v0 (2x wide + --distill-vcoef 0), evals read 2e7 steps after their start:
+  0.3B 10 maps / 45 of 432, 0.6B 22 / 99, 0.9B 30 / 152 (16 at >= 6/9, 22 in >= 2 of the last 3),
+  1.2B 29 / 155 (14 at >= 6/9, 27 in >= 2 of the last 3); kl_cat 0.342 / 0.278 / 0.259 / 0.247.
+  The BEST student so far (kept: runs/gen1_w2v0 ckpt_1000341504.pt + ckpt_latest.pt at ~1.26B);
+  stopped at 1.26B, the runs plateaued (152 -> 155). Never finished at 1.2B (19): princessburglar_b26,
+  saturday, sidistic, sabuleum, cannonball, lostgarden_big, volcanic, chess, unitfarmer1, quickfizz,
+  arcs, celestial, latebra, ing, unitfarmer2, jive, century_final, gi_zelda_final, rapira - mostly
+  the long maps. Held out: 0/81 at 0.30, 0.61, 0.91, 1.0 (raw and ema0), 1.23B; best field share
+  up to 54% (blue100), flat.
+* Arm 3 gen2_w2v0vf (arm 2 + --distill-view-fit teacher), box 2 (Threadripper PRO 99xx, ~104k
+  steps/s): 0.3B 8 maps / 36 of 432 (arm 2: 10 / 45); kl_cat 0.438 (arm 2: 0.342), agree 0.714 (arm
+  2: 0.742) - the precision-weighted view term takes more of the trunk. Read again at 0.6 / 0.9B.
+* Arm 4 gen1_w3v0 = 3x wide (--emb 1536 --hidden 1344 --conv-mult 3; ~43M parameters vs the
+  2x student's 19.1M and a teacher's 4.8M) + --distill-vcoef 0, on the gen1 box (its GPU ran the
+  2x student at 28%). Read against arm 2 at matched steps. Credit $27.76 at 03:53 UTC.
+
+## 2026-12-05 05:10 UTC: RESULT arm 3 (no gain, stopped), arm 4 interim (3x wide wins again), PLAN arm 5 (4x wide)
+
+* Arm 3 gen2_w2v0vf (arm 2 + --distill-view-fit teacher): 0.3B 8 maps / 36 of 432 (arm 2: 10 / 45),
+  0.6B 20 / 96, 7 at >= 6/9 (arm 2: 22 / 99, 10); kl_cat 0.327 vs 0.301 at 0.6B. No gain at matched
+  steps - stopped at ~0.7B (kept on box 2: runs/gen2_w2v0vf, zs_w2v0vf). Weighing each view-mean
+  error by its own teacher's precision is not what limits the fit; the flag stays (default off).
+* Arm 4 gen1_w3v0 (3x wide + --distill-vcoef 0) at 0.3B: 18 maps (5 at >= 6/9), 75 of 432 runs -
+  arm 2 (2x) at 0.3B: 10 maps, 45 runs; kl_cat 0.280 vs 0.342, agree 0.766 vs 0.742; 91k vs 108k
+  steps/s (0.85x). Capacity is still the main limit: teacher size -> 2x -> 3x keeps paying.
+  Held out 0/81 at 0.33B.
+* Arm 5 gen2_w4v0 = 4x wide (--emb 2048 --hidden 1792 --conv-mult 4, ~76M parameters) +
+  --distill-vcoef 0 on box 2: does the width trend go on. Read against arms 4 and 2 at matched steps.
+
+## 2026-12-05 06:25 UTC: RESULT arm 5 interim (4x wide), arm 4 stopped, PLAN arm 6 (4x wide + lr decay)
+
+* Width at matched steps (all --distill-vcoef 0, the same 48 maps and teachers), 0.3B:
+  2x 45 / 3x 75 / 4x 99 of 432 runs; maps at >= 6/9: 4 / 5 / 9; kl_cat 0.342 / 0.280 / 0.259;
+  steps/s 108k / 91k / 79k. 4x is ahead per wall-clock too (0.73x the speed, 2.2x the runs).
+  GPU memory: 23.4 / 24.6 / 26.4 GiB of 31.35 - wider still (6x) would likely run out.
+* Arm 4 (3x) stopped at ~0.82B: 0.3B 75, 0.6B 149 of 432 (27 maps, 14 at >= 6/9; arm 2 at 0.6B:
+  99). Dominated by arm 5. Kept on the gen1 box (runs/gen1_w3v0, zs_w3v0).
+* Arm 6 gen1_w4v0lr = arm 5 + --lr-final 3e-5 --anneal-start 6e8, --steps 1.5e9: identical to arm 5
+  to 0.6B, then the learning rate falls linearly to 3e-5 at 1.5B. Arm 2 plateaued while its kl_cat
+  still fell slowly - a constant lr over 48 conflicting targets is the suspected floor. Read against
+  arm 5 at 0.9 / 1.2 / 1.5B. Held out: 0/81 at every pass so far (arm 5 at 0.32B included).
+
+## 2026-12-05 07:40 UTC: NOTE - a matched replicate (run-to-run noise ~5%) and arm 5 at 0.6B
+
+* Arms 5 (gen2_w4v0, box 2) and 6 (gen1_w4v0lr, box 1) run the SAME line until 0.6B (arm 6's lr
+  decay starts there), on two boxes: at 0.3B 99 vs 94 of 432 runs, 19 vs 20 maps, 9 vs 9 at >= 6/9,
+  kl_cat 0.259 vs 0.243. Run-to-run noise at a matched point is ~5% on the run count - far below the
+  width steps (2x / 3x / 4x: 45 / 75 / 99 at 0.3B), which stand.
+* Arm 5 (4x wide + --distill-vcoef 0) at 0.6B: 32 maps (66.7%), 16 at >= 6/9, 175 of 432 runs;
+  kl_cat 0.169, agree 0.816 (3x at 0.6B: 149; 2x: 99, its plateau 155). Never finished at 0.6B
+  (16): quickfizz, sidistic, princessburglar_b26, lostgarden_big, sabuleum, cannonball, arcs, ing,
+  latebra, unitfarmer1, gi_zelda_final, freeland, celestial, unitfarmer2, century_final,
+  hollow_lite. Held out: 0/81 at 0.32 and 0.62B.
+
+## 2026-12-05 09:25 UTC: arm 5 (4x wide) at 1.2B - 36 of 48 maps in >= 2 of the last 3 evals, the goal (39) within reach
+
+* gen2_w4v0 (4x wide + --distill-vcoef 0, constant lr): 0.3B 99 / 0.6B 175 / 0.9B 239 / 1.2B 255 of 432
+  runs; maps finished at the eval 19 / 32 / 37 / 41; at >= 6/9 9 / 16 / 28 / 26; in >= 2 of the
+  last 3 evals - / 19 / 32 / 36 (goal 39); kl_cat 0.259 / 0.169 / 0.147 / 0.128, agree 0.779 / 0.816
+  / 0.831 / 0.842. Never finished at 1.2B (7): sidistic, cannonball, lostgarden_big,
+  princessburglar_b26, unitfarmer1, gi_zelda_final, hollow_lite (celestial now 6/9).
+* Held out: 0/81 at 0.32, 0.62, 0.92, 1.0 (raw and ema0), 1.24B. Best field share per pass mostly
+  in the same 20-50% band as every smaller student; single episodes at 72% (zinho, 1.0B raw) and
+  56% (blue200, 1.24B). No finish on any held-out map by any model so far.
+* Replicate (arm 6, same line to 0.6B on the other box): 162 vs 175 of 432 at 0.6B (7%), 94 vs 99 at
+  0.3B (5%).
+
+## 2026-12-05 11:00 UTC: RESULT - the fit goal is MET: one 4x-wide distilled student finishes 40 of its 48 training maps (gen1 fit series)
+
+* Goal (fixed in PLAN 191c7e7d): >= 39 of 48 training maps finished in >= 2 of the last 3 greedy
+  evals. MET by arm 5 gen2_w4v0 at 1.5B (40 maps; 29 at >= 6/9; 260 of 432 runs; kl_cat 0.126) and
+  by arm 6 gen1_w4v0lr at 1.2B (40 maps; 29 at >= 6/9; 275 of 432; kl_cat 0.118; its lr already
+  down to 1.2e-4 of 3e-4). Arm 5 at 1.2B: 36 maps, 255 runs. The teachers: 48 maps, 408 runs.
+* The recipe (generic, the same on every map): per-map teachers checked on the run's own code
+  (>= 6/9); a student 4x the teachers' width (emb 2048, hidden 1792, conv x4; ~76M parameters vs
+  4.8M), the teachers built in their own networks; pure distillation with NO value term
+  (--distill-vcoef 0); DAgger drive 0.5 -> 0 over 1e9; v14's line otherwise. Gains, matched steps:
+  width 1x -> 2x 3.4x the runs at 0.9B (20 -> 67), no value term 2.3x again (67 -> 152 at 0.9B),
+  2x -> 4x 2.2x at 0.3B (45 -> 99); the view-fit flag no gain; the lr decay +8% at 1.2B (inside
+  the ~5-7% replicate noise, every measure the same way) - its 1.5B end is pending.
+* Still never finished at 1.5B (arm 5, 8): arcs, gi_zelda_final, hollow_lite, lostgarden_big,
+  volcanic, unitfarmer1, princessburglar_b26, sidistic.
+* GENERALISATION (step 2): 0 finishes on the 9 held-out maps in EVERY pass of EVERY model
+  (baseline, 2x, 3x, 4x, raw and ema0; ~2,000 held-out episodes). Best field share per pass mostly
+  20-50%, single episodes up to 72% (zinho) and 65% (left_turn_wall_sym); no trend with fit.
+  Fitting 48 maps does not by itself transfer to these 9.
+* Arm 5 stopped at 1.61B; its ckpt_latest pulled to ~/ar_m2/runs/gen/gen2_w4v0 (md5 a65fcbb3) with
+  its zero-shot recordings; also pulled: gen1_base, gen1_w2v0, gen1_w3v0 ckpt_latest. Arm 6 runs to
+  its 1.5B end (lr 3e-5) on the gen1 box. Credit ~$18 at 10:40 UTC.
+
+## 2026-12-05 12:10 UTC: RESULT - the final distilled student (4x wide, lr decayed): 36 of 48 training maps at >= 6/9, 318 of 432 runs
+
+* gen1_w4v0lr ckpt_final (1.5B; 4x wide, --distill-vcoef 0, lr 3e-4 -> 3e-5 from 0.6B to 1.5B; md5
+  eb8b3b11, kept at ~/ar_m2/runs/gen/gen1_w4v0lr/ckpt_final.pt), recorded on all 48 training maps
+  with the teacher check's own protocol (record_ckpt, 9 greedy episodes, seed 1, each map's maxvel):
+  42 maps finished at least once, 36 at >= 6/9 (75%), 318 of 432 runs (73.6%) - the teachers: 48,
+  48, 408 (94.4%). Never finished (6): arcs, gi_zelda_final, lostgarden_big, princessburglar_b26,
+  src_cannonball, src_sidistic.
+* The lr decay at its end: arm 5 (constant lr) at its 1.5B eval had 40 maps, 29 at >= 6/9, 260 runs
+  - the decay adds ~22% of the runs and 7 reliable maps, well above the ~5-7% replicate noise.
+* The recipe, step 1 of the user's program done: one network distilled from 41 per-map teachers
+  reliably flies 36 of their 48 maps. Step 2 (zero-shot) stays at 0 finishes on all 9 held-out maps
+  for every model, this one included (ckpt_final raw and ema0: 0/81 each). Step 3 (test-time search
+  with this student as the proposal policy) runs next on the gen1 box: tools/auto_spine.py with the
+  training loop's v14 search flags, one search per held-out map from the true start.
+
+## 2026-12-05 12:50 UTC: RESULT (step 3, first pass) - test-time search with the distilled student finishes 3 of the 9 held-out maps in seconds
+
+* Protocol (gen/ttsearch.sh, mm/gen 37c10f9a): per held-out map, ONE tools/auto_spine.py search with
+  the training loop's own v14 flags (explorer mcts 6 min, Monte Carlo 4096 envs, Go-Explore fallback 5
+  min, gain 200, energy 150, the run's --auto-spine-args), from the TRUE start, the frozen final student
+  (gen1_w4v0lr ckpt_final) as the proposal policy, scored by the map's own goal field; --greedy-d =
+  the student's own greedy frontier from its zero-shot recordings. No training, no demo; the
+  student's untrained critic is never read (beam / tree / MC score by the field). A search returns at
+  the first stage whose line beats the greedy frontier by 200 u (one step of the training loop's
+  search -> curriculum cycle, not a search to the finish).
+* FINISHED: surf_left_turn_curve in 13 s (a 10.82 s line; tree stage, 26 waves, 53k nodes; the
+  seven-map agent's search needed 70 s for a 16.64 s line on 2026-11-22), surf_zinho in 31 s (26.59 s
+  line), surf_bom in 12 s (8.55 s line) - each replayed exactly (replay_ok), the next tick's hull
+  overlaps the zone's finish box (zinho and bom: func_button boxes padded 192 u). The student's
+  greedy frontier there: 5,152 / 17,252 / 7,705 u from the goal.
+* NOT finished (end d vs the greedy frontier): edgeflow_blue200 86 vs 1,597 (beam + GE, 516 s),
+  edgeflow_blue100 1,757 vs 2,043 (369 s), left_turn_wall_sym 2,847 vs 5,449 (369 s), left_turn
+  3,880 vs 4,232 (696 s), left_turn_wall 4,048 vs 5,746 (707 s), one_wave 18,289 vs 23,364 (369 s).
+* Running: the control - the same search with the teacher-size student (gen1_base) and with
+  mmg_S1c's weight average on curve, zinho, bom and blue200 - to tell the student's share of these
+  finishes from the search's own.
+
+## 2026-12-05 13:10 UTC: RESULT (step 3, control) - the search does most of the work; the 48-map student is not better than the 7-map agent on these maps
+
+* The same single search (ttsearch.sh, same flags, each policy's own greedy frontier from its own 9
+  greedy episodes) with two other proposal policies, on the maps the 4x student's search finished
+  plus blue200 (one draw each; search seconds, or the end d when not finished):
+    map               4x student      teacher-size student   mmg_S1c ema0 (7-map RL agent)
+    left_turn_curve   13 s            256 s                  68 s (70 s on 2026-11-22)
+    zinho             31 s            NO (15,887 u, 372 s)   16 s
+    bom               12 s            5 s                    5 s
+    edgeflow_blue200  NO (86 u)       NO (142 u)             4 s - one of ITS training maps
+  Greedy alone, none of the three finishes any of curve / zinho / bom (0/9 each).
+* Reading: with a competent proposal policy the field-scored search finishes these unseen maps in
+  about a minute; a weak policy (the teacher-size student, 5 of 48 training maps) fails zinho and is
+  20x slower on curve; the 48-map 4x student is NOT clearly better than the 7-map agent (faster on
+  curve, slower on zinho, the same on bom - one draw each, so no ranking between those two).
+  bom falls to the search with any of the three policies.
+* Running: mmg_S1c's search on the 5 maps the 4x student's search did not finish (left_turn,
+  left_turn_wall, left_turn_wall_sym, edgeflow_blue100 - near its own blue200 -, one_wave).
+
+## 2026-12-05 13:45 UTC: RESULT (step 3, complete) + END of the generalisation series' fit + search phase; NO box up
+
+* Step 3, one field-scored auto_spine search per held-out map (v14 flags; each policy's own greedy
+  frontier; one draw each; seconds when finished, else the line's end d from the goal):
+    map                 4x student (48 maps)   mmg_S1c ema0 (7 maps)       teacher-size student
+    left_turn_curve     FIN 13 s               FIN 68 s                    FIN 256 s
+    zinho               FIN 31 s               FIN 16 s                    NO, 15,887
+    bom                 FIN 12 s               FIN 5 s                     FIN 5 s
+    left_turn           3,880                  24 (beam + 2 GE stages)     -
+    left_turn_wall      4,048                  5,470                       -
+    left_turn_wall_sym  2,847                  3,333                       -
+    one_wave            18,289                 19,353                      -
+    edgeflow_blue200    86                     FIN 4 s (ITS training map)  142
+    edgeflow_blue100    1,757                  FIN 3 s (greedy finishes)   -
+  On the 7 maps unseen by both: each finishes the same 3; of the other 4 the 4x student's line ends
+  nearer on 3, mmg's on 1 (left_turn, 24 u) - one draw each, no ranking.
+* Reading for the user's program: (1) one distilled policy CAN hold most of its training maps once
+  it is wide enough and fits only the teachers' actions (36 of 48 at >= 6/9); (2) it does NOT fly
+  unseen maps zero-shot (0 finishes in ~2,000 held-out episodes, every model); (3) test-time search
+  with a competent policy as the proposal finishes 3 of 9 unseen maps in about a minute each, but the
+  48-map student is no better a proposal than the 7-map RL agent; a weak student is worse. The
+  search, not the breadth of distillation, carries the held-out finishes. Step 4 (reshape the
+  observation / action spaces for the supervised setting) is the user's next call.
+* Ops: boxes released (gen1 64073955 at 13:41 UTC after pulling step3.tgz, md5 bab1dbfe, to
+  ~/ar_m2/runs/gen/step3; gen2 boxes earlier); the RTX_5090 cap back at 0.60 in the daemon policy
+  and wt/gen's config, the fleet daemon restarted (one, pid 3157464). Kept on the droplet:
+  ~/ar_m2/runs/gen/{gen1_w4v0lr/ckpt_final.pt (eb8b3b11), gen2_w4v0, gen1_w3v0, gen1_w2v0,
+  gen1_base}/ckpt_latest.pt, the synced progress / zero-shot files, step3/. Code: mm/gen (local, not
+  pushed) 7abdd9b0, 583ebd41, 4f3ef36d, 2ac1f872, 5d8b5800, 37c10f9a.
+
+2026-12-05 17:10 UTC: RESULT - the human record lines timed on OUR clock (the user's question: would we
+beat more records if the record were measured with our start and finish?); analysis only, NO box
+
+* The user (2026-12-05): download the record demo of every map we finish, run the record line
+  through our simulator's start and finish, and compare our best with THAT number instead of the
+  official time. Demos are measurement only (CLAUDE.md section 0): nothing trained on them.
+* Method (scratchpad wrclock/, copied to ~/ar_m2/runs/wrclock/: fetch.py, clock.py, wr_time.py,
+  ours*.py, table.py, the *.jsonl results, table.json, table.txt): speedrun.eu's fastest demo per map
+  (row 1 = the record itself on every map), parsed by tools/demo/parse_hldemo.py under python -I. The
+  demo's origin at the end of each move goes through ONE timing rule shared with our agent's
+  recordings: from the LAST touch of our start zone (surfgym.wrclock.StartZone) to the FIRST move
+  that completes our finish (the core's goal test: button = origin within 64 u of the button box;
+  trigger = its clip hull, or the swept hull-grown box). The record's time base is the summed
+  usercmd msec of its moves (movement time, what our clock counts). Our side: every greedy
+  evaluation each map's runs recorded (training evals, consolidation exact-weight tests, jive's
+  record ablation, mmg_S1c's evals for the benchmark maps), re-scored on today's zone files. 81 maps:
+  63 farm, 12 expert stage, 6 benchmark (blue200 is the user's own map: no record).
+* Validation: on the 34 maps with a trigger start and a trigger finish, the record line on our clock
+  is 0.00-0.16 s under the official time (median 0.05 s); on the 3 with a trigger start and a button
+  finish, 0.02-0.07 s. Our clock IS the game's clock on trigger maps, and the demos and the time
+  base are read right. Every demo ends ~2.0 s after our finish fires, button maps included
+  (presumably the recorder's fixed post-roll): our button finish lands about where the human presses.
+* Button start + button finish (42 maps): the record line is 0.19-1.72 s FASTER on our clock (median
+  0.69 s). Our clock starts when the runner leaves the 192 u padded box around the start button,
+  about a second after his press. (d, lastdrop, pyk_yougi: the route passes back through that box,
+  so the clock restarts mid-run, 3.4-8.1 s later; not comparable.)
+* Answer to the user: NO - timing the record on our clock gives FEWER records, not more. Of 61 maps
+  where the agent and the record line are timed the same way (no flag), our best run is under the
+  OFFICIAL time on 18 and under the record line ON OUR CLOCK on 10. The 8 that drop out are all button
+  maps: budna, excessus, gordonsway, hard, hopee_v2, od, quickfizz, skyscrapers_final.
+* Under the record line with the game's own zones and the servers' physics settings (7.67 ms tick,
+  airaccelerate 100, maxvelocity 3500 or never reached): sabuleum 41.01 vs 45.14 s (that eval's
+  median 44.28), src_sidistic 110.77 vs 115.92 (all 9 runs of the eval under), petrus_lite 26.52 vs
+  27.73 (all 8 under), sg_guater 22.39 vs 23.33 (all 9 under), prechasm 15.20 vs 15.54 (best only,
+  median 16.05). Button maps on the OLD 192 u finish box their runs were recorded under (rule 1, both
+  sides): freeland 34.03 vs 37.81, lostgarden_big 146.27 vs 159.00, whatever 22.09 vs 23.93,
+  floatstation 8.08 vs 8.70, ph_xd 26.11 vs 27.10. Under TODAY's rule floatstation and ph_xd do not
+  finish (gen check 2026-12-04: 0/9); freeland, lostgarden_big and whatever likely stay under (gen
+  check spawn-clock bests 36.90 / 148.70 / 22.00 vs record lines 37.94 / 159.18 / 24.07; estimate,
+  trajectories not kept). Simulation only: a record claim needs an in-game replay.
+* Defects found, NOT fixed: (1) surf_src_celestial has TWO stop triggers (*142, *143); our zones list
+  only *142, and the record finishes through *143 (34.67 s on our clock) while our agent trained
+  toward *142 (40.25 s); (2) mmg_S1c ran cannonball, celestial, petrus_lite and sidistic at maxvel
+  4000 (servers: 3500); it binds only on cannonball (axis speeds up to 4000 on 7,798 ticks of its
+  best run); (3) surf_princessburglar_b26: the agent's runs never touch the start trigger (spawn
+  clock 67.12 vs the record line 75.18), so our spawn may lie past the start zone - check before any
+  comparison; (4) on 9 button maps our runs never touch our start box (spawn away from the start
+  button): no like-for-like time; (5) most button-map recordings predate ZONE_RULE 3 (2026-12-02) and
+  are compared on the rule they were recorded under (both sides); re-recording the teachers on one
+  box (~1 h) would put every map on today's rule.
+* For the paper: compare with records on trigger maps (our clock = the game's clock); on button maps
+  compare with the record line timed on our clock, never with the official time.
+
+2026-12-05 17:55 UTC: NOTE - video: AI vs the record on the 10 maps where the agent is faster on our
+clock (the user: agent POV, human POV, bird's-eye view, camera smoothing on); render box up for review
+
+* Clips, ordered by margin: freeland, sabuleum, lostgarden_big, whatever, floatstation, src_sidistic,
+  petrus_lite, sg_guater, ph_xd, prechasm; 9 min 14 s; 1080p60 (md5 e6eb2f2a), 720p (bc1a8a14) and a
+  480p preview (b6db31cf) in ~/ar_m2/render10/video/. Each map: the AI's fastest recorded finish in
+  table.json vs the record demo at its own frames (display only, CLAUDE.md section 0). prep_render.py
+  fixes both clocks in the recordings' headers (last touch of our start zone -> our finish, one rule for
+  both runs), so the video shows exactly the table's times. Live gap by geodesic progress
+  (gap_field.py: the record's first arrival at the AI's best goal-field distance); projecting the AI on
+  the record's path fails where the routes differ - on sabuleum the AI takes a different, shorter
+  corridor (worth an in-game check). Display smoothing of the AI camera only (yaw sigma 0.10 s, pitch
+  0.25 s, pitch eased up to 20 deg toward the record's at the same spot); positions as recorded,
+  interpolated between ticks; stated in every frame's footer. Five of the ten (freeland,
+  lostgarden_big, whatever, floatstation, ph_xd) use the old 192 u button box their runs ended on (the
+  footer says so); under today's rule floatstation and ph_xd do not finish.
+* Render: kit ~/ar_m2/render10 (vs_wr.py = the za_loop renderer + clocks fixed by the recordings,
+  render10.py, setup_r10.sh); box 64272062 (agent wrv-render, RTX 5080, $0.241/h, rented on a one-off
+  relaxed copy of wt/experts' rental filters, restored right after; native NVIDIA EGL); 10 maps in
+  ~15 min. Kept up until the user approves the video, deadline 20:25 UTC.
+
+2026-12-06 01:25 UTC: NOTE - video: AI vs the record on ALL 81 maps we finished (the user: record breaks
+first; "if we have finishers for the same map, we should take the fastest run")
+
+* 52 min 55 s; 1080p60 (md5 e21474b3, 7.31 GB) and 720p (dd122740, 984 MB) in ~/ar_m2/render10/video_all/;
+  scripts, order, scans and the per-map meta.json in ~/ar_m2/render10/all/. Order (order_all.py): 11 record
+  breaks (princessburglar and sidistic first, then the 10-map video's other nine), 51 maps with no caveat,
+  closest to the record first, then 19 with a caption. The 10-map video's 10 approved 2026-12-05.
+* Fastest run per map: scan_best.py timed every recording left on the droplet (11,439 files and archives)
+  on our clock (clock.py, table.json's rule); select_fastest.py keeps the agent's own runs (policy
+  evaluations) that start at a spawn point and stay under 3500 u/s on every axis; the expert loop's
+  search lines (planner outputs, beam_best / best_line) are not the agent's run and are left out. 7 maps
+  got a faster run than table.json's, from the distilled student (gen step 3, w4v0lr_final) and the
+  20-map wide run (m20w_1): ph_lucky 22.27 -> 21.66, src_ing 73.67 -> 72.77, ph_cbble 25.12 -> 24.93,
+  green_pot 28.01 -> 27.89 (spawn clock), simulatedway 25.18 -> 25.06, texture 17.23 -> 17.14,
+  unitfarmer1 37.30 -> 37.25 s. No faster sidistic run survives on the droplet (110.77 s, mmg_S1c; the
+  older dedicated sidistic harvests went in the 2026-11-21 purge). Faster SEARCH lines exist on 4 maps,
+  not shown: princessburglar 66.28 vs 67.12, unitfarmer2 38.43 vs 38.67, petrus_lite 26.46 vs 26.52
+  (mmx_E1), jive 34.22 vs 34.57 (wrb). Cannonball: all of our 60 fastest finishes used the 4000 cap.
+* Clocks: princessburglar's start trigger teleports the player onto the AI's spawn on the frame the
+  record's clock starts, so its spawn clock is like for like: 67.12 vs 75.18 s (record break 11, sim
+  only). The 9 button maps whose runs never touch the start zone: the record's clock starts where it
+  passes the AI's spawn point when within 128 u (sandhog, very_nice, bgc_final), else on leaving the zone;
+  green_pot's record demo starts past the zone (its first frame). Each such map carries a caption.
+* Render fixes: textured.py treats a truncated embedded texture as external (surf_pyk_yougi crashed);
+  export_map_tolerant.py reads keyvalues like atof (cannonball's renderamt "255w"); the footer wraps to
+  the column; the CJK font only for glyphs DejaVu lacks (record holders' names). Box ra-render 64319292
+  (RTX 4080S, i9-14900KS, $0.239/h): 190,606 frames with 20 workers in ~37 min; kept up until the user
+  approves, deadline 06:04 UTC.
