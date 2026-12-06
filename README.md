@@ -9,7 +9,13 @@ same clock in our simulator.
 
 ![The agent (top) and the world-record run (bottom) on surf_princessburglar_b26](media/readme/princessburglar_finish.jpg)
 
-**Video: the agent against the world records on all 81 maps (53 min):** YOUTUBE_LINK
+**Videos**
+
+* [All 81 maps against the world records](https://www.youtube.com/watch?v=PBnrkzJFiJM) (53 min): the
+  agent's own runs, including the 11 in the table below.
+* [surf_princessburglar_b26](https://www.youtube.com/watch?v=8aJ1ooh3Vvc), considered the hardest map:
+  an earlier video of the fastest line the expert loop's search found (59.40 s).
+* [surf_src_sidistic](https://www.youtube.com/watch?v=vZkLsSVVvAM), also a hard map: an earlier video.
 
 ## Results
 
