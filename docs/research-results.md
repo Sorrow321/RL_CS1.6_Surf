@@ -54196,3 +54196,7120 @@ first; "if we have finishers for the same map, we should take the fastest run")
   the column; the CJK font only for glyphs DejaVu lacks (record holders' names). Box ra-render 64319292
   (RTX 4080S, i9-14900KS, $0.239/h): 190,606 frames with 20 workers in ~37 min; kept up until the user
   approves, deadline 06:04 UTC.
+
+
+# Part 2 - sections folded in from the arm branches (2026-12-06)
+
+Until 2026-12-06 these sections existed only on the arm and round branches that wrote them (mostly
+August 2026, rounds 18-29, plus a few from September and October); they were never folded into the
+integration branch. They are appended here verbatim, grouped by the branch they come from (newest text
+where several branches carry a section), so that this file holds the whole record. Dates inside the
+sections are their own; the order below is by branch, not by date.
+
+
+## Folded from branch `failpen` (branch tip 2026-08-23, 5 sections)
+
+*Subsection of: Round 19 - xFPEN: `--fail-pen 50 --time-pen 0.020`, moving the constraint instead of trading inside it (2026-08-22 23:09 - 2026-08-23 00:21 UTC)*
+
+### What `--fail-pen` ACTUALLY does, read out of the code before the box was rented
+
+The flag was inherited, never exercised - `fail_pen 0` in every arm of rounds
+16-19 - so its semantics were verified against the real `RaceReward` on CPU
+first, because three of the four plausible readings would have made this arm
+measure something else entirely.
+
+`python/surfgym/rewards.py`, in `RaceReward.__call__`:
+
+    if self.fail_pen > 0.0:
+        r[done.astype(bool) & ~goal] -= self.fail_pen
+
+* **Sign convention: a positive MAGNITUDE, subtracted.** `--fail-pen 50`
+  charges -50. A negative value is inert (`> 0.0` guard).
+* **What `done` is**, from `src/env.c`: `done = fail || complete`, and `fail`
+  is set by the kill triggers, the water volume, `origin[2] < kill_z`, five
+  consecutive blocked ticks, the teleport jail-farm guard, **and
+  `surf_force_fail`, which is the 15 s stall-kill**. `trunc` is
+  `truncated && !done`, i.e. `ep_ticks` 12,000 = 120 s.
+* **It does NOT fire on truncation** - deliberate, and the docstring says so:
+  truncation is bootstrapped through the critic, not a death.
+* **It does NOT fire on the goal** (`& ~goal`), which is also why an env that
+  crosses the finish inside a 3-tick decision block cannot be charged.
+* **It does NOT fire on the respawn-driven resets that are 90% of episodes.**
+  `--respawn-frac` never terminates anything: `RespawnBuffer.build_pool` feeds
+  `core.set_spawn_pool`, which only supplies the STATE that `reset_env` copies,
+  and `reset_env` is called from exactly one place - the `d || truncated`
+  branch of `surf_step`. Every episode still ends by death, stall-kill,
+  truncation or goal, and only the first two pay.
+
+Measured on the real class (fake core, `every=3`, `time_pen 0.020`):
+
+| ending | `fail_pen 0` | `fail_pen 50` |
+|---|---|---|
+| live tick | +1.4400 | +1.4400 (bit-identical) |
+| death | 0.0000 | **-50.0000** |
+| truncation | 0.0000 | 0.0000 |
+| goal | +50.0000 | +50.0000 |
+| 15 s stall-kill (`pop_stall_mask` -> `force_fail` -> `done`) | 0.0000 | **-50.0000** |
+
+So the arm measures what it claims to.
+
+*Subsection of: Round 19 - xFPEN: `--fail-pen 50 --time-pen 0.020`, moving the constraint instead of trading inside it (2026-08-22 23:09 - 2026-08-23 00:21 UTC)*
+
+### The arithmetic, pre-registered
+
+Same discounted model xNOSHP and xHZ999 used (it reproduces their published
+`V = 14.85` for the shaping-on lap to 0.03, and their -8.89 for shaping-off to
+0.07), over the control lap's 8,113 ticks at `gamma` 0.9995:
+
+| | `V(race)` discounted | `V(quit)` | gap |
+|---|---|---|---|
+| `tp 0.005, fp 0` (xLAT3) | **+14.41** | 0 | +14.41 |
+| `tp 0.010, fp 0` (xTP010, the current best) | **+4.58** | 0 | +4.58 |
+| `tp 0.015, fp 0` (xTP015, collapsed) | -5.25 | 0 | **-5.25** |
+| `tp 0.020, fp 0` (xTP020, collapsed) | -15.07 | 0 | **-15.07** |
+| **`tp 0.020, fp 50` (this arm)** | **-15.07** | **-50.00** | **+34.93** |
+
+The death penalty is paid **immediately and undiscounted**, which is the
+property the +50 finish bonus does not have (it arrives worth `0.9995^8113 *
+50` = **0.925**). Racing therefore beats quitting by ~35 at a `time_pen` that
+inverted the return twice today. Undiscounted, 10 s saved is **20.0 against a
+race-vs-quit gap of 34.2 = 58%**, against 10.0 of 65.3 = **15%** at xTP010's
+setting - a 3.8x stronger relative speed signal.
+
+**The escape hatch that was priced before launch:** truncation is exempt, so
+"creep along at 2 u/s, dodge the 15 s stall-kill, and time out at 120 s" is
+worth **-39.90** discounted. That is better than dying (-50) and much worse
+than racing (-15.07), so it should not be chosen - but it is the failure this
+arm can produce that xTP020 could not, and its signature is the opposite of
+xTP020's: long slow episodes ending in truncation, not 3.4 s platform bails.
+The other named risk is **timid play** - a slower time with a HIGHER finish
+rate - which is a result, not a failure.
+
+**Pass condition, set before the first post-treatment eval:** beat xTP010's
+**78.70 s best AND 79.73 s pooled eval mean** with the finish rate intact.
+
+*Subsection of: Round 19 - xFPEN: `--fail-pen 50 --time-pen 0.020`, moving the constraint instead of trading inside it (2026-08-22 23:09 - 2026-08-23 00:21 UTC)*
+
+### RESULT: the collapse is PREVENTED and the policy plays TIMID - slower, and finishing more
+
+Greedy evals, 9 episodes each, `--eval-greedy-only`, from the platform spawn
+pool, out of `runs/research/xFPEN/xFPEN_launch.txt`:
+
+| eval | steps after resume | finishes | best | mean | peak speed | corridor MAX | `race/eval_progress` |
+|---|---|---|---|---|---|---|---|
+| 1 (control) | +0.8M | 8/9 | **80.80 s** | **81.14 s** | 4,022 u/s | 231,680u (100%) | 181,828 |
+| 2 | +75M | **9/9** | 81.27 s | 82.00 s | 4,079 u/s | 231,680u (100%) | 198,389 |
+| 3 | +151M | 8/9 | 82.02 s | 82.58 s | 3,963 u/s | 231,680u (100%) | 180,073 |
+| 4 | +227M | 8/9 | 81.24 s | 81.93 s | 3,831 u/s | 231,680u (100%) | 176,745 |
+| 5 | +303M | 7/9 | 81.35 s | 81.74 s | 3,406 u/s | 231,680u (100%) | 155,037 |
+| 6 | +378M | 7/9 | 82.30 s | 82.79 s | 4,020 u/s | 231,680u (100%) | 191,850 |
+| 7 | +454M | **9/9** | 81.81 s | 82.33 s | 4,071 u/s | 231,680u (100%) | 198,388 |
+| 8 | +529M | 8/9 | 82.15 s | 82.73 s | 3,760 u/s | 231,680u (100%) | 176,922 |
+| 9 | +605M | **9/9** | 82.64 s | 83.01 s | 4,074 u/s | 231,680u (100%) | 198,393 |
+| 10 | +680M | 8/9 | 81.60 s | 82.26 s | 3,976 u/s | 231,680u (100%) | 179,055 |
+| 11 | +756M | **9/9** | 81.58 s | 82.03 s | 4,085 u/s | 231,680u (100%) | 198,384 |
+| 12 | +831M | **9/9** | 82.61 s | 83.57 s | 4,073 u/s | 231,680u (100%) | 198,373 |
+| 13 | +907M | 8/9 | 82.25 s | 82.53 s | 3,997 u/s | 231,680u (100%) | 191,386 |
+
+**Corridor MAX is 231,680 u = 100% of the route in every one of the 13
+evals**, `dives-below` is 0/9 in twelve of them and 2/9 in one, and the
+training log is flat and healthy over 1,163 logged iterations
+(`ep_rew_mean` mean +1.86, band -3 to +12 after the first 30 M steps; win
+rate mean 79.9%; mean episode length 2,956 ticks, no trend). Nothing here
+decayed and nothing was killed on sight.
+
+Pooled over every finisher, scored with `tools/finish_times.py` (first
+recorded tick to the first tick inside the finish box, +64 u pad) - the same
+tool run over xTP010's own 20 harvested recordings, so the two rows are
+measured by identical code:
+
+| | finishes | best | pooled mean | median | worst | sd |
+|---|---|---|---|---|---|---|
+| **xTP010** (`tp 0.010, fp 0`) - the incumbent | **143/180 (79.4%)** | **78.68 s** | **79.72 s** | 79.74 s | 81.09 s | 0.48 |
+| xFPEN control (eval 1, untreated weights) | 8/9 (88.9%) | 80.78 s | 81.12 s | 81.16 s | 81.55 s | 0.26 |
+| **xFPEN treated** (evals 2-13) | **99/108 (91.7%)** | 81.22 s | **82.45 s** | 82.37 s | 84.51 s | 0.61 |
+
+**Against the pass condition set before the run - beat 78.70 s best AND
+79.73 s pooled mean with the finish rate intact - this arm misses by
++2.54 s on the best and +2.73 s on the pooled mean.** It also fails against
+its own internal control: every one of the twelve treated evals is slower
+than eval 1, by +0.60 s to +2.43 s of eval mean, and the best treated
+episode (81.22 s) is slower than the untreated best (80.78 s).
+
+**What it wins is the finish rate**, which went the other way by the same
+kind of margin: 91.7% of treated greedy episodes finished the map, against
+79.4% for xTP010 and 88.9% for its own control.
+
+Where the 10 non-finishers across all 117 episodes died: five at 0.8-2.5% of
+the route (3.1-7.7 s, the first ramp), three at 11-22%, and two late - one
+`dive-below` at 91.4% and one `short` at 63.0%. **Only one of 117 episodes
+failed anywhere near the wall**, and the longest episode of any kind was
+84.50 s against the 120 s `ep_ticks` limit.
+
+*Subsection of: Round 19 - xFPEN: `--fail-pen 50 --time-pen 0.020`, moving the constraint instead of trading inside it (2026-08-22 23:09 - 2026-08-23 00:21 UTC)*
+
+### This is the timid-play failure mode, and the direct observable says so
+
+The pre-registered risk was that a death penalty buys reliability with the
+clock. It did, and it is not a slow PATCH somewhere on the route - it is the
+same line flown about one percent less hard everywhere:
+
+| | mean h-speed | median | max | ticks < 2,000 u/s | ticks > 3,000 u/s |
+|---|---|---|---|---|---|
+| control (eval 1) | 2,718 u/s | 2,799 | 4,088 | 8.7% | 31.8% |
+| treated (eval 2, +75M) | 2,699 u/s | 2,767 | 4,097 | 8.4% | 31.6% |
+| treated (eval 11, +756M) | 2,704 u/s | 2,791 | 4,103 | 9.0% | 31.9% |
+| treated (eval 13, +907M) | **2,588 u/s** | 2,760 | 4,071 | **11.9%** | **28.7%** |
+
+Top speed is untouched (the 4,000 u/s `maxvel` cap is still reached in every
+eval); what moves is the share of the run spent slow, 8.7% -> 11.9%, and the
+share spent above 3,000 u/s, 31.8% -> 28.7%. The agent is not taking a
+different route and it is not stalling - it is refusing the fast, marginal
+parts of the line it already flies, which is exactly what a -50 terminal
+charge with no offsetting speed term should buy.
+
+*Subsection of: Round 19 - xFPEN: `--fail-pen 50 --time-pen 0.020`, moving the constraint instead of trading inside it (2026-08-22 23:09 - 2026-08-23 00:21 UTC)*
+
+### The mechanism the arm was built to test DID work, and that is the finding worth keeping
+
+`time_pen 0.020` has now been run twice from the same checkpoint, and the
+only difference is the flag:
+
+| | eval 1 (control) | +75M | +151M | +227M | +303M |
+|---|---|---|---|---|---|
+| **xTP020** (`fp 0`) | 7/9, 100% of route | **0/9, 1.2%** | 0/9, 1.2% | 0/9, 1.2% | 0/9, 1.0% |
+| **xFPEN** (`fp 50`) | 8/9, 100% | **9/9, 100%** | 8/9, 100% | 8/9, 100% | 7/9, 100% |
+
+xTP020 gave up 98.9% of the map inside a single eval interval and never came
+back; the identical reward with `--fail-pen 50` held 100% corridor and 7-9
+of 9 finishes for 907M steps. **The `time_pen` cliff is not a property of
+`time_pen`. It is a property of `time_pen` relative to the value of
+quitting, and `--fail-pen` moves that.** The pre-registered arithmetic
+predicted the direction and the size: V(race) = -15.07 discounted against
+V(quit) = -50, a gap of +34.9, and the policy raced.
+
+It also rules out the second pre-registered escape hatch. Truncation is
+exempt from `fail_pen`, so "creep at 2 u/s, dodge the 15 s stall-kill, time
+out at 120 s" was worth -39.90 discounted - better than dying. **No episode
+in 117 took it**: every eval's corridor MAX is the full route and no episode
+ran to `ep_ticks`.
+
+**What did NOT happen is the thing the ladder actually needs.** Undiscounted,
+10 s saved is 58% of this arm's race-vs-quit gap against 15% of xTP010's, so
+the relative speed signal really was ~3.8x stronger - and the policy spent
+it on not dying instead. That is the same shape as xNOSHP's finding: the
+relative-signal argument was arithmetically right and operationally
+irrelevant, because `fail_pen` is not a speed term. It penalises an OUTCOME,
+and the cheapest way to avoid that outcome on a map this policy already
+flies is to go slower.
+
+
+## Folded from branch `xps` (branch tip 2026-08-23, 1 sections)
+
+# ROUND 20 (2026-08-23): xPS - the petrus BEGINNING wall, 20-minute screens
+
+## Folded from branch `petrus-chain` (branch tip 2026-08-23, 161 sections)
+
+# ROUND 18 SUMMARY (2026-08-23) - read this first
+## The headline: the 88% wall on cannonball was ARITHMETIC IN THE REWARD
+
+The geodesic distance-to-goal potential has an **interior local minimum on
+the route** at vertex 1600: sampled along the champion's own winning line,
+`d` falls to 6,632 and then **RISES 8,344 u** before dropping to the finish.
+So the shaping charged ~-4.2 plus ~-4.6 of time penalty to fly the correct
+route past that point, against a +50 bonus the policy had **never once
+observed** in ~2e9 steps. Turning back there was locally optimal, and that
+is exactly where all 234 greedy episodes of the first four arms stopped.
+
+Replacing the coordinate fixed it. Progress ALONG a reference line is
+monotone by construction and cannot have a mid-route minimum:
+
+| arm | coordinate | corridor MAX | past 205,440 | finishes |
+|---|---|---|---|---|
+| xROUTE / xSP / xNECTO / xCONTACT | geodesic | 205,312-205,440 | 0 / 333 | 0 |
+| xMARGIN | geodesic, `--respawn-margin 2` | 208,640 | 7 / 72 | 0 |
+| xARC | arc length, champion line | 231,680 (100%) | 84 / 102 | **63** |
+| xAUTO | arc, line decimated to 58 chords | 231,680 | 81 / 102 | **62** |
+| xSELF | arc, line from the policy's OWN failing runs, stopping 1,280 u SHORT of the wall | 231,680 | 77 / 102 | **47** |
+| xLATCH | **no line at all** - shaping switched off past d <= 6,996 | 231,680 | 76 / 102 | **52** |
+
+**The reference supplies the ORDERING, not the line**, it need not be
+flyable (xAUTO's was 24.8% inside solid rock), it need not reach the hard
+part (xSELF's stopped short), and xLATCH shows it is not needed at all -
+what is needed is that the potential stop lying.
+
+## The timer: 80.9 s -> 79.52 s, and the reward axis is exhausted
+
+`time_pen` 0.010 is the optimum (0.015 and 0.020 collapse to zero
+finishes); gamma is flat because the shaping total is fixed; removing the
+shaping collapses; `--fail-pen` buys reliability, not speed; stacking
+`time_pen` + contact-pen gives the record, 79.52 s +/- 0.66 pooled over 191
+finishers (best 78.06). **Break-even speed = `time_pen / scale`** and
+**shaping income (0.0119/tick) must exceed `time_pen`** - those two
+inequalities explain every collapse. Remaining gap to the 68 s human record
+is line geometry, not reward scale.
+
+## Method result that outranks the arms
+
+**`race/eval_progress` is not merely blind past the wall - it went the WRONG
+WAY through the winning run**, falling 184,390 -> 156,305 while the honest
+frontier rose 205,362 -> 223,909 and the agent began finishing. It is
+`mean(d at spawn - min d reached)` and the field's route minimum IS the
+wall, so route-following episodes saturate at 191,812 and anything above
+that came from off-route dives. Score arms with `tools/eval_honesty.py
+--order-only 16` (corridor progress + finishes) and `tools/wall_profile.py`.
+
+## What is dead, with reasons
+
+Binary/sparse from scratch (a +50 terminal bonus is worth **0.925** after
+8,000 ticks at gamma 0.9995; V(race) = -8.89 vs V(quit) = 0 beyond 35.8 s);
+`time_pen` above ~0.0125; shorter horizons; the 7 s hard mini-race (the only
+regression of the round, -115,328 u); the gravity-directional goal field
+(14% deeper barrier - the deception is lateral free flight, not one-way
+climbs); quantised chunks at N=20 warm-started (corridor adherence
+collapses, 0.7% -> 19-34% off-corridor).
+
+## Petrus: a second map, a DIFFERENT kind of wall
+
+Two independent scratch runs stall at 18.7-20.0% of d0, at the same spot,
+every episode falling. It survived four explanations: not surfability (the
+band is marked and in frame), not coverage (in frame at 100% of stall
+poses), not gaze (a backwards-flying policy and a forward-flying one fail
+**43 u apart**), and not the reward barrier (the latch removed the basin at
+a correctly measured threshold and the frontier did not move). What is left
+is skill/reachability - **and it means the cannonball fix does not
+generalise: it deletes a barrier, it does not supply 85% of a map the
+policy has never flown.**
+
+## Infrastructure added
+
+`--route` (ego-frame lookahead), `--race-arc[-bins]`, `--race-latch`,
+`--race-dfloor`, `--contact-pen`, `--quantiles`, `--shrink-perturb`,
+`--respawn-difficulty`, `--lidar-hfov/-vfov`, `--maps` (multi-map, one core
+per map, per-map reward normalisation), `tools/eval_honesty.py`,
+`wall_profile.py`, `build_route.py`, `pick_selfline.py`, `pick_dfloor.py`,
+`fleet_watchdog.py`, `run_arm.sh`, `tunnel.sh`. Map corpus went from one
+usable map to three (cannonball, petrus_lite, ski_2 with a synthetic goal);
+`surf_src_sidistic` bakes but its **start is unreachable from its goal**
+(4 disconnected components) so it cannot be trained until that is resolved.
+
+
+## Round 19 - xBIN20: quantise the progress coordinate into 20 chunks. The within-chunk gradient was load-bearing (2026-08-23 01:43-02:28 UTC)
+
+`xARC` finishes this map by paying arc length along a reference line.
+`xLATCH` finishes it with no line at all, by switching the shaping term OFF
+past the frontier - 0 finishes in 234 episodes became 52/102. Read together
+they suggest the geodesic's fine-grained gradient encoded one specific path
+which had an interior local optimum, and that **flattening** it is the
+active ingredient. This arm applies that same move everywhere instead of
+once at the end.
+
+**The idea.** Take the reference line, cut it into **N = 20 equal chunks**,
+and let the potential be the **chunk index** rather than continuous arc
+length. Inside a chunk there is no gradient at all, deliberately: it says
+*any pathing inside this chunk is equally good*, so the reward stops
+dictating a specific route through it.
+
+**It also sweeps a density axis whose ends are already measured**, which is
+what makes it informative in both directions:
+
+| N | what it is | measured |
+|---|---|---|
+| 1 | goal bonus only | **dead** - `xNOSHP` 0/9 within one eval, `xBIN3` stuck at 2.4% of the map |
+| **20** | **this arm** | **dead, and it costs frontier the agent already had** |
+| infinity | continuous arc length | **works** - `xARC` 63/102 finishes |
+
+The headline question was how coarse the reference can get before it stops
+working, because if 20 bins worked, equipping a brand-new map would cost
+twenty waypoints - which is the 1000-map goal. **It does not work, and the
+curve does not degrade gracefully: at 20 chunks the arm behaves like the
+sparse end, not like a slightly coarser continuous line.**
+
+
+### The mechanism, built ON TOP of `ArcProgress`
+
+`--race-arc-bins N` (0 = off) on top of the existing `--race-arc <file>`.
+The quantisation is a **pure post-map on the potential**: `Phi =
+floor(arc / (length/N))` clipped to `[0, N-1]`, paid as the telescoping
+difference `arc_scale * (bin(s') - bin(s)) - time_pen`. The anchor stays
+CONTINUOUS, so `ArcProgress`'s two anti-farming rules are untouched and
+still operate at their own resolution:
+
+* the **order-only local window** (the anchor moves at most +/-16 vertices,
+  2,048 u, per tick), and
+* the **corridor gate** (1,500 u; off-corridor pays zero, never a penalty).
+
+Neither is optional. A *global* nearest-chunk assignment is farmable: a
+global argmin credits a fall with up to 46,000 u where this route folds back
+on itself, and on cannonball the terminal fall lands only 4,703 u from the
+goal in straight-line terms, so it would be assigned a LATE chunk and the
+agent would be **paid for dying**. The tests pin that the window still
+refuses a folded-back chunk that a global assignment scores as chunk 19.
+
+**Scale: `arc_scale = 100/pay_span` with `pay_span = N-1`**, i.e. 19 chunk
+boundaries at `100/19 = 5.26316` each, so the total collectible budget over
+one start->finish run is **exactly 100** - the same 100 that `scale = 100/d0`
+and `arc_scale = 100/route_length` collect. That is what keeps this a
+one-variable change: shaping income must exceed `time_pen` (the measured
+cliff is 0.0125/tick, backlog item 0) and income per tick here is
+`100/8,100 = 0.01235`, **identical to xARC's by construction**. A scale
+derived from anything else would have moved the racing-beats-quitting
+constraint as well and two things would have been under test.
+
+The trainer printed, verbatim:
+
+    arc route surf_src_cannonball.route.npz: 1811 pts @ 128u = 231,680u,
+      corridor 1500u, window +/-16 (2,048u), QUANTISED into 20 chunks of
+      11,584u (potential = chunk index 0...19, flat inside a chunk)
+      -> shaping scale 5.26316/bin (vs geodesic 0.000504083/u)
+
+**`N = 0` is bit-identical to continuous, proven two ways** in
+`tests/python/test_race_arc_bins.py` (17 tests): against the flag-off path
+on the real route file for 300 steps of reward, every float equal and the
+stats dict equal; and against **`origin/arclen`'s own `route.py`** - the
+revision the xARC control actually ran - loaded side by side and stepped 400
+times on identical inputs, requiring exact equality of the delta, the
+corridor gate, the anchor and the vertex index. Full suite 177 passed
+locally, 179 passed on the box (the one failure there is
+`test_march_is_bit_exact_against_the_legacy_kernel`, which CLAUDE.md records
+as failing on every 3090).
+
+Branch `bins`: `origin/timepen` (which carries `--race-latch` and
+`ARM_RESUME`) with `origin/arclen` merged in for `--race-arc`. Four
+conflicts, resolved by hand rather than by union - `RaceReward.__call__` now
+branches `if self.arc is None` between the geodesic term (clamp + latch) and
+the arc term, with the latch applied to the arc delta too so the two
+treatments compose instead of one silently vanishing.
+
+
+### RESULT: 0 finishes in 66 episodes, and the frontier goes BACKWARDS
+
+Scored with `tools/eval_honesty.py --route maps/surf_src_cannonball.route.npz
+--order-only 16`, the same scorer and the same `--order-only 16` that produced
+xARC's, xAUTO's and xSELF's published numbers.
+
+| eval | steps after resume | corridor MAX (order-only) | past 205,440 | finishes | xARC at the same step |
+|---|---|---|---|---|---|
+| 1 (control) | +0.8M | **205,378u (88.6%)** | 0/9 | 0/9 | 205,362u, 0/9, 0 |
+| 2 | +76M | 198,436u | 0/9 | 0/9 | **214,485u, 7/9**, 0 |
+| 3 | +152M | 203,608u | 0/9 | 0/9 | **223,909u, 6/9**, 0 |
+| 4 | +227M | 197,248u | 0/9 | 0/9 | **231,680u, 9/9, 4/9** |
+| 5 | +303M | 197,632u | 0/9 | 0/9 | **231,680u, 8/9, 7/9** |
+| 6 | +378M | 197,301u | 0/9 | 0/9 | **231,680u, 8/9, 6/9** |
+| 7 | +454M | 197,415u | 0/9 | 0/9 | **231,680u, 8/9, 8/9** |
+| rec | +502M | **150,634u (65.0%)** | 0/3 | 0/3 | 231,680u, 3/3, **3/3** |
+
+**Corridor MAX 205,378 u (88.6%), 0 of 66 past 205,440 u, 0 of 66 finishes,
+no finish times to pool** - against xARC's **231,680 u (100%), 84/102 past,
+63/102 finishes, best 81.04 s**. The 205,378 u maximum belongs to **eval 1,
+the untreated policy before a single quantised gradient**; every later eval is
+below it. Eval 1 is the internal control and lands exactly where xMARGIN's and
+xARC's own eval 1 landed (205,312-205,440 u), so the arm starts from the same
+place they did.
+
+**`race/eval_progress` agreed with the honest metric this time**
+(191,590 -> 184,582 -> 186,682 -> 184,005 -> 183,946 -> 183,538 -> 176,185),
+after being anti-correlated through xARC, xAUTO and xSELF. It is not evidence
+on its own and is not comparable across a reward change - the reward the
+number is computed from is a different function here - but a monotone decline
+is the one shape it cannot get wrong.
+
+
+### Why: the policy unlearned line-following, which was load-bearing
+
+The treatment's own premise was that pathing inside a chunk stops being
+constrained. It does, and that is the whole failure. `tools/wall_profile.py`
+against the champion line, off-line error at route vertex 1540 - 56 vertices
+BEFORE the wall - and the furthest vertex reached:
+
+| | off-line at v1540 | furthest vertices |
+|---|---|---|
+| eval 1 (untreated) | **202u** | 1583-1605 |
+| eval 3 (+152M) | 849u | 1551-1591 |
+| eval 7 (+454M) | **1,615u** | 1542 (8 of 9 identical) |
+| recording (+502M) | - | **971-1177** |
+
+The stuck checkpoint tracks the champion line to within 1-2 u for 88% of the
+map and only blows up to 2,809 u at vertex 1600, the wall itself. Under
+quantisation the error migrates backwards up the track until the policy is
+1,615 u off the line 6,912 u before the wall and **never reaches the wall at
+all**. The direct in-training observable is the off-corridor share, which sat
+at **19.1-33.8% for the whole run** against xARC's 12.1% -> 0.7% and xAUTO's
+12-15% -> 6.1-6.4%; both full-line continuous arms drove it down, this one
+never did. The independent recording, from the same `start` spawn pool whose
+xARC twin finished 3/3 at 81.42 s, reached 53.6-65.0% of the route.
+
+**This is a precision failure, not a motivation failure, and the distinction
+matters** because it is what separates this from `xNOSHP` and `xTP020`. Those
+collapsed to 3.5-4.2 s episodes on the start platform: the agent quit.
+Here episodes ran **71.7-76.2 s**, mean episode reward held at **+17 to +24**
+throughout, mean episode length 2,100-2,500 decisions, and the agent covered
+85% of the map every time. It kept racing. It just stopped flying the line.
+
+**And it is not discount starvation either.** A chunk is 11,584 u = ~4.0 s at
+this policy's ~2,900 u/s = 400 physics ticks, and `gamma = 0.9995` per tick
+makes the next boundary payment worth `5.263 * 0.9995^400 = 4.31` at the
+moment a chunk is entered. `xNOSHP`'s entire terminal +50 at 81 s is worth
+`50 * 0.9995^8100 = 0.87`. So the quantised signal is **five times stronger in
+discounted terms than the sparse arm's whole bonus, and it repeats nineteen
+times**. The value function can see the next payment easily. What it cannot
+see is which of two trajectories inside the current chunk is better - and the
+wall is *a control-precision problem at one place*, the 256 u between route
+vertices 1596 and 1598. **One chunk is 45x that distance.** A potential flat
+over 11,584 u cannot express a 256 u difference in where you leave the ramp,
+and it turns out it also cannot express the thousand smaller corrections that
+keep a policy on a line it already knows.
+
+
+### What this licenses
+
+**1. Flatness is NOT the active ingredient in xLATCH.** xLATCH flattens the
+potential over the last ~11% of the map and gets 52/102 finishes; this
+flattens it everywhere and gets 0/66. So what broke the wall was removing a
+specific **interior local optimum** - a place where the correct line is
+charged - not removing gradient in general. The two are easy to conflate and
+this separates them. Do not generalise the latch into "less shaping is
+better".
+
+**2. Coarsening the LINE is free; coarsening the POTENTIAL is fatal.** These
+are two different axes and only one of them was previously measured. xAUTO
+decimated the reference line to 58 straight chords of 4,096 u, 24.8% of them
+inside solid rock, and matched xARC on every axis with a better best time -
+but that line still yields a **continuous** arc coordinate, so the per-tick
+gradient survived intact. This arm holds the line's geometry fixed (the full
+1,811-point champion line) and coarsens the potential's resolution instead.
+That is the axis that breaks. **"The reference line supplies the ORDERING,
+not the line" stands; it does not extend to "the ordering can be coarse".**
+
+**3. For the 1000-map goal, 20 waypoints are not enough** - not because 20
+waypoints cannot describe the route (xAUTO's 58 chords prove they nearly can)
+but because the potential must be interpolated *between* them at the
+resolution of the control problem. A cheap equipping story survives if the
+waypoints are used as a **polyline that arc length runs along continuously**,
+which is exactly what xAUTO did; it does not survive if they are used as
+discrete bins. The remaining measurement, if anyone wants the curve rather
+than its ends, is N in the hundreds-to-thousands - N = 1,810 is the
+continuous line, N = 20 is this, and nothing in between has been run.
+
+**VERDICT: NEGATIVE, and cleanly so.** The within-chunk gradient was
+load-bearing. One variable moved, the control is xARC on identical tooling,
+and 63/102 finishes became 0/66 with the frontier retreating 205,378 ->
+197,415 u and the recording down to 65% of a map this policy already flew 88%
+of.
+
+
+### Follow-ups this opens
+
+1. **N between 20 and 1,810.** If the failure is resolution against a 256 u
+   control problem, the curve should turn somewhere around a chunk width of a
+   few hundred units, i.e. N in the high hundreds. One arm at N = 500
+   (chunk 463 u) would locate it. Cheap: the flag exists.
+2. **Quantise only the LAST chunk.** The xLATCH result says flat is right
+   past the frontier and this one says flat is wrong before it. A potential
+   that is continuous to 88% and flat thereafter is exactly xSELF's truncated
+   line, which finished 47/102 - so that point is already measured, and the
+   open question is whether a continuous-then-flat potential beats a
+   continuous-then-nothing one.
+3. Nothing here changes the `--race-arc` recommendation. xARC / xAUTO / xSELF
+   remain the finishing configurations.
+
+
+## Round 19 - xCSPD: the contact penalty ON a finisher, judged on TIME (2026-08-22 20:38-23:02 UTC)
+
+    git checkout -B contactspeed origin/timepen
+    git merge --no-edit origin/contact-pen          # -> 873e6e6
+    ARM_RESUME=1 BUDGET=2000000000 bash tools/run_arm.sh xCSPD \
+        --respawn-margin 2 --race-latch 6996 --contact-pen 1e-6 --contact-clip 5.0
+
+xCONTACT ran Sophy's contact penalty against the STUCK checkpoint and was a
+null on the barrier - correctly, because the wall was not a contact-energy
+problem and there was no finish time for a time improvement to show up in.
+`route_bound.py` then said where the seconds actually are: on the champion's
+line ramp contact destroys **7,363,534** of specific energy, 71% of everything
+supplied and 7x every strafe gain combined, and 1:08 needs perfect strafing
+**plus a 35-40% cut in that loss**. This arm puts the penalty on top of a
+policy that finishes 8-9 of 9, where a cut in contact loss has somewhere to
+land.
+
+
+### Two clocks, both reported
+
+The trainer's `greedy:` line times the whole episode; the finishing-arm
+convention in this ledger (and `route_bound.py`) starts the clock at the
+opening cliff drop and stops on the first tick inside the finish box +64 u.
+The offset is ~1.6 s of standing on the platform. Both series move together,
+so nothing below depends on which is used - but they must not be mixed with
+the xARC/xAUTO/xSELF/xLATCH table, which uses the second.
+
+| eval | step | fin | trainer mean/best | clock best | clock mean | destroyed |
+|---|---|---|---|---|---|---|
+| 0 | 6,273,368,064 | 7/9 | 81.01 / 80.44 | 78.72 | 79.30 | 7,489,149 |
+| 1 | 6,348,865,536 | 8/9 | 80.31 / 79.87 | 78.21 | 78.68 | 7,499,039 |
+| 2 | 6,424,363,008 | 8/9 | 81.14 / 80.51 | 78.88 | 79.55 | 7,488,635 |
+| 3 | 6,499,860,480 | 8/9 | 80.26 / 79.68 | 77.99 | 78.66 | 7,530,933 |
+| 4 | 6,575,357,952 | 8/9 | 80.80 / 80.57 | 78.95 | 79.22 | 7,470,417 |
+| 5 | 6,650,855,424 | 8/9 | 81.06 / 80.67 | 79.06 | 79.40 | 7,501,568 |
+| 6 | 6,726,352,896 | 8/9 | 81.13 / 80.43 | 78.85 | 79.51 | 7,529,656 |
+| 7 | 6,801,850,368 | 7/9 | 80.77 / 80.41 | 78.83 | 79.14 | 7,535,523 |
+| 8 | 6,877,347,840 | 6/9 | 80.42 / 79.92 | 78.33 | 78.80 | 7,512,163 |
+| 9 | 6,952,845,312 | 7/9 | 80.86 / 80.48 | 78.90 | 79.29 | 7,514,217 |
+| 10 | 7,028,342,784 | 8/9 | 81.47 / 81.02 | 79.37 | 79.78 | 7,541,603 |
+| 11 | 7,103,840,256 | 7/9 | 80.77 / 80.46 | 78.82 | 79.17 | 7,446,957 |
+| 12 | 7,179,337,728 | 7/9 | 80.22 / 79.67 | 77.88 | 78.47 | 7,437,997 |
+| 13 | 7,254,835,200 | 7/9 | 80.69 / 80.28 | 78.41 | 78.83 | 7,472,926 |
+| 14 | 7,330,332,672 | 9/9 | 80.79 / 80.59 | 78.86 | 79.08 | 7,522,580 |
+| 15 | 7,405,830,144 | 9/9 | 80.66 / 80.43 | 78.54 | 78.77 | 7,464,739 |
+| 16 | 7,481,327,616 | 8/9 | 80.99 / 80.60 | 78.87 | 79.24 | 7,435,501 |
+| 17 | 7,556,825,088 | 8/9 | 80.67 / 80.18 | 78.36 | 79.02 | 7,521,371 |
+| 18 | 7,632,322,560 | 8/9 | 81.13 / 80.78 | 79.12 | 79.52 | 7,629,644 |
+| 19 | 7,707,820,032 | 9/9 | 80.61 / 80.04 | 78.24 | 78.92 | 7,578,779 |
+| 20 | 7,783,317,504 | 6/9 | 80.27 / 79.97 | 78.22 | 78.58 | 7,569,895 |
+| 21 | 7,858,814,976 | 8/9 | 80.20 / 79.60 | 77.94 | 78.58 | 7,536,835 |
+| 22 | 7,934,312,448 | 8/9 | **79.56 / 79.11** | **77.46** | **77.94** | 7,734,232 |
+| 23 | 8,009,809,920 | 9/9 | 80.03 / 79.81 | 78.15 | 78.41 | 7,545,274 |
+| 24 | 8,085,307,392 | 8/9 | 79.70 / 79.34 | 77.73 | 78.11 | 7,515,755 |
+| 25 | 8,160,804,864 | 7/9 | 80.17 / 79.49 | 77.96 | 78.61 | 7,478,733 |
+| 26 | 8,236,302,336 | 7/9 | 80.05 / 79.70 | 78.06 | 78.35 | 7,564,735 |
+
+`destroyed` is the mean over that eval's FINISHING episodes of the specific
+kinetic energy `PM_ClipVelocity` deletes, computed by exactly
+`route_bound.py`'s rule (every negative step of `E = 0.5|v|^2 + g z`).
+The scorer reproduces `route_bound --ep 9` on the champion recording to the
+unit (7,363,534) before being pointed at anything here.
+
+Pooled over all 243 greedy episodes: **finishes 208/243 (85.6%)**, best
+**77.46 s**, median 78.95 s, mean 78.93 s, destroyed mean 7,521,913.
+
+| | finishes | best | mean | destroyed |
+|---|---|---|---|---|
+| eval 0 = the resumed checkpoint, this card | 7/9 | 78.72 s | 79.30 s | 7,489,149 |
+| first 5 evals | 39/45 | 77.99 s | 79.08 s | 7,495,801 |
+| **last 5 evals** | **39/45** | **77.46 s** | **78.28 s** | **7,569,529** |
+| champion `runs/sISV_par2/traj_8454144000.jsonl` | 7/9 | 79.71 s | 80.51 s | 7,373,655 |
+
+`eval_honesty.py --order-only 16` (the **selfline** branch's copy, the same
+code that scored xARC/xAUTO/xSELF/xLATCH): **corridor MAX 231,680 u = 100% in
+every one of the 27 evals**, 0-1 dives-below per eval. Nothing here is a dive
+artefact.
+
+
+### THE MECHANISM CHECK, which is the point of this arm
+
+**The time improved and the contact loss did not.** Over 2.0e9 steps the mean
+finish time fell 79.30 -> 78.28 s and the best 78.72 -> 77.46 s with the
+finish rate intact, while the energy the penalty charges for went
+7,489,149 -> 7,569,529, i.e. **+1.1%, the wrong way**. Against the champion's
+7,363,534 the arm sits at +2.2% pooled and never once, in 27 evals, posted a
+figure below it. The target was a 35-40% cut. The delivered figure is 0%.
+
+Three readings that make this a finding rather than noise:
+
+* **Over the 208 finishing episodes, faster is dirtier**: correlation between
+  finish time and destroyed energy is **r = -0.113** (and -0.178 over the
+  last five evals). Within this policy's behaviour, the episodes that go
+  quickest are the ones that slam hardest - the extra speed arrives as extra
+  `(v.n)^2` at the same ramps. The penalty is pulling against the metric.
+* **The best episode of the run is a better LINE, not a cleaner one.**
+  `route_bound.py` on eval 22 ep 4 (77.47 s): route length 233,370 u,
+  practical floor **72.39 s**, destroyed 7,675,853. The same tool on the
+  control's best episode (78.73 s): 234,187 u, practical floor 73.50 s,
+  destroyed 7,542,073. The arm found a line 817 u shorter whose ceiling is
+  1.1 s better - and paid 134k MORE energy into ramps to fly it. Strafe
+  capture is 34% of the 450/tick ceiling in both.
+* **The penalty did move its own target where it was trained.** The per
+  iteration diagnostic (`clip <E>/ep (- <reward>)`, 2,537 iterations) goes
+  2,347,223 -> 2,143,497 per episode, **-8.7%**, and 76,171 -> 70,165 per
+  second, -7.9%, first 20% vs last 20%. Training episodes are 30 s
+  reservoir-seeded fragments. So the term is not inert and not mis-scaled: it
+  buys ~8% on the distribution it is optimised over and **0% on the full
+  greedy run from the platform spawn**, which is the only thing scored.
+
+
+## Round 19 - xFPEN: `--fail-pen 50 --time-pen 0.020`, moving the constraint instead of trading inside it (2026-08-22 23:09 - 2026-08-23 00:21 UTC)
+
+## Round 19 - xFOV: wide-angle lidar. Implemented, and NOT run - the premise failed the free diagnostic
+
+**Branch `fov`, cut from `origin/timepen`.** Idea: the agent misses a ramp
+that "requires moving away from the line a little bit", so give it a wider
+camera. `GpuLidar` has always been `hfov_deg=120, vfov_deg=90` with no
+trainer flag, i.e. every run this project has ever done was blind past
++/-60 deg of azimuth.
+
+
+### What was built (kept, pushed, unused)
+
+`--lidar-hfov` / `--lidar-vfov`, threaded `train_fast.py` -> `GpuLidar`,
+restored from the checkpoint config, written into the saved config, and
+mirrored in `tools/record_ckpt.py` (whose static config audit refuses to
+record on a key it never mentions) and `tools/render_pov.py`.
+`tests/python/test_lidar_fov.py`, 15 tests, all passing:
+
+* the default is the shipped camera **rendered byte-for-byte**, not merely
+  "120/90" - `LIDAR_HFOV/LIDAR_VFOV` are `GpuLidar`'s own signature
+  defaults and the trainer passes them;
+* **extension, not rescale**: at 240/128, 360/192 and 180/96 the deg/column
+  is exactly today's 1.875, `yoff` matches the 120/64 camera bit-for-bit at
+  a known offset, and the rendered central 64 columns are `torch.equal` to
+  today's frame - with the fixed-width control (240 over 64 columns)
+  proving the test discriminates;
+* **the warm start is legal**: `Policy.conv` ends in
+  `AdaptiveAvgPool2d((4, 8))`, so no weight carries W. Verified against the
+  real artifact: `runs/research/xPET/xPET_final.pt` (md5
+  `fd040a46a8dde508e37405cd4c9486b5`, step 1,057,751,040) loads
+  `strict=True` into W = 64, 128 and 192 models with **no missing and no
+  unexpected keys**, 1,959,265 parameters in all three, every loaded tensor
+  bit-identical. It is **not** function-identical (the pooled column bins
+  average a 3x wider sector), and a local 64-env smoke resume at 360x90 /
+  192x32 showed exactly that transient: first-update KL 1.52 settling to
+  0.20, first greedy eval 453 u of 35,637 against 2,021 u for the same
+  weights at the default fov. `deploy_box.sh` also learned to ship a `.bsp`
+  that is not in the repo (petrus_lite is untracked; without it the mtime
+  pin dies three steps later with a `FileNotFoundError`).
+
+
+### The diagnostic, done first, on the assigned subject - and thrown out
+
+`xPET` (the walled petrus policy) has a **gaze pathology**. Over 4 greedy
+episodes recorded locally from `xPET_final.pt`, the angle between view yaw
+and horizontal heading has median **178.2 deg**: the policy surfs
+**backwards**, camera pointed at where it has been. The heading is inside
+today's 120-deg FOV on **0.00%** of ticks above 300 u/s and inside a
+proposed 240-deg FOV on **2.19%**. This is not an engine convention - the
+same measurement on the cannonball finisher `xARC` gives a median of
+**0.6 deg**. At that stall pose the question "is the ramp outside 120 deg"
+is unanswerable, because nothing relevant is in frame at any fov below 360.
+
+
+### The diagnostic redone on the clean subject: the band IS in frame
+
+`xMM`'s petrus slot - same map, same recipe, from scratch, trained jointly
+with cannonball - looks where it flies: **36 greedy episodes** across the
+four most recent evals, |yaw - heading| median **1.8 deg**, heading inside
+the 120-deg FOV **100%** of ticks, view pitch median **-9.8 to -13.2**
+against its own [-70, +30] clamp. Every one of the 36 fails, at
+**19.63-20.00% of d0**, and every one leaves its last ramp at the same
+place: **(-668 +/- 5, 3414 +/- 5, -360 +/- 7)** at ~7.0 s, then falls
+~1.8 s and dies.
+
+Rendered a 360x180 panorama at the trained 1.875 deg/column, with the
+per-voxel surfability bake as a second channel, at 288 poses spanning the
+last second of ramp contact and the fall:
+
+| | inside +/-60 (today) | inside +/-120 | inside +/-180 |
+|---|---|---|---|
+| surfable pixels within 1500 u, xMM | 27.2% | 60.5% | 100% |
+| surfable pixels within 1500 u, xPET | 35.1% | 66.4% | 100% |
+| xMM: goal-field descent direction | **90% of poses** | - | - |
+| xMM: surfable band within 45 deg of descent | **100% of poses** | - | - |
+
+Tick by tick through one representative fall, the nearest surfable pixel
+**inside +/-60 deg** is 218 u (az +46) at the moment of departure, 127 u
+(az +5) 0.2 s later, and 439-598 u (az +40 to +59) for the rest of the
+fall, at elevations -12 to -48 deg, all inside the vertical frame as well.
+
+**Verdict: coverage is not the lever here, and no box was rented to train.**
+The onward surfable band is in frame at 120 deg, at close range, for the
+whole decision window. The agent sees it and does not take it.
+
+
+### Two findings worth more than the arm
+
+1. **The wall is not gaze and not the camera.** `xPET` (backwards, staring
+   down, pitch median -69) and `xMM` (forward, pitch -11) are independently
+   trained policies with opposite gaze behaviour, and they leave the ramp
+   **43 u apart** at the same physical place - xPET's last contact
+   (-655, 3387, -325), xMM's (-668, 3412, -358) - at 18.8% and 19.9% of d0.
+   Whatever stops petrus is a property of the map and the reward at that
+   spot, not of what the policy is looking at.
+2. **A gaze diagnostic is cheap and should be standard.** `|yaw - heading|`
+   over a recorded episode separated a usable subject from an unusable one
+   in seconds, and the fleet has no other instrument that would have caught
+   `xPET` flying backwards. Median 178 deg is also a candidate explanation
+   for why that run walled *lower* than xMM on the same map.
+
+
+### If anyone revives the wide-fov idea
+
+The flag is on branch `fov` and works. The honest test of it is **not**
+petrus at this wall. It would be a map where the onward band is measurably
+out of frame - and the panorama measurement above is the way to establish
+that before renting, since on the two policies measured here it never was.
+
+## Round 19 - xHZ999: `--gamma 0.999`, a 10 s discount horizon instead of 20 s (2026-08-22 20:26-21:27 UTC)
+
+The `time_pen` ladder closed one lever for good. `RaceReward` is
+`r_t = scale*(d_{t-1}-d_t) - time_pen`, so `d(reward)/d(speed) = scale`
+**independent of `time_pen`**: the penalty moves the intercept, never the
+slope, and raising it past the shaping income opens a suicide channel
+(xTP015 at 0.015, xTP020 at 0.020, both 0 finishes). The other candidate for a
+term that pays for *speed* rather than charging for *duration* is
+**discounting**: with `gamma < 1` the same distance collected earlier is worth
+more, and GT Sophy gets superhuman lap times out of a 9.6 s horizon with no
+time penalty and no finish bonus at all. Ours is 20.0 s. This arm halves it.
+
+    ARM_RESUME=1 BUDGET=2000000000 bash tools/run_arm.sh xHZ999 \
+        --respawn-margin 2 --race-latch 6996 --gamma 0.999
+
+**`ARM_RESUME=1` was used and is stated here because the launcher requires
+it:** this is a CONTINUATION of an arm's own checkpoint
+(`runs/research/xLAT3/xLAT3_final.pt`, md5
+`0a6af8101921815050cdf8b409051134`, step 6,272,581,632 - the 79.78 s latch
+finisher), not a fresh arm off the stuck checkpoint, so `run_arm.sh`'s md5
+gate and pinned-baseline config guard do not apply and were skipped. The md5
+was **verified ON THE BOX** before launch.
+
+**The control is exact.** `xLAT3/run.json` and `xHZ999/run.json` agree on
+`time_pen 0.005`, `race_latch 6996`, `respawn_margin 2.0`, `respawn_frac 0.9`,
+`success_bonus 50`, `int_coef 0.25`, `gae 0.95`, `fail_pen 0`, `maxvel 4000`,
+`stall_secs 15`, `envs 2048`, `act_every 3`. The single changed field is
+`gamma: 0.9995 -> 0.999`. `gamma` is per PHYSICS TICK and the trainer raises it
+to `act_every` itself, so 0.9995 = 2,000 ticks = 20.0 s and 0.999 = 1,000
+ticks = 10.0 s. The launcher's `restored from checkpoint config:` line does
+**not** list `gamma` (it lists `time_pen=0.005` and 40 other fields), which is
+the direct evidence that the flag won over the checkpoint's stored value.
+
+
+### Pre-registered, before the first post-treatment eval
+
+CLAUDE.md says "treat the horizon question as answered and do not shorten it"
+after xMINIRACE. That entry is about a **hard 7 s window with the return
+defined to be zero past its edge**; this is a plain discount change that still
+bootstraps through the critic, so it was run on that distinction, with the
+kill rule set in advance to xMINIRACE's own signature - falling corridor MAX or
+a collapsing finish rate over consecutive evals.
+
+The arithmetic was done first, on the same model the `time_pen` ladder used:
+telescoped shaping total `S = 100*(d0-6996)/d0 = 96.47`, **fixed for a lap**,
+spread over `T` ticks so the per-tick rate is `S/T`; `time_pen` 0.005/tick;
+`+50` delivered at `T`.
+
+| gamma | horizon | dV per second saved | V of a 79.78 s lap | **dV/V per second** | discounted +50 |
+|---|---|---|---|---|---|
+| 0.9995 (baseline) | 20.0 s | +0.3350 | 14.847 | **2.26 %** | 0.925 |
+| **0.999 (this arm)** | **10.0 s** | **+0.1550** | 7.107 | **2.18 %** | **0.017** |
+| 0.998 | 5.0 s | +0.0767 | 3.546 | 2.16 % | 0.000 |
+
+**The prediction was that this cannot buy time, and why.** The shaping term is
+a telescoping potential: what a lap can earn is FIXED at 96.47 however fast it
+is flown. For a fixed-total income the discount scales the value curve and its
+slope together, so the *relative* pressure to save a second goes
+**2.26 % -> 2.18 %, i.e. slightly weaker**, while the absolute gradient is more
+than halved. The pure-rate limit makes it explicit: with no time penalty and no
+bonus (the Sophy reward shape) the relative pressure is exactly `100/T` per
+second = **1.25 %, independent of gamma**. **Horizon length does not set speed
+pressure on a fixed-total progress reward; the ratio of time cost to progress
+income does** - and that is the `time_pen` knob the ladder already capped below
+0.015. Sophy's horizon is not what makes Sophy fast; the absence of any other
+term is.
+
+Two side effects were predicted, both non-speed: the discounted `+50` falls
+from 0.93 to **0.017**, so the finish bonus stops existing as a term at all;
+and the credit-assignment horizon halves, which is xMINIRACE's failure mode.
+
+**No inversion risk, and none occurred.** Net income while racing is
+`96.47/7978 - 0.005 = +0.0071/tick`, so `V(race) = +7.09` against
+`V(quit) = 0` at gamma 0.999. The xTP015/xTP020 suicide channel cannot open on
+a `time_pen` that the shaping still outruns, whatever the horizon.
+
+
+### The series
+
+Greedy evals, 9 episodes each, `--eval-greedy-only`. Times are the trainer's
+own `fin` field; corridor MAX and dives from `eval_honesty.py --order-only 16`.
+
+| eval | steps after resume | finishes | best | mean | corridor MAX | dives | peak speed | `race/eval_progress` |
+|---|---|---|---|---|---|---|---|---|
+| 1 (control) | +0.8M | **8/9** | 79.91 s | 80.87 s | **231,680u (100%)** | 0/9 | 4,012 u/s | 191,023 |
+| 2 | +76.3M | 6/9 | **79.54 s** | 80.12 s | **231,680u (100%)** | 0/9 | 3,730 u/s | 163,933 |
+| 3 | +151.8M | **8/9** | 79.57 s | **79.83 s** | **231,680u (100%)** | 0/9 | 3,938 u/s | 180,234 |
+| 4 | +227.3M | 5/9 | 80.38 s | 80.52 s | **231,680u (100%)** | 1/9 | 3,243 u/s | 130,876 |
+| 5 | +302.8M | **8/9** | 80.24 s | 80.56 s | **231,680u (100%)** | 0/9 | 3,776 u/s | 176,691 |
+| 6 | +378.3M | 7/9 | **79.52 s** | 79.90 s | **231,680u (100%)** | 1/9 | 3,794 u/s | 175,991 |
+| 7 | +453.8M | **8/9** | 79.60 s | 80.06 s | **231,680u (100%)** | 0/9 | 3,985 u/s | 184,731 |
+| 8 | +529.3M | 5/9 | 79.89 s | 80.42 s | **231,680u (100%)** | 0/9 | 3,400 u/s | 127,105 |
+
+Eval 1 is the internal control - the resumed checkpoint before the new gamma
+has moved anything - and it reproduces the arm being continued (8 of 9 at
+79.9-83.0 s against the published 79.78 s best / ~80.2 s mean / 8-9 of 9).
+
+**Corridor MAX is 231,680 u - the full route, 100% - in all eight evals.**
+xMINIRACE's signature is absent: nothing went backwards, ever, and the four
+consecutive falling evals that killed it never appeared here. Nor did
+xTP015/xTP020's: no eval collapsed to the start platform, and `dives-below` is
+0/9 in six of eight.
+
+
+### What actually changed: the tail, not the front
+
+All 47 post-treatment finishers pooled against the control's 8:
+
+| | n | min | mean | median | max | sd |
+|---|---|---|---|---|---|---|
+| control (gamma 0.9995 weights) | 8 | 79.90 s | 80.86 s | 80.65 s | 83.00 s | 0.88 |
+| **gamma 0.999, evals 2-8** | **47** | **79.50 s** | **80.18 s** | 80.10 s | 82.20 s | **0.50** |
+
+* **Best time: 79.50 s, i.e. `-0.28 s` (-0.35%) against the 79.78 s baseline**
+  and -0.40 s against this box's own control. That is inside the spread of
+  step-0 controls already recorded on three different 3090s for this same
+  checkpoint (79.91 / 80.62 / 81.19 s best).
+* **Mean finish time: 80.18 s against the baseline's ~80.2 s - a change of
+  0.02 s, which is nothing.** It is 0.69 s better than this box's own control,
+  and every bit of that came from deleting the slow tail: the control's two
+  worst laps were 81.2 s and 83.0 s, and after the change the per-eval spread
+  collapses to 0.5-1.0 s (eval 3: 79.6-80.2 s; eval 5: 80.2-80.7 s). **sd
+  halves, 0.88 -> 0.50, while the fast edge does not move.** This is the
+  consistency-not-frontier pattern CLAUDE.md flagged for xROUTE, in the time
+  domain instead of the progress domain.
+* **Finish rate: 47 of 63 = 74.6%**, against the control's 8/9 = 88.9% and the
+  baseline's 8-9 of 9. Not a collapse and not monotone (8, 6, 8, 5, 8, 7, 8, 5)
+  - but it is lower, and 16 of the 63 episodes ended short.
+
+Against the target: 79.50 s is **11.50 s off the 68.00 s human WR** and still
+**5.84 s off the 73.66 s perfect-strafe floor of this LINE** (round 17's
+`route_bound.py`, on the exact champion polyline; the rigorous no-ramp-loss
+floor is 59.00 s). A gain of the size the user is asking for cannot come from
+cleaner execution on this line at all - 6.1 s of the gap is ramp energy that
+perfect strafing on this polyline never recovers, so it has to come from a
+DIFFERENT line. This arm moved 0.28 s.
+
+
+### Training diagnostics: flat, and the predicted critic spike did not happen
+
+258 logged iterations. `value_loss` was expected to spike because the critic
+was fitted at gamma 0.9995 and the return scale changes:
+
+| | resume | +22M | +85M | +150M | +213M | +256M |
+|---|---|---|---|---|---|---|
+| `train/value_loss` | 0.2435 | 0.0758 | 0.1049 | 0.1779 | 0.1349 | 0.1493 |
+| `rollout/ep_rew_mean` | -0.57 | 56.84 | 58.67 | 54.75 | 58.13 | 56.71 |
+| `rollout/ep_len_mean` | 372 | 3,041 | 2,809 | 2,758 | 2,746 | 2,683 |
+| training win rate | 0.00% | 77.03% | 83.06% | 78.37% | 83.50% | 82.88% |
+
+**It re-fitted inside one eval interval.** The 0.2435 at the resume iteration
+is the transient and it is gone by +22M steps; the range afterwards
+(0.07-0.29) is ordinary. Halving the horizon shrinks the target magnitude,
+which is a smaller shock to a critic than the ladder's reward-sign changes
+were. Mean episode length is flat at 2,548-3,041 ticks - the diagnostic that
+saw xTP015 dying (494 ticks, monotone) says nothing is wrong here, and agrees
+with the greedy evals for once.
+
+
+### Correction to add to the litsurvey's horizon entry
+
+`docs/research-litsurvey.md` and CLAUDE.md say to treat the horizon question
+as answered and not to shorten it, on xMINIRACE's evidence. That is still the
+right instruction, but the reason recorded there - that 7 s is too short a
+window - is only half of it, and it left open the reading that a *gentler*
+horizon change might work. It does not, and the reason is structural rather
+than a matter of the constant:
+
+* **A plain `gamma` shortening is safe and useless here.** 0.999 cost no
+  frontier at all (231,680 u, 100%, eight evals for eight) and bought 0.28 s.
+  xMINIRACE's -115,328 u came from the hard window's zero-past-the-edge return,
+  not from the horizon length; the two must not be quoted as one result.
+* **The horizon is not a speed knob on this reward, at any value.** Relative
+  speed pressure is `dV/V` = 2.26% -> 2.18% -> 2.16% per second across
+  20 / 10 / 5 s. Time has to come from the ratio of time cost to progress
+  income, and that ratio is `time_pen/scale` - capped below 0.015 by xTP015 and
+  xTP020 because the same knob opens a suicide channel. **Both ends of the
+  reward-shaping route to a faster lap are now closed.** What is left is
+  `scale` raised alongside `time_pen` so break-even speed stays under cruise
+  (untested), or a different LINE, which the 73.66 s bound says is where the
+  seconds actually are.
+
+
+## Round 19 - xPETL: the latch on a SECOND map. It does NOT generalise (2026-08-23 00:55-01:37 UTC)
+
+xLATCH finished `surf_src_cannonball` with no reference line of any kind, by
+switching the geodesic shaping off for the rest of an episode once it first
+reaches the distance where the policy's own competence ends. **The only
+question that mattered afterwards was whether that is a property of the
+mechanism or a property of that map.** This is that experiment, and the
+answer is the second one.
+
+`xPET` - the standard recipe from scratch on `surf_petrus_lite`, another
+agent's arm, running on this same box - had walled. Eval series as % of d0
+(d0 = 35,637 u): 0.9, 6.0, 8.7, 9.5, 13.3, 14.1, 15.4, 15.5, 17.9, 18.2,
+18.4, 18.6, 18.7, 18.9, 18.9, 19.0 - **+1.4 pt/eval through 15%, then
++0.1 pt across the last three** - with **0 finishes in 144 greedy episodes**,
+every one of the last four evals' 36 episodes ending inside
+`(230 +- 25, 2,880 +- 30, -474 +- 4)` at 9.3 s with `vz ~ -718`. One
+identical stopping point, reached by falling: the cannonball signature on an
+unrelated map.
+
+
+### The threshold is MEASURED, and it is neither cannonball's number nor its fraction
+
+`tools/pick_dfloor.py` over xPET's own 144 recorded episodes, using the
+petrus geodesic field and the constancy of gravity and nothing else:
+
+| | u | as % of d0 |
+|---|---|---|
+| raw min `d` ever (inside the fall - NOT the threshold) | 28,883 | 18.97% reached |
+| **`d` at the last tick the map pushed back** | **30,285** | **84.98% of d0; 15.02% reached** |
+| p5 / median of the same | 30,290 / 30,312 | |
+
+**Spread 27 u across 144 independent episodes**, and the number is
+*identical* at contact tolerances 0.5, 1.0, 2.0 and 4.0 u/tick. On the last
+four evals alone the last contact is `d = 30,304 +- 5 u` at
+`(-655 +- 4, 3,396 +- 6, -334 +- 7)`, t = 7.79 s, 758 u/s horizontal and
+**`vz = +541`**: the policy leaves one ramp, going up, every single time.
+
+**Against the crude estimate, which the brief asked for explicitly.** 18.7%
+of d0 reached implies a minimum `d` near 28,973 u. That is an excellent
+estimate of the **raw minimum** (measured 28,883, 0.3% out) and a bad
+estimate of the threshold, because the raw minimum lies **1,402 u inside the
+fall**. Latching there would switch the shaping off only after the agent had
+already left the map. This is the same relationship cannonball had (raw min
+2,303 vs threshold 6,996) and it is the whole reason the tool exists.
+
+Cannonball's 6,996 u is **3.53%** of its d0; petrus's 30,285 u is **84.98%**
+of its own. **Neither a shared constant nor a shared fraction would have
+landed within thousands of units of the right state on both maps.** What
+transfers is the derivation.
+
+
+### The deceptive basin is real on petrus, and deeper than cannonball's
+
+From the last contact at `d = 30,304` the policy flies and `d` falls a
+further **1,345 +- 48 u** before the episode ends. With
+`scale = 100/d0 = 0.002806`, the untreated shaping **pays +3.78 reward for
+falling off the map at that exact point** (`RaceReward`'s docstring records
+~+2 for the equivalent income on cannonball). The voxel geodesic's low-`d`
+shell reaches into lethal airspace here too. The diagnosis was right.
+
+
+### `% of d0` is NOT comparable across these two arms
+
+xPET's 18.9% **counts the 1,345 u fall**. The latch deletes the fall's
+income, so the treated agent stops diving and its `% of d0` drops on the
+first treated eval - for the same reason xCLAMP's did, and the opposite of a
+capability loss. The fall-free statistic is the honest one, and
+`pick_dfloor.py` already computes it: **`d` at the last tick the map pushed
+back**, per eval, over the eval's 9 greedy episodes. That is the deepest the
+policy gets while it is still surfing.
+
+
+### RESULT: the dive dies, the frontier does not move one unit
+
+| eval | steps after resume | % of d0 (counts the fall) | best CONTACT `d` | median contact | fin |
+|---|---|---|---|---|---|
+| 1 | +0.8M | 19.1% | 28,958 | 30,306 | 0/9 |
+| 2 | +76M | 15.2% | 30,319 | 30,332 | 0/9 |
+| 3 | +152M | 15.1% | 30,389 | 30,432 | 0/9 |
+| 4 | +227M | 15.1% | 30,337 | 30,431 | 0/9 |
+| 5 | +303M | 15.1% | 30,343 | 30,438 | 0/9 |
+| 6 | +378M | 15.1% | 30,337 | 30,447 | 0/9 |
+| 7 | +454M | 15.1% | 30,412 | 30,434 | 0/9 |
+| 8 | +529M | 15.1% | 30,347 | 30,470 | 0/9 |
+| 9 | +605M | 15.1% | 30,340 | 30,433 | 0/9 |
+| 10 | +680M | 15.1% | 30,335 | 30,468 | 0/9 |
+| 11 | +756M | 15.1% | 30,278 | 30,433 | 0/9 |
+
+**0 finishes in 99 greedy episodes. 0 training wins in 776M steps.**
+
+Eval 1 is the internal control - the untreated policy at +0.8M steps, 19.1%
+of d0, ending at `(243 +- 21, 2,864 +- 27, -472 +- 7)` with `vz = -671`,
+which reproduces xPET's wall exactly and confirms the widened resume is on
+the baseline.
+
+xPET's own contact frontier over its last five evals was **30,294 - 30,303 u**
+(14.97-14.99% of d0). xPETL's over eleven is **30,278 - 30,412 u**
+(14.66-15.04%). The best single number the treated arm produced is 16 u
+deeper than the best the untreated arm produced, over 3,600 u of map. **That
+is noise, not a frontier.**
+
+
+### The treatment DID fire - the behaviour changed exactly as designed
+
+What moved is where episodes stop, not how far they get:
+
+| | where the 9 episodes end | t | `vz` |
+|---|---|---|---|
+| xPET (untreated, last eval) | `(263 +- 14, 2,857 +- 17, -473 +- 2)` | 9.3 s | -721 |
+| **xPETL (treated, last eval)** | **`(-588 +- 18, 3,502 +- 10, -463 +- 7)`** | **8.2 s** | **-302** |
+
+The stop point moved **back** by ~850 u in x, to the ramp exit at
+`(-655, 3,396, -334)`, and `vz` at the end more than halved. The agent
+stopped throwing itself into the basin the instant the basin stopped paying,
+on the very first treated eval, and never went back to it in 11 evals. The
+mechanism works. It just does not produce progress here.
+
+The reservoir corroborates it: `reservoir d: min` over 100,000 harvested
+states went **27,285 -> 29,946 -> 29,859 -> 29,840** across the run. The
+untreated policy's only route past 29,840 u was the fall, so once the income
+was gone the reservoir stopped harvesting anything deeper. (Those were
+mid-air states in a lethal basin, useless as starts - nothing was lost.)
+`--respawn-margin 2` was carried over and does reach past the wall on this
+map, so this arm is not measuring a harvest margin: min-depth 27,285 u at
+the start is 1,598 u *past* the deepest point any greedy episode reached.
+
+
+### VERDICT: NEGATIVE. The latch fixes a barrier NEAR THE END of a map the agent already flies
+
+**The headline result of Round 19 does not generalise to a second map.**
+
+Stated as plainly as the positive was: `--race-latch`, with its threshold
+measured on this map from this policy's own recordings by the same
+champion-free rule that produced 52/102 finishes on cannonball, produced
+**0/99 finishes and a frontier identical to the untreated control's** on
+`surf_petrus_lite`.
+
+**Why, and this is the useful part.** The threshold is where competence ends,
+so the shaping the policy can still collect is
+`scale * (d0 - 30,285) =` **14.97 of the map's 100**. On cannonball the same
+rule left 96.5 of 100 in place and flattened only the last 3.5% of a map the
+agent already flew 88% of. Here it flattens **85% of the map**: past the
+switch there is no shaping at all, only the time penalty, the intrinsic term
+and a +50 finish bonus which at `gamma = 0.9995` is worth ~2.5 across a lap
+of this length. The latch **deletes a barrier; it does not supply
+exploration.** On cannonball the barrier was the last thing between a
+competent policy and the finish. On petrus, behind the barrier lies 85% of a
+map this policy has never flown, and removing the charge for entering it does
+not tell the agent where to go - the backlog's item 0 (`xNOSHP`, `xBIN3`)
+already measured what happens when dense income stops carrying value
+backwards.
+
+The two results are consistent and neither is wrong:
+
+* **Round 19's autonomy claim stands where it was made.** No reference line
+  is needed to cross a shaping barrier.
+* **It is not a scratch-training recipe.** "The barrier was the shaping
+  reward's own arithmetic" was true of cannonball's wall at 88%. It is not
+  true of a wall at 15%, where the arithmetic is only the near half of the
+  problem.
+* The threshold derivation itself **transferred perfectly** - 27 u of spread
+  over 144 episodes, tolerance-invariant, and it correctly refused the crude
+  fraction. `pick_dfloor.py` is map-portable. What is not portable is the
+  assumption that flattening everything past it leaves a solvable problem.
+
+**What this suggests next**, in order: (a) the same arm on petrus with the
+latch paired with a *non-potential* forward term past the switch, since the
+diagnosis says the missing ingredient is income and not the absence of a
+charge; (b) the threshold sweep xLATCH asked for, now more interesting
+because a threshold at 85% of d0 is a very different object from one at
+3.5%; (c) nothing else about petrus until item 4 (the 1000-map goal) has a
+story for where a 15%-of-the-map policy gets the other 85%.
+
+
+### Tooling added
+
+`tools/traj_ends.py` - `eval_honesty.py` needs a champion route and petrus
+has none, so the signature the xLATCH verdict actually turned on had no tool
+on a fresh map. This is the route-free half: frontier as % of d0 from the
+map's own field, finishes against the map's own `zones.json` `end` box
+(+64 u pad, the same basis as `eval_honesty.py`), and the mean and spread of
+where episodes stop with the speed and `vz` there. Field and zones
+cross-checked before use: `d` = 0 at the finish-box centre, 35,629 at the
+start-box centre.
+
+
+## Round 19 - xNOSHP: `--race-shaping 0` INVERTS the return past 36 s from the goal (2026-08-22 21:44-22:01 UTC)
+
+Two speed knobs were measured today and the ladder closed both. `time_pen`
+moves the intercept, not the slope: `r_t = scale*(d_{t-1}-d_t) - time_pen`,
+so `d(reward)/d(speed) = scale` whatever `time_pen` is, and pushing it up
+opens a suicide channel (xTP015 at 0.015, xTP020 at 0.020, both 0 finishes).
+`gamma` cannot buy time either, because the shaping is a telescoping
+potential whose total over a lap is **fixed at 96.47** however fast the lap
+is flown, so a shorter horizon scales the lap's value and the value of a
+second saved together (xHZ999: 2.26 % / 2.18 % / 2.16 % per second at
+20 / 10 / 5 s).
+
+**The common cause is that fixed 96.47**, and this arm removes it.
+
+    ARM_RESUME=1 BUDGET=2000000000 bash tools/run_arm.sh xNOSHP \
+        --respawn-margin 2 --race-latch 6996 --race-shaping 0
+
+Saving 10 s is worth 5.0 against a return of 106.5 - **4.7 %**. With the
+shaping gone the same 5.0 sits against `-time_pen*T + 50` = **+10.1**, i.e.
+**49.5 %**, a 10x stronger relative signal, and Linesight anneal their
+equivalent training wheels to zero once the agent has mastered the task. This
+policy reaches the goal 7-9 of 9, so the wheels have done their job.
+
+**`ARM_RESUME=1` was used and has to be stated:** this is a CONTINUATION of
+an arm's own checkpoint - `runs/research/xLAT3/xLAT3_final.pt`, md5
+`0a6af8101921815050cdf8b409051134`, step 6,272,581,632, the 79.78 s latch
+finisher - not a fresh arm off the stuck checkpoint, so `run_arm.sh`'s md5
+gate and pinned-baseline config guard did not apply and were skipped. The md5
+was **verified ON THE BOX** before launch.
+
+**The control is exact, one field.** `xLAT3/run.json` and `xNOSHP/run.json`
+agree on `time_pen 0.005`, `race_latch 6996`, `race_dfloor 0`,
+`respawn_margin 2.0`, `respawn_frac 0.9`, `success_bonus 50`, `int_coef 0.25`,
+`gamma 0.9995`, `gae 0.95`, `fail_pen 0`, `maxvel 4000`, `stall_secs 15`,
+`envs 2048`, `act_every 3`. The single changed field is
+`race_shaping: 1.0 -> 0.0`. `--race-latch 6996` is inert once the shaping is
+zero and was kept anyway, precisely so the config differs from xLAT3 by
+exactly one field - it also keeps the latch's observation column, so the
+resumed network's input width is unchanged.
+
+
+### RESULT: TOTAL COLLAPSE, and it is xTP020's collapse exactly
+
+Greedy evals, 9 episodes each, `--eval-greedy-only`; corridor MAX and the
+end-of-episode classification from the **selfline** branch's
+`tools/eval_honesty.py --order-only 16` against
+`maps/surf_src_cannonball.route.npz`; times from `tools/finish_times.py`
+(first recorded tick to the first tick inside the finish box, +64 u pad).
+
+| eval | steps after resume | finishes | best / mean | corridor MAX | peak speed | `race/eval_progress` |
+|---|---|---|---|---|---|---|
+| 1 (control) | +0.8M | **7/9** | 80.44 s / 80.96 s | **231,680u (100%)** | 3,773 u/s | 162,779 |
+| 2 | +75.5M | **0/9** | - | 3,303u (1.4%) | 871 u/s | 2,196 |
+| 3 | +151.0M | **0/9** | - | 2,537u (1.1%) | 707 u/s | 1,762 |
+| 4 | +226.5M | **0/9** | - | 2,689u (1.2%) | 694 u/s | 1,959 |
+| 5 | +302.0M | **0/9** | - | 2,482u (1.1%) | 394 u/s | 1,801 |
+
+Killed on sight per CLAUDE.md rule 2 after four collapsed evals, which is
+xTP020's own stopping rule. **75.5M steps - about four minutes - destroyed a
+policy that took 2.5e9 steps to build.**
+
+Eval 1 is the internal control: the resumed weights before a single
+shaping-off gradient, 7 of 9 finishing at 80.44-81.20 s (pooled mean 80.96 s,
+sd 0.26), corridor MAX 231,680 u = 100 % of the route, 7 of 9 past
+205,440 u. It reproduces the arm being continued (published best 79.78 s,
+mean ~80.2 s, 8-9 of 9; greedy rollouts fork across hosts, so a rate measured
+on xLAT3's box is not directly a rate on this one).
+
+**All 36 post-treatment episodes end at 3.5-4.2 s at z = 8,181-8,215** - the
+start platform's own height - having covered 2,304-3,328 u of 231,680.
+`dives-below 0/9` in every eval, so this is not a death-dive and not the 15 s
+stall-kill. The agent walks off the edge of the spawn platform and ends the
+episode as fast as the physics allow, which is verbatim what xTP020 did at
+`time_pen 0.020`.
+
+**For once `race/eval_progress` agreed with the honest metric** (162,779 ->
+2,196 -> 1,762 -> 1,959 -> 1,801), after being anti-correlated in four
+consecutive arms. A collapse to the start platform is the one failure it
+cannot miss.
+
+
+### Why: the +10 margin is undiscounted, and the discounted one is NEGATIVE
+
+The pre-registered risk was that `-time_pen*T + 50` = **+10.1** for a 79.78 s
+lap is a thin margin against **0** for dying immediately. The measurement says
+the margin is not thin, it is **inverted**, and the arithmetic that shows it
+is the same one xHZ999 used - which reproduces that arm's published
+`V = 14.847` for the shaping-on lap exactly, so the model is not being
+invented here:
+
+| | undiscounted | discounted at `gamma` 0.9995 (20.0 s) |
+|---|---|---|
+| time cost of a 79.78 s lap | -39.89 | **-9.815** |
+| telescoped shaping (96.47, fixed) | +96.47 | **+23.737** |
+| the +50 finish bonus, paid at T | +50.00 | **+0.925** |
+| **V(race) with shaping** | **+106.58** | **+14.847** |
+| **V(race) with `--race-shaping 0`** | **+10.11** | **-8.890** |
+| V(quit) - end the episode now | 0 | **0** |
+
+`gamma` is per physics tick and 0.9995 is a 20.0 s horizon, so an 80 s lap is
+**four horizons long**. The +50 arrives discounted by `gamma^7978` = 0.0185
+and is worth **0.925**, while the time penalty accrues at full rate for the
+whole first horizon. The shaping was the only term paying inside the horizon;
+delete it and every state more than
+
+    V(n) = -0.005*(1-g^n)/(1-g) + g^n*50 = 0   ->   n = 3,583 ticks = 35.8 s
+
+from the finish has **negative value**, and ending the episode strictly
+dominates racing. The reservoir at `--respawn-margin 2` seeds starts 2 s from
+the goal, where `V(finish)` is +44.3, so the near-goal fragments keep paying -
+which is exactly the split the run shows.
+
+**The trainer's own log is that mechanism, step by step.** 415 logged
+iterations:
+
+| steps after resume | `ep_rew_mean` | `ep_len_mean` | training win rate |
+|---|---|---|---|
+| +0.8M (resume) | -1.80 | 376 | 0.00 % |
+| +16.5M | **-17.04** | **5,452** | 16.2 % |
+| +79M | +34.17 | 1,097 | 72.8 % |
+| +174M | +38.96 | 504 | 77.5 % |
+| +268M | +33.89 | 375 | 68.8 % |
+| +326M (last) | +22.34 | 550 | 48.4 % |
+
+Episodes first LENGTHEN to 5,452 ticks and the mean return goes to **-17.04**
+- the negative-value regime, observed directly - and the policy then buys the
+return back by making episodes shorter and shorter, 5,452 -> 375 ticks, until
+the only episodes it completes are the reservoir's near-goal fragments. Win
+rate over those peaks at 78 % while the greedy platform-start eval is at
+**zero** finishes: the training reward went UP as the task was abandoned.
+
+
+### What this settles
+
+1. **The shaping is not scaffolding that can be annealed away at this
+   horizon.** Its job was never only "reach the goal once"; at `gamma` 0.9995
+   it is the only term that keeps `V > 0` more than 35.8 s from the finish.
+   Removing it does not sharpen the speed signal, it removes the reason to be
+   on the map at all.
+2. **Linesight's anneal-to-zero does not transfer, and the reason is the lap
+   length, not the mechanism.** Their median lap is 26.3 s against a horizon
+   of the same order, so their finish bonus survives the discount; an 80 s lap
+   here is four horizons and the bonus arrives worth 1.8 % of face value.
+   Same entry in the litsurvey as the mini-race window: the idea is not what
+   fails, the ratio of lap length to horizon is.
+3. **The constraint quoted for a follow-up was the wrong one.** With shaping
+   off, `time_pen < 50/8000 = 0.00625` keeps the UNDISCOUNTED return of
+   finishing above zero, and 0.005 satisfies it - and the arm collapsed
+   anyway. The binding constraint is the discounted one: at `gamma` 0.9995
+   the shaping-off return from the platform is non-negative only for
+   **`time_pen <= 0.000471`** (a tenth of the current value), or, holding
+   `time_pen` at 0.005, only for **`gamma >= 0.9999454`, a 183 s horizon** -
+   longer than the lap itself. Anyone re-running this must move one of those
+   two, and moving them is no longer a one-flag ablation.
+4. **The 10x relative-signal argument was arithmetically right and
+   operationally irrelevant.** A second saved really is worth 49.5 % of the
+   shaping-off return instead of 4.7 % of the shaping-on one. It buys nothing,
+   because the policy never reaches the part of the episode where that ratio
+   applies: it is paid to quit 36 s of running earlier.
+
+**Where the seconds are, still.** xTP010 (`--time-pen 0.010`) remains the only
+arm that moved the clock, 79.74 s mean against xLAT3's 80.93 s, and round
+17's `route_bound.py` says the perfect-strafe floor of THIS line is 73.66 s.
+Reward shaping has now been closed at both ends - `time_pen` upward
+(xTP015/xTP020), horizon downward (xHZ999, xMINIRACE) and shaping downward
+(this arm) - so the remaining seconds are in a different LINE, not in a
+different reward.
+
+
+### Correctness surface, checked on CPU before renting
+
+`--race-shaping` already existed (it scales `100/rf_d0` into `RaceReward`, so
+the obs-reward eval mirror and every downstream term inherit it), so this arm
+is a flag, not a code change, and the branch is `origin/timepen` verbatim.
+What was checked locally first, against the real reward class:
+
+| what | result |
+|---|---|
+| every non-goal tick pays exactly `-time_pen`, over a whole descent | -0.005000000 on every tick |
+| the goal tick still pays `+50 - time_pen` | 49.995 |
+| the latch's observation column is still produced at `scale = 0` | yes - the resumed network's input width is unchanged |
+| **the stall mask and the stagnant mask are bit-for-bit identical with and without shaping** | identical, tick for tick, over a path with a 20 s park |
+| the 15 s stall-kill still fires on a genuinely stuck env, and not on a correct approach | both hold |
+
+That fourth row is the one that would have silently invalidated the run:
+under `scale = 0` nothing looks like progress in the REWARD, so had liveness
+been defined on it instead of on the raw geodesic, every episode would have
+been killed at 15 s. `RaceReward` keeps the raw `d` for both masks, which the
+`--race-dfloor` and `--race-latch` arms had already established and this arm
+inherits.
+
+**Scoring note.** This branch descends from `timepen`, whose
+`tools/eval_honesty.py` predates `--order-only` and whose `surfgym/route.py`
+has no `ArcProgress`; the corridor figures above were produced with the
+**selfline** branch's versions of both files, the same way xTP010 scored its
+series. Neither was merged into `shapeoff`. `tools/finish_times.py` is added
+here: it is the finish-time measurement every arm since xARC has quoted
+(first recorded tick to the first tick inside the finish box, +64 u pad) made
+reusable, it tolerates the truncated final row that a harvested-mid-record
+file carries, and it reproduces xHZ999's published per-eval series to 0.02 s
+on that arm's own recordings.
+
+## Round 19 - xSID: `surf_src_sidistic` from scratch. NOT RUN - the map's
+
+## finish is not reachable from its spawn in the voxel route model.
+
+The arm (complete scratch recipe, `--respawn-margin 2`, `BUDGET=40e9`) was
+gated by `goalfield.py`'s own precondition and **failed it**, so no training
+was launched.
+
+**Geometry.** `pick_cell` default budget lands on **cell 32** (846 x 241 x
+496 = 101.1M voxels; cell 16 is 784.6M, over the 700M budget). Sidistic is
+a *narrow* map, not a big one: bounds 26,816 x 7,452 x 15,592 u against
+cannonball's 28,800 x 27,936 x 26,592, so the goal bake is 6.6x cheaper
+than cannonball's, not more expensive - 23 s and ~2 GB at cell 32, 268 s
+and ~22 GB at cell 16 (the latter needs
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` or it OOMs a 24 GB 3090
+on fragmentation with only 10.25 GB actually allocated).
+
+**The gate.** The geodesic flood from the finish covers **4.4% of free
+space** and stops dead:
+
+| cell | reachable voxels | max geodesic | frontier z | start reachable | d0 |
+|---|---|---|---|---|---|
+| 32 | 214,523 of 101.1M (0.212%) | 7,373 u | 6,696 | **NO** (0/2) | 7,437 (sentinel) |
+| 16 | 1,773,929 of 784.6M (0.226%) | 7,414 u | 6,720 | **NO** (0/2) | 7,447 (sentinel) |
+
+**Halving the cell moved the frontier 24 u.** This is not slab dilation and
+no resolution that fits a 24 GB card will change it. `d0` is not a distance
+at all - it is the unreachable sentinel, and `scale = 100/d0` would have
+shaped on a field the spawn can never enter.
+
+**Why.** Free space at cell 32 has **four** components (`scipy.ndimage.label`,
+26-connected, the goal BFS's own connectivity):
+
+| comp | share of free | bbox | contains |
+|---|---|---|---|
+| 4 | 65.9% | x -8,992..13,536, z 5,240..15,128 | **the start** (7,837, 0, 15,042) |
+| 2 | 23.3% | x -12,928..4,128, z -328..6,360 | lower route |
+| 3 | 6.5% | x 5,184..7,296, y 2,848..4,928 | post-finish hub (`endtele`) |
+| 1 | 4.4% | x 2,464..3,360, y -704..640, z -360..6,680 | **the finish** |
+
+The finish is the floor of a 7,040 u chimney whose ceiling is **640 u of
+solid** (20 consecutive full voxel layers, z 6,712 -> 7,320, across all
+1,247 voxels of its footprint). Dilating the finish component: it first
+touches the lower route at **2 voxels (64 u)** and the start's component at
+**7 voxels (224 u)**. A 64 u wall is a wall - the player hull is 32 u wide.
+The only solid brush entity anywhere near the thin contact is `func_wall`
+`*160` (`targetname 255`), a 4 u plate at z 1,190..1,194, and it sits
+*above* the contact band; the seal itself is worldspawn.
+
+**The map is not teleport-linked either** - all **138** `trigger_teleport`
+brushes target `sidstart`, i.e. they are fall-nets back to the start, and
+there are only 2 `info_teleport_destination` (`sidstart`, `endtele`). So
+the route really is meant to be flown through geometry that the static BSP
+hull reads as sealed.
+
+**Verdict.** A voxel geodesic cannot span this map, so the standard race
+recipe is inapplicable to `surf_src_sidistic` as it stands. This is the
+first map in the project where the shaping field itself is the blocker
+rather than the policy, and it is a concrete cost for backlog idea 4
+(multi-map training): per-map goal fields are not free, and "extract zones,
+bake, train" silently produces a null run on a map like this one unless the
+reachability precondition is checked. **Check `reachable(spawn)` before
+every new map**, not just under `--race-kill-aware` (train_fast.py only
+hard-fails on it in the kill-aware branch).
+
+Caches for both cells are baked and kept in `maps/` (bsp size 4,226,124,
+mtime_ns 1774626465079097800 pinned), so nobody has to pay for that bake
+again.
+
+## Round 19 - xSTACK: does `time_pen 0.010` COMPOSE with `contact_pen 1e-6`? (2026-08-22 23:50 - 2026-08-23 02:10 UTC)
+
+    git checkout -B stack origin/contactspeed        # f8bc451, NOT ONE LINE CHANGED
+    ARM_RESUME=1 BUDGET=2000000000 bash tools/run_arm.sh xSTACK \
+        --respawn-margin 2 --race-latch 6996 \
+        --time-pen 0.010 --contact-pen 1e-6 --contact-clip 5.0
+
+xTP010 and xCSPD each took about a second off the SAME checkpoint by
+DIFFERENT mechanisms - `time_pen` changed the speed-versus-quit trade-off,
+`contact_pen` did not do what it was built to do and found a shorter line
+anyway. Nobody had run them together. They could equally interfere: both are
+per-tick costs, so together they push the racing-must-beat-quitting
+constraint further than either alone, and the finish rate was the thing to
+watch.
+
+**They stack, and they stack additively. The finish rate does not collapse -
+but it does fall, and NOT for the predicted reason.**
+
+
+### Both clocks, ONE scorer, and the two arms this is measured against
+
+Every figure below - for all three arms - comes from one scorer over the
+recorded episodes, so the cross-arm comparison cannot be a clock artefact.
+It is validated three ways before being pointed at anything new: it
+reproduces `route_bound.py --ep 9` on the champion recording to the unit
+(destroyed **7,363,534**), it reproduces xCSPD's entire published table
+(pooled 208/243, best 77.46 s, last-5 clock mean 78.28 s), and its
+finish/short/dive-below classifier reproduces both `eval_honesty.py`'s
+counts on this arm and xTP010's published "26 short, 11 dive-below".
+
+* **trainer clock** - whole episode, what the trainer's `greedy:` line
+  prints.
+* **cliff-drop clock** - `route_bound.py`'s `timed_segment()` start (first
+  tick more than 100 u below the spawn z) to the first tick inside the
+  finish box + 64 u. The xARC/xAUTO/xSELF/xLATCH/xCSPD convention. The
+  offset is ~1.6 s of standing on the platform.
+
+The three arms all resumed the SAME checkpoint at step 6,272,581,632 with
+the SAME 75M eval cadence, so **eval k is the same step in every arm** and
+the comparison below is paired.
+
+Trainer `greedy:` lines from `runs/research/xSTACK/xSTACK_launch.txt`:
+
+| eval | step | fin | trainer best | trainer mean | cliff best | cliff mean | destroyed |
+|---|---|---|---|---|---|---|---|
+| 0 | 6,273,368,064 | 7/9 | 80.25 | 80.90 | 78.62 | 79.18 | 7,494,177 |
+| 1 | 6,348,865,536 | 6/9 | 79.83 | 80.21 | 78.12 | 78.53 | 7,588,463 |
+| 2 | 6,424,363,008 | 9/9 | 79.11 | 79.86 | 77.61 | 78.27 | 7,464,065 |
+| 3 | 6,499,860,480 | 8/9 | 79.63 | 80.00 | 78.03 | 78.39 | 7,507,898 |
+| 4 | 6,575,357,952 | 9/9 | 79.83 | 80.08 | 78.23 | 78.47 | 7,465,288 |
+| 5 | 6,650,855,424 | 7/9 | 79.06 | 79.60 | 77.41 | 77.97 | 7,571,273 |
+| 6 | 6,726,352,896 | 7/9 | 79.76 | 80.18 | 78.17 | 78.58 | 7,619,690 |
+| 7 | 6,801,850,368 | 8/9 | 79.27 | 80.09 | 77.68 | 78.49 | 7,556,550 |
+| 8 | 6,877,347,840 | 9/9 | 79.61 | 79.92 | 78.07 | 78.26 | 7,601,575 |
+| 9 | 6,952,845,312 | 9/9 | 79.22 | 79.46 | 77.62 | 77.89 | 7,522,230 |
+| 10 | 7,028,342,784 | **2/9** | 79.58 | 79.59 | 77.90 | 77.92 | 7,602,338 |
+| 11 | 7,103,840,256 | 7/9 | 78.88 | 79.36 | 77.28 | 77.77 | 7,538,175 |
+| 12 | 7,179,337,728 | 8/9 | 79.12 | 79.52 | 77.60 | 77.96 | 7,515,450 |
+| 13 | 7,254,835,200 | 7/9 | 78.55 | 79.01 | 76.96 | 77.39 | 7,465,319 |
+| 14 | 7,330,332,672 | 9/9 | 79.05 | 79.28 | 77.42 | 77.65 | 7,480,343 |
+| 15 | 7,405,830,144 | 7/9 | 79.15 | 79.38 | 77.51 | 77.73 | 7,470,193 |
+| 16 | 7,481,327,616 | 8/9 | 78.78 | 79.94 | 77.28 | 78.36 | 7,536,346 |
+| 17 | 7,556,825,088 | 6/9 | **78.07** | 78.69 | **76.43** | 77.10 | 7,417,755 |
+| 18 | 7,632,322,560 | **9/9** | 78.43 | **78.73** | 76.87 | **77.16** | 7,580,316 |
+| 19 | 7,707,820,032 | 6/9 | 78.90 | 79.36 | 77.21 | 77.66 | 7,565,852 |
+| 20 | 7,783,317,504 | 6/9 | 79.10 | 79.27 | 77.32 | 77.55 | 7,589,764 |
+| 21 | 7,858,814,976 | 4/9 | 78.69 | 78.86 | 77.05 | 77.14 | 7,547,797 |
+| 22 | 7,934,312,448 | **3/9** | 79.53 | 79.75 | 77.96 | 78.18 | 7,631,655 |
+| 23 | 8,009,809,920 | 7/9 | 78.94 | 79.29 | 77.40 | 77.73 | 7,677,967 |
+| 24 | 8,085,307,392 | 8/9 | 78.53 | 78.82 | 76.89 | 77.20 | 7,511,759 |
+| 25 | 8,160,804,864 | 7/9 | 78.46 | 78.70 | 76.91 | 77.14 | 7,637,724 |
+| 26 | 8,236,302,336 | 8/9 | 79.13 | 79.51 | 77.54 | 77.88 | 7,613,654 |
+
+(The `best` and `mean` in the trainer columns are the trainer's own
+`greedy:` numbers, rescored here from the recordings; they agree with the
+log to 0.01-0.03 s, which is the +64 u finish-box pad.)
+
+**Pooled over all 191 finishers: trainer mean 79.52 s (sd 0.66), cliff-drop
+mean 77.93 s (sd 0.64), best 78.06 / 76.43 s, median 79.48 / 77.89 s,
+finishes 191/243 = 78.6%.**
+
+| | evals | finishes | trainer best/mean+-sd | cliff best/mean+-sd | destroyed |
+|---|---|---|---|---|---|
+| champion `sISV_par2` | 1 | 7/9 | 81.35 / 82.19+-0.45 | 79.71 / 80.51+-0.42 | 7,373,655 |
+| eval 0 = the resumed ckpt, this card | 1 | 7/9 | 80.23 / 80.88+-0.39 | 78.62 / 79.18+-0.37 | 7,494,177 |
+| **xCSPD** (`contact_pen` only) | 27 | **208/243** | 79.09 / 80.57+-0.55 | 77.46 / 78.93+-0.55 | 7,520,801 |
+| **xTP010** (`time_pen` only) | 20 | 143/180 | 78.68 / 79.72+-0.48 | 77.12 / 78.12+-0.47 | 7,543,567 |
+| **xSTACK** (both) | 27 | 191/243 | **78.06 / 79.52+-0.66** | **76.43 / 77.93+-0.64** | 7,542,100 |
+
+Same 20-eval window as xTP010 (evals 0-19), so the step counts match too:
+xCSPD 155/180 at 79.65/80.77, xTP010 143/180 at 78.68/79.72, **xSTACK
+148/180 at 78.06/79.64**. xSTACK is ahead of both on best and on mean at
+every matched length.
+
+Welch over the pooled finishers: **xSTACK vs xCSPD -1.04 s (t = -17.2,
+p = 5e-49)**, xSTACK vs xTP010 -0.19 s (t = -3.09, p = 2.1e-3), xTP010 vs
+xCSPD -0.85 s (t = -15.4, p = 8e-41). Against xCSPD's own last-five-eval
+mean (79.87 s trainer / 78.28 s cliff) this arm's last five are 79.13 /
+77.55 - **0.74 s and 0.73 s better on the same clock.** The bar this arm was
+set is cleared on both clocks.
+
+**Best single episode ever recorded in this project: 78.06 s on the trainer
+clock, 76.43 s on the cliff-drop clock** (eval 17, episode 1), against
+xTP010's 78.68 / 77.12, xCSPD's 79.09 / 77.46, and the champion recording's
+81.35 / 79.71.
+
+
+### DOES IT STACK - the actual question
+
+Each arm carries its own internal control: eval 0, the same weights, on that
+arm's own box, before a single treated gradient. Gain = (own eval-0 mean) -
+(own eval-15-to-19 mean), the one window all three arms have:
+
+| arm | trainer, eval 0 -> evals 15-19 | gain | finishes in the window |
+|---|---|---|---|
+| xCSPD (`contact_pen 1e-6`) | 80.99 -> 80.78 | **-0.21 s** | 42/45 |
+| xTP010 (`time_pen 0.010`) | 80.65 -> 79.34 | **-1.31 s** | 33/45 |
+| sum of the two singles | | **-1.51 s** | |
+| **xSTACK (both)** | 80.88 -> 79.20 | **-1.68 s** | 36/45 |
+
+**-1.68 s delivered against -1.51 s predicted by simple addition: 111% of
+the additive prediction.** The same ordering holds on the cliff-drop clock
+(-0.22 / -1.21 / -1.57 s) and over each arm's own full length (xCSPD -1.11,
+xTP010 -1.31, **xSTACK -1.75 s**). Nothing here interferes; if anything the
+combination is very slightly super-additive, which is inside the noise.
+
+**But read the first row before crediting the contact penalty.** Over that
+matched window `contact_pen` alone is worth -0.21 s, not -1.0 s; its full
+second only arrives by eval 26. So of xSTACK's -1.68 s, roughly **1.3 s is
+`time_pen` and roughly 0.2-0.4 s is whatever `contact_pen` contributes.**
+The two knobs are not equal partners and the ledger should stop describing
+them as "about a second each" - measured against a common control on a
+common window, `time_pen 0.010` is worth six times what `contact_pen 1e-6`
+is worth.
+
+
+### THE FINISH RATE: it falls, and not for the reason the design feared
+
+191/243 = **78.6%**, against xCSPD's 85.6% and xTP010's 79.4%. The worry was
+that two per-tick costs together would make quitting competitive with
+racing. **The failure anatomy says that is not what happened**, using
+`eval_honesty.py`'s own classification (FINISH = a sample inside the finish
+box +64 u; dive-below = the last sample below the box's z-min - 256 u):
+
+| arm | episodes | finish | short | dive-below | dives per eval |
+|---|---|---|---|---|---|
+| xCSPD | 243 | 208 | 23 | 12 | 0.44 |
+| xTP010 | 180 | 143 | 26 | 11 | 0.55 |
+| **xSTACK** | 243 | **191** | **25** | **27** | **1.00** |
+
+**The `short` count is flat across all three arms - 23, 26, 25.** That is
+the shared early-map background failure (median 14.9% of the route here),
+and it is exactly what "quitting" would have inflated. It did not move.
+**The entire difference is dive-below**, which more than doubles: 27
+episodes, median **90.9%** of the route, minimum 81.0%.
+
+**And those 27 are not a new failure - they are more of an old one.** The
+first reading of this was wrong and is recorded so nobody repeats it: these
+are NOT overshoots through the finish box. **26 of the 27 never reach the
+finish plane at all.** Measured against the `end` zone
+(`maps/surf_src_cannonball.zones.json`, mins `[-14720, 7487, -1824]`, maxs
+`[-8064, 7488, -352]` - one unit thick in y, +64 u pad):
+
+| | dive-belows | y-shortfall to the plane 7487.5 (median) | closest 3D approach to the padded box | peak horiz speed of those episodes |
+|---|---|---|---|---|
+| xCSPD | 12 | 1,057 u | 6,265 u | 4,059 u/s |
+| xTP010 | 11 | 1,042 u | 6,724 u | 4,058 u/s |
+| **xSTACK** | **27** | **1,053 u** | **6,284 u** | **4,056 u/s** |
+
+**The three arms fail identically and stop in the same place**: about
+**1,050 u short of the finish plane in y**, falling into the goal-adjacent
+space below (xSTACK and xCSPD both land at a median z of ~-1,510, inside
+the box's own z range but a kilometre short of it). The spread is tiny -
+xSTACK's 27 episodes span a shortfall of 973-1,105 u. Peak speed is the
+same to within 3 u/s across all three arms, so **speed is not what
+separates them**: this arm did not invent a new way to lose, it hit an
+existing one 2.3x as often. Exactly one xSTACK episode got past the plane
+(shortfall -26 u) and one came within 157 u of the padded box; xTP010 and
+xCSPD have no episode closer than 6,113 u.
+
+So the honest cost of this arm is a **higher rate on a shared,
+stereotyped, control-precision failure at one place** - the last ~1,050 u
+before the finish plane - not a reward-constraint failure, and not a
+regression in what the policy can do. Supporting readings:
+
+* `eval_honesty.py --order-only 16` (the **selfline** branch's copy, the
+  same code that scored xARC/xAUTO/xSELF/xLATCH/xCSPD): **corridor MAX
+  231,680 u = 100% in 25 of 27 evals** and 231,552 u (99.94%) in the other
+  two. The frontier is intact; nothing here is a dive artefact in the
+  PROGRESS sense.
+* The dives cluster late: 6 of the 27 in evals 0-13, **21 in evals 14-26**
+  (5 in eval 10, 4 in eval 21, 5 in eval 22). Evals 20-23 are where the
+  finish rate sags to 6/9, 4/9, 3/9, 7/9 - and evals 21 and 24-25 are
+  simultaneously among the fastest of the run (78.86, 78.82, 78.70 mean).
+  The speed and the misses arrive together.
+* Recordings are per-tick, so at ~4,060 u/s a sample lands every ~41 u
+  against a 128 u padded slab: **tunnelling through the finish box is ruled
+  out** (~3 samples would fall inside). The misses are real.
+
+
+### THE CONTACT MECHANISM, for the third time: NULL - and now with its control
+
+xCSPD's verdict ended with an explicit ask: *"A control at the same resume
+with the penalty OFF would very likely show the same drift, and without it
+this arm cannot claim the second."* **xTP010 is that control** - same
+checkpoint, same latch, same margin, no contact penalty at all - and it has
+been sitting in the ledger unread as one.
+
+| | pooled destroyed | last-5 destroyed | vs champion 7,363,534 |
+|---|---|---|---|
+| xCSPD (`contact_pen 1e-6`) | 7,520,801 | 7,568,893 | +2.8% |
+| **xTP010 (NO contact penalty)** | 7,543,567 | **7,523,237** | **+2.2%** |
+| xSTACK (`contact_pen 1e-6`) | 7,542,100 | 7,609,337 | +3.3% |
+
+**The arm with no contact penalty has the LOWEST contact loss of the three.**
+Adding `contact_pen 1e-6` on top of `time_pen 0.010` moved pooled destroyed
+energy by 7,543,567 -> 7,542,100, i.e. **-0.02%, which is nothing**, and
+moved the last five evals the wrong way by +1.1%. Against the champion this
+arm sits at +3.3% and, like xCSPD, never once in 27 evals posted a figure
+below it. The target was -35 to -40%. The delivered figure is 0%, measured
+now against a proper control rather than against the arm's own start.
+
+The correlation flips too: `corr(finish time, destroyed)` is **+0.030** here
+(essentially zero) against xCSPD's -0.113 and xTP010's -0.183. The "faster
+is dirtier" relation xCSPD found is not a stable property either; what is
+stable is that this term does not buy the geometry.
+
+**The seconds came from the line again, and the line got better again.**
+`route_bound.py` on this arm's record episode (eval 17 ep 1, 76.43 s):
+
+| line | route length | practical floor | destroyed | strafe capture |
+|---|---|---|---|---|
+| champion | - | 73.66 s | 7,363,534 | 34% |
+| xLAT3 control best (78.73 s) | 234,187 u | 73.50 s | 7,542,073 | 34% |
+| xCSPD best (77.47 s) | 233,370 u | 72.39 s | 7,675,853 | 34% |
+| **xSTACK best (76.43 s)** | **231,445 u** | **71.16 s** | **7,279,486** | **29%** |
+
+The line is **1,925 u shorter than xCSPD's and 2,742 u shorter than the
+control's**, with a practical floor 1.23 s better than xCSPD's and 2.50 s
+better than the champion's. This single episode is also the first in the
+project that is both faster than the champion AND cleaner than it
+(7,279,486 < 7,363,534) - but it is one episode out of 191, the
+distribution sits at +3.3%, and it captures LESS strafe energy (29% vs 34%),
+so it is a shorter-path win, not a contact-quality win. **68 s is still not
+reached and not close**: even flawless execution of the best line this
+policy has ever flown caps at 71.16 s.
+
+
+## Round 19 - xMASK stage-1 gate: the petrus agent cannot see the ramp, and `--surf-mask` cannot show it to it
+
+**STAGE 2 WAS NOT RUN. No box rented, no trainer code written, $0 spent.**
+The cheap gate answered the question and answered it against the arm.
+
+
+### Setup (all local; CPU for the bakes, a few dozen 64x32 frames on the GPU)
+
+* Baked `maps/surf_petrus_lite.surfnz_32.npz` at **cell 32**, matching
+  `xPET`'s `lidar_cell 32.0`: 25,121 solid triangles -> 125,986 surfaced
+  voxels of 8,781,570; of the surfaced ones **29.7% land in the surfable
+  band** (`|n_z|` 0.30-0.70), 7.9% walkable, 60.8% flat. Seconds of numpy,
+  50 KB on disk. Also baked `surf_src_cannonball.surfnz_32.npz` (3,849,514
+  surfaced voxels, 21.1% surfable) for the control. Neither touched the GPU;
+  `xMM` was left alone.
+* Poses are real: the last three evals of `xPET` pulled off the box
+  (`/root/RL_Surf/runs/xPET/traj_*.jsonl`), **27 greedy episodes**. They
+  reproduce the reported stall exactly - every one ends at
+  **(244 +/- 27, 2,877 +/- 32, -473 +/- 4)** at 9.2-9.7 s, all falling
+  (final vz -719 +/- 12), peak horizontal 1,215-1,272 u/s, geodesic
+  progress at death 18.9% of d0.
+* Rendering used `GpuLidar(64, 32, range 11500, near 2000, cell 32,
+  surf_mask=True)` at each episode's own origin/yaw/pitch/duck - the same
+  call `train_fast.py` makes.
+
+
+### What the episode actually is
+
+The policy **does surf petrus.** From t = 2.0 s to t = 7.7 s it holds
+650-1,270 u/s and tracks surfable geometry to within **4-30 u**. At
+t ~= 7.8 s it leaves the surface while still climbing (vz +530) and the
+nearest surfable voxel goes 17 -> 75 -> 119 -> 434 u; it coasts over the
+apex at t = 8.4 s and free-falls. The wall is one departure, not a map-wide
+inability to surf.
+
+
+### 1. Is there surfable surface in view?
+
+Share of the 2,048 pixels in the surfable band, as the agent aimed the camera:
+
+| moment | ep0 | ep1 | ep2 |
+|---|---|---|---|
+| riding, t = 7.00 / 7.40 s | 100.0% / 88.8% | 94.1% / 90.2% | 96.3% / 91.6% |
+| the branch, t = 7.90 / 8.10 / 8.30 s | 7.3 / 29.1 / 1.6% | 10.8 / 7.3 / 4.4% | 12.2 / 9.5 / 7.3% |
+| t = 8.50 s and after, to death | **0.0%** | **0.0%** | **0.0%** |
+
+From t = 8.5 s the frame is 42-60% wall and 47-61% walkable floor and
+contains **no surfable pixel at all**, in every episode.
+
+
+### 2. Is it separable in the DEPTH channel alone?
+
+AUC of encoded depth as a surfable-vs-rest classifier over the hit pixels:
+**0.010-0.28 while riding** - the ridden ramp is the nearest thing in the
+picture, so depth marks it perfectly and the mask adds nothing there -
+**0.31-0.74 at the branch**, and undefined afterwards because there is
+nothing left to classify.
+
+
+### 3. The finding that settles it: the onward ramp is outside the frame
+
+Take the surfable voxels within 1,500 u whose air cell above carries the
+lowest geodesic `d` - i.e. where the route continues. At the four decision
+ticks (t = 7.70 / 8.10 / 8.30 / 8.50 s) that band sits at
+**d = 28,088-28,672 u** against the agent's 29,776-29,968, so it is
+**1,200-1,800 u (3.4-5.1% of d0) of progress ahead**, at **1,380-1,500 u
+range, elevation -5 to -14 deg, and off-yaw +123 to +180 deg**.
+
+The camera is 120 x 90 deg, so the frame covers off-yaw +/-60 and elevation
+`pitch +/- 45`. **0 of the 133 / 170 / 223 / 237 onward-band voxels are in
+frame at any of the four ticks**, and only **0.3-0.5% of ALL surfable
+geometry within 1,500 u** is in frame. In the final 0.4 s of all 27
+episodes, the nearest surfable voxel is inside the frustum on **0.0%** of
+ticks.
+
+**Because the policy flies backwards, staring at the floor.**
+
+* `|yaw - heading|` **median 177.8 deg** over 22,176 ticks above 200 u/s.
+  The direction of travel is inside the horizontal fov on **0.0%** of ticks;
+  99.9% of ticks look more than 90 deg off heading.
+* pitch **median -69.7** against the engine's `[-70, +30]` clamp
+  (`src/env.c`); **90.5%** of ticks at or below -60; the horizon is inside
+  the frame on **1.4%** of ticks.
+* It is there in the **first eval** (0.8M steps: 154.8 deg, pitch -70.0,
+  100% below -60) and hardens - 176.2 deg at 303M, 177.8 deg at 1.13e9.
+
+
+### The control: what "sees a ramp" looks like
+
+`xTP010` on cannonball, a policy that finishes at 79.7 s, same code, same
+statistics: `|yaw - heading|` **median 0.6 deg**, heading inside the hfov
+**99.9%** of ticks, pitch median **-24.1** with only 6.0% below -60, and the
+onward surfable band in frame at **62%** of sampled ticks at R = 1,500 u
+(39% at R = 8,400 u, R scaled by d0). The cannonball finisher recorded on
+petrus also sat at pitch median -39.9 with 14.3% below -60. A surfing policy
+looks where it is going; this one does not.
+
+And the counterfactual: at the last correctable instant (t = 8.30 s), aiming
+the **same eye at the same tick** at the onward band (yaw -39, pitch -9
+instead of the agent's yaw 151, pitch -68) takes the surfable band from
+**1.6% to 13.4%** of the frame (274 px, rows 12-29 of 32) and the ramp
+renders as a coherent depth structure. The information exists. The agent
+never points the sensor at it.
+
+
+### Honest caveats
+
+* That the backwards gaze is *bad control* is not established. GoldSrc
+  air-accel with `fwd = S` accelerates along +velocity while the view points
+  backward, and 27.0% of `xPET` ticks hold S (cannonball: 0.0%). What is
+  established is the **sensor** consequence, which does not depend on
+  whether the flying itself is good.
+* The onward band is identified with the petrus geodesic goal field, the
+  same construction that proved deceptive on cannonball (it believes in free
+  flight through open air). The frustum result does not rest on it: only
+  0.3-0.5% of **all** surfable geometry within 1,500 u is in frame,
+  whichever band is "the" ramp.
+* 27 episodes, last three evals, one arm, one seed.
+
+
+## Round 19 - xTP010: `--time-pen 0.010`, rung 1 of the time-penalty ladder (2026-08-22 19:48-21:26 UTC)
+
+xLATCH finishes the map. It does not race it. The shaping term is
+potential-based, so over a completed episode it telescopes to a fixed
+`scale * d0` = 96.47 whatever the agent's speed, and the ONLY term in the
+return that knows about the clock is `time_pen`: at 0.005/tick a whole
+10 seconds is worth 5.0 of a ~106.5 return, while dropping one episode in
+nine costs the +50 bonus - ten times as much. PPO spends everything it has
+on reliability and nothing on speed, which is exactly what the flat
+80.3-81.4 s band of xLAT3's 22 evals looks like.
+
+This arm is the first rung of the obvious ladder: **double the only speed
+term and see whether time falls before the finish does.**
+
+    ARM_RESUME=1 BUDGET=1500000000 bash tools/run_arm.sh xTP010 \
+        --respawn-margin 2 --race-latch 6996 --time-pen 0.010
+
+Nothing else moves: latch threshold 6,996 u, `--respawn-margin 2`, intrinsic
+0.25, `success_bonus` 50, `gamma` 0.9995.
+
+
+### The ceiling this ladder is walking towards
+
+After the latch fires there is no shaping left at all, so from the wall the
+only terms in the return are `-time_pen` and `+50`. The last ~20 s of a run
+is ~2,000 physics ticks, i.e. `time_pen * 2000`: at 0.025 that is -50 and
+**dying at the wall ties with finishing**; above it, dying wins. 0.010 costs
+20.0 of the 50 and is safely inside, but the finish rate is the thing to
+watch, not the times.
+
+
+### RESULT: about a second of wall clock, and the finish rate does not fail at the wall
+
+Trainer greedy evals, `--eval-greedy-only`, 9 episodes each, from
+`runs/research/xTP010/xTP010_launch.txt`:
+
+| eval | steps after resume | finishes | mean | best | race/eval_progress |
+|---|---|---|---|---|---|
+| 1 | +1M | 6/9 | 80.67 s | 80.48 s | 138,262 |
+| 2 | +76M | 8/9 | 80.29 s | 79.96 s | 176,693 |
+| 3 | +152M | 7/9 | 79.93 s | 79.46 s | 160,696 |
+| 4 | +227M | 9/9 | 79.84 s | 79.44 s | 198,385 |
+| 5 | +303M | 9/9 | **79.39 s** | 78.91 s | 198,374 |
+| 6 | +378M | 5/9 | 80.06 s | 79.80 s | 155,692 |
+| 7 | +454M | 9/9 | 80.16 s | 79.88 s | 198,388 |
+| 8 | +529M | 6/9 | 79.72 s | 79.51 s | 161,199 |
+| 9 | +605M | **1/9** | 79.56 s | 79.56 s | 163,246 |
+| 10 | +680M | 9/9 | 79.79 s | 79.38 s | 198,373 |
+| 11 | +756M | 8/9 | 80.10 s | 79.80 s | 177,809 |
+| 12 | +831M | 9/9 | 79.61 s | 79.21 s | 198,373 |
+| 13 | +907M | 7/9 | 79.48 s | 78.94 s | 155,440 |
+| 14 | +982M | 8/9 | 79.52 s | 79.16 s | 191,896 |
+| 15 | +1058M | 9/9 | 79.65 s | 79.14 s | 198,376 |
+| 16 | +1133M | 7/9 | 79.76 s | 79.53 s | 184,034 |
+| 17 | +1209M | 7/9 | 79.25 s | 78.95 s | 164,292 |
+| 18 | +1284M | 5/9 | 79.77 s | 79.50 s | 156,254 |
+| 19 | +1360M | 7/9 | **78.90 s** | **78.70 s** | 178,690 |
+| 20 | +1435M | 7/9 | 79.24 s | 78.73 s | 157,299 |
+
+**143 of 180 greedy episodes finished. Mean of the 20 eval means 79.73 s
+(79.69 s excluding the untreated eval 1). Best single episode 78.70 s.**
+
+Scored the round-18/19 way - the **selfline** branch's
+`tools/eval_honesty.py --order-only 16` against
+`maps/surf_src_cannonball.route.npz`, times measured first recorded tick to
+first tick inside the finish box (+64 u pad), which is why they differ from
+the trainer's log lines by 0.02-0.06 s:
+
+| | best | median | mean | worst | corridor MAX | finishes |
+|---|---|---|---|---|---|---|
+| xLATCH (`time_pen 0.005`, 3090) | 80.35 s | 81.23 s | 81.29 s | 82.35 s | 231,680 u | 52/102 |
+| **xTP010 (`time_pen 0.010`)** | **78.70 s** | **79.80 s** | **79.74 s** | 81.10 s | **231,680 u** | **143/180** |
+
+Against the checkpoint this arm resumed (xLAT3, `time_pen 0.005`, its own
+box: best 79.78 s, mean ~80.2 s, 8-9 of 9), the treated policy is
+**~1.1 s faster on the best episode and ~0.5-1.3 s faster on the mean**,
+depending on which of xLAT3's evals is taken as the baseline - the honest
+comparison is xLAT3's whole 22-eval series, whose per-eval mean finish time
+sits at **80.93 s** (band 80.16-82.27), against **79.73 s** here.
+
+
+### The finish rate is lower than the quoted baseline, and it is NOT the inversion
+
+143/180 = 7.15 of 9 per eval, against the 8-9 of 9 quoted from the resumed
+checkpoint. Three things say this is not the wall failing:
+
+1. **The arm's own opening eval - the same weights, before a single 0.010
+   gradient, on this box - is 6/9**, with all three failures at 4.5%, 15.2%
+   and 4.6% of the route. That is the internal control, and it already sits
+   below the quoted rate; greedy rollouts fork across hosts (CLAUDE.md: one
+   differing depth pixel forks the whole trajectory), so 8-9 of 9 measured on
+   xLAT3's box is not directly a rate on this one.
+2. **Where the 37 failures die: 21 before 50% of the route, 12 between 50%
+   and 85%, and only 4 in the 85-99% band** where the latch region and the
+   final descent are. 26 were `short`, 11 `dive-below`. The failure mass is
+   early-map and mid-map, not the descent the time penalty is supposed to be
+   able to buy out.
+3. **No decay across the run:** 69/90 finishes in the first ten evals,
+   **74/90 in the last ten**, while the times kept falling (last five eval
+   means 79.76 / 79.25 / 79.77 / 78.90 / 79.24). If 0.010 were paying for
+   speed with reliability, the second half is where it would show.
+
+Corridor MAX is 231,680 u (100%) in every single one of the 20 evals, and
+`race/eval_progress` is once again uninformative - 138,262 to 198,388 with
+no trend, its highest readings landing on the 9/9 evals and its lowest on
+eval 1 - exactly the behaviour documented for xLATCH.
+
+
+## Round 19 - xTP015: `--time-pen 0.015`, the middle rung of the time_pen ladder (2026-08-22 19:40-20:05 UTC)
+
+
+### THE INVERSION FIRED, AND MUCH LOWER THAN THE LADDER WAS DESIGNED FOR
+
+The latch finishes the map but will not optimise the timer: the shaping is
+potential-based, so it telescopes to a fixed 96.47 whatever the speed, and
+`time_pen` is the only term that can see a clock. The ladder asked whether a
+bigger `time_pen` buys seconds. This rung says it does not - it destroys the
+policy - and the arithmetic of why generalises to the whole ladder.
+
+    ARM_RESUME=1 BUDGET=1500000000 bash tools/run_arm.sh xTP015 \
+        --respawn-margin 2 --race-latch 6996 --time-pen 0.015
+
+**`ARM_RESUME=1` was used and this is stated per the launcher's own
+requirement:** this arm is a CONTINUATION of an arm's own checkpoint
+(`runs/research/xLAT3/xLAT3_final.pt`, md5
+`0a6af8101921815050cdf8b409051134`, step 6,272,581,632 - the 79.78 s latch
+finisher), **not** a fresh arm off the stuck checkpoint, so `run_arm.sh`'s md5
+gate and pinned-baseline config guard do not apply and were skipped. The md5
+was verified **on the box** before launch (`deploy_box.sh` printed
+`0a6af8101921815050cdf8b409051134  runs_ckpt.pt`), which matters because scp
+truncated a 153 MB checkpoint to 3.9 MB with exit code 0 earlier the same day.
+Everything else is the pinned baseline: latch 6,996 u, respawn margin 2 s,
+`int_coef` 0.25, `success_bonus` 50, `gamma` 0.9995, `fail_pen` 0.
+
+
+### Why: the binding constraint is the per-tick shaping income, not the finish bonus
+
+The pre-registered ceiling for this ladder was **0.025**, from the post-latch
+stretch alone: past the latch there is no shaping, so the last ~20 s is
+`+50` against `time_pen * 2000`, and those cross at 0.025. That is right as
+far as it goes and it is the wrong constraint. Two things move it:
+
+1. **The whole run has to pay, not just the last 20 s.** Latched shaping
+   totals `100 * (d0 - 6996) / d0 = 96.47` and it is earned over the entire
+   81.13 s run, so the income rate is **0.01189 per tick**. Every tick of
+   racing is a bet that `time_pen` is below that.
+2. **`gamma = 0.9995` is per physics tick,** so the `+50` sitting 8,113 ticks
+   away is worth `0.9995^8113 * 50 =` **0.86**, not 50. The bonus is not a
+   counterweight to a per-tick cost at this horizon; it is a rounding error.
+
+Discounted, over the control eval's own 8,113-tick run:
+
+| `time_pen` | discounted return of finishing | undiscounted | post-latch stretch only, discounted |
+|---|---|---|---|
+| 0.005 (baseline) | **+14.40** | +105.91 | +12.07 |
+| 0.010 | **+4.58** | +65.34 | +5.75 |
+| **0.015 (this arm)** | **-5.24** | +24.78 | -0.57 |
+| 0.020 | **-15.06** | -15.79 | -6.89 |
+| 0.025 | -24.89 | -56.35 | -13.21 |
+
+**The discounted break-even is `time_pen` = 0.01233**, i.e. the shaping income
+rate plus the discounted bonus. Ending the episode immediately returns ~0.
+At 0.015 the whole map is worth **-5.24** and quitting is worth 0, so quitting
+is optimal and PPO found it in under 76M steps. The ladder's middle rung is
+already 22% past the cliff; the cliff is at 0.0123, not 0.025.
+
+This also predicts the siblings: **0.010 is the last rung above water
+(+4.58) and should survive, thinly; 0.020 should collapse harder and sooner
+than this one did.**
+
+
+### Every training diagnostic looked fine or improving while this happened
+
+404 logged iterations:
+
+| | step 6.312e9 | 6.353e9 | 6.432e9 | 6.512e9 | 6.590e9 |
+|---|---|---|---|---|---|
+| `rollout/ep_rew_mean` | 27.37 | 26.81 | 30.08 | 31.51 | **34.35** |
+| training win rate | 80.00% | 72.37% | 77.24% | 80.59% | **80.77%** |
+| mean episode length | 2,968 ticks | 1,924 | 1,073 | 769 | **494 (5.3 s)** |
+
+Training reward **rose** 26.8 -> 34.4 and win rate held at 72-81% across the
+exact window in which the greedy policy went from finishing the map 9/9 to
+dying on the first ramp. The mechanism is the one CLAUDE.md already names as
+the `--respawn-margin 2` hazard: 90% of training episodes start from reservoir
+snapshots harvested 2 s before the end, and a reward that pays for ending the
+episode drives that reservoir onto ever-shorter fragments, which then win at
+80%. **`rollout/ep_rew_mean` and win rate are now anti-correlated with the
+verdict for the fifth arm running.** The one diagnostic that saw it early is
+mean episode length, which fell monotonically from the first iteration.
+
+
+## Round 19 - xTP020: `--time-pen 0.020` INVERTS the return; the agent quits at the start platform (2026-08-22 19:35-20:11 UTC)
+
+Third rung of the time-penalty ladder run in parallel from xLAT3's finisher:
+xTP010 (0.010), xTP015 (0.015) and this arm, xTP020 (**0.020**), against the
+0.005 baseline. This rung was placed deliberately closest to the cliff.
+
+    ARM_RESUME=1 BUDGET=1500000000 bash tools/run_arm.sh xTP020 \
+        --respawn-margin 2 --race-latch 6996 --time-pen 0.020
+
+**`ARM_RESUME=1`, so the md5 and pinned-baseline gates did NOT apply** - this
+is a continuation of an arm's own checkpoint (`xLAT3_final.pt`, md5
+`0a6af8101921815050cdf8b409051134`, step 6,272,581,632), whose config is
+deliberately off-baseline. Stated here because the launcher requires it to be.
+
+**The control is exact.** `xLAT3/run.json` and `xTP020/run.json` agree on
+`race_latch 6996`, `respawn_margin 2.0`, `respawn_frac 0.9`,
+`success_bonus 50`, `int_coef 0.25`, `gamma 0.9995`, `maxvel 4000`,
+`stall_secs 15`, `fail_pen 0`. The single changed field is
+`time_pen: 0.005 -> 0.02`. xLAT3 held that config for 2.5e9 steps and produced
+the 79.78 s finishers, so the reservoir/margin self-reinforcement caveat is
+controlled for and cannot be the explanation below.
+
+
+### Result: total collapse, inside one eval interval
+
+Greedy evals, 9 episodes each, `--eval-greedy-only`:
+
+| step | fwd | path | peak speed | corridor MAX | finishes | best / mean |
+|---|---|---|---|---|---|---|
+| 6,273,368,064 (resume, control) | 17,566u | 178,088u | **3,710 u/s** | **231,680u (100%)** | **7/9** | **81.19 s / 81.78 s** |
+| 6,348,865,536 | 1,284u | 1,348u | 956 u/s | 2,816u (1.2%) | **0/9** | - |
+| 6,424,363,008 | 1,207u | 1,256u | 885 u/s | 2,816u (1.2%) | **0/9** | - |
+| 6,499,860,480 | 1,096u | 1,131u | 729 u/s | 2,688u (1.2%) | **0/9** | - |
+| 6,575,357,952 | 785u | 825u | **284 u/s** | 2,432u (1.0%) | **0/9** | - |
+
+Monotone decay in every column, killed on sight per rule 2 after four
+collapsed evals. **75.5M steps - about six minutes - destroyed a policy that
+took 2.5e9 steps to build.** Corridor MAX fell 231,680 -> 2,432 u: the arm
+gave up 98.9% of the map.
+
+`eval_honesty.py --order-only 16` on the same recordings, `dives-below 0/9` in
+every eval. This is **not** a death-dive and not the stall-kill (15 s): all
+nine episodes of the last eval end at **3.4 s** at **z = 8,194**, the start
+platform's own height. The agent walks off the edge of the spawn platform and
+ends the episode as fast as the physics allow.
+
+
+### Why: the penalty outruns the shaping income at every reachable speed
+
+`RaceReward` is `r_t = scale * (d_{t-1} - d_t) - time_pen` with
+`scale = 100/d0 = 5.0408e-4`. Progress income equals the time penalty at
+
+    break-even speed = time_pen / scale = time_pen * 1,983.8 u/s
+
+| `time_pen` | break-even speed | vs this policy |
+|---|---|---|
+| 0.005 (baseline) | **992 u/s** (reproduces the published figure exactly) | far below cruise |
+| 0.010 (xTP010) | 1,984 u/s | below cruise - route-running still pays |
+| 0.015 (xTP015) | 2,976 u/s | **above** its 2,820-2,930 u/s cruise - marginal |
+| **0.020 (this arm)** | **3,968 u/s** | **above the champion's 3,728 u/s peak, at `maxvel` 4,000** |
+
+At 0.020 there is **no speed the agent can physically reach at which moving
+down the route earns more than it costs.** Every tick of forward progress is
+net-negative, `fail_pen` is 0, so ending the episode is free and immediate
+death strictly dominates. The policy found that in six minutes.
+
+The same statement over a whole episode - finish an 81.5 s lap (telescoped
+shaping 96.47, plus the 50 bonus, minus `time_pen * 8150`) versus bail at
+3.4 s (about 1.2 of shaping, minus `time_pen * 340`):
+
+| `time_pen` | finish | bail | |
+|---|---|---|---|
+| 0.005 | **+105.72** | -0.49 | finish |
+| 0.010 | **+64.97** | -2.19 | finish |
+| 0.015 | **+24.22** | -3.89 | finish |
+| **0.020** | **-16.53** | **-5.59** | **BAIL** |
+| 0.025 | -57.28 | -7.29 | bail |
+
+**Crossover at `time_pen` = 0.0186.** This arm sits just past it, which is
+exactly what it was placed to test.
+
+
+### Correction to the brief's cliff estimate
+
+The plan put the inversion above 0.025, from `time_pen * 2000 = 40` against
+the +50 bonus over the last ~20 s. Two things move it down, and both put the
+cliff **between rung 1 and rung 2, not above rung 3**:
+
+* **`gamma` is per PHYSICS TICK (0.9995 = a 20.0 s horizon).** The +50 bonus
+  20 s from the wall is discounted to `50 * 0.9995^2000` = **18.4**, while the
+  penalty accrues at nearer horizons, summing to `time_pen * 1,264.4`. Those
+  cross at `time_pen` = **0.0145**, not 0.025.
+* **The bonus is not the binding term at all.** The binding term is the
+  shaping income, which the penalty outruns at 0.0146 (break-even speed =
+  2,900 u/s cruise). The +50 never enters it.
+
+Three independent derivations - discounted bonus (0.0145), break-even speed
+against cruise (0.0146), whole-episode finish-versus-bail (0.0186) - bracket
+the ceiling at **0.015 or below**. Predicted: xTP010 survives, xTP015 is on
+the edge.
+
+
+## Round 19 - xBIN20S: chunked reward FROM SCRATCH dies at chunk 1, not at the wall (2026-08-22 -> 2026-08-23)
+
+The user's design, and his own correction to it. The first attempt (xBIN20) was
+armed as a **warm resume** from the stuck checkpoint, which unlearned
+line-following - a resumed policy has a dense-reward value function and the
+chunked reward invalidates it everywhere at once. User: *"Did you try running
+quantization from scratch and not trying to fix the stuck at the end"*. He was
+right that the resume was the confound. This is that run.
+
+    SCRATCH=1 BUDGET=40e9 bash tools/run_arm.sh xBIN20S --gamma 0.9995 \
+      --respawn-margin 2 --race-arc maps/surf_src_cannonball.route.npz \
+      --race-arc-bins 20
+
+Unconfounded against `xMARGIN`: `run.json` differs in **7 fields only** -
+`race_arc`, `race_arc_bins` 20, `race_arc_corridor` 1500, `race_arc_window` 16,
+`race_dfloor` 0, `race_latch` 0 (all absent in xMARGIN), and `steps`.
+
+**Result: dead, and it never got near the wall it was designed for.**
+
+| | xBIN20S (chunked, scratch) | geodesic scratch |
+|---|---|---|
+| corridor progress, MAX of 117 eps | **2,432 u (1.05%)** | - |
+| furthest route vertex, of 1,811 | **16-18** | - |
+| `eval_progress` @ ~500M | 624 -> 1,334 -> 959 | ~47,000 |
+| finishes | 0 / 117 | - |
+| steps | 918M | - |
+
+**Why it fails, and it is arithmetic rather than tuning.** N=20 bins over
+198,380 u of route is **9,919 u per chunk**. The reward is flat inside a chunk
+by construction, so a from-scratch policy sees **exactly zero gradient for the
+first 9,919 units** - about a third of the whole distance the *stuck expert*
+covers before its own wall. The only thing that moves it early is the intrinsic
+bonus, and the trace shows precisely that: arc reach peaks at **12,928 u @432M
+while curiosity is large**, then **declines to 2,646 u** as it anneals.
+Episodes shrink 15 s -> 2.6 s and `ep_rew` becomes the time penalty alone. A
+decline, not a plateau - the flat region is actively unlearned once the only
+signal inside it goes away.
+
+**This does not refute the user's reasoning, it bounds it.** His argument was
+*"No gradient inside a chunk is good... it says you can take any pathing within
+the chunk. That was the issue with the stuck agent at the end - it had specific
+pathing that had a local optimum."* That is correct **where a competent policy
+already arrives at the chunk boundary**, which is why the arc-length reward
+(the continuous version of the same idea) broke the 88% wall. It is false at
+step 0, where flatness and "no reward at all" are the same thing. Chunk width
+must be smaller than the distance the current policy can cross unaided - and as
+the chunks get fine enough to satisfy that from scratch, the reward converges
+back to the dense one.
+
+**Verdict: closed for scratch training. The live form of this idea is the
+arc-length reward, which already works.** If chunking is revisited it must be
+as a *late-stage* treatment on a policy that can already reach the region, or
+with a width schedule (fine early, coarse late) - not a flat N over the map.
+
+## Round 19 - the petrus kill-volume diagnosis is WITHDRAWN. Kill-aware shaping is a measured no-op (2026-08-23)
+
+I reported that the petrus agent dies 22 u above kill volume #4 and that "the
+plain field's own steepest descent from the death point walks into that
+volume", and armed a `--race-kill-aware` screen on it. **The descent trace was
+wrong and the conclusion does not survive.**
+
+**The bug.** I indexed the goal field as `grid[ix, iy, iz]`. `goalfield.py:99`
+declares the layout `(nz, ny, nx)`, and `GoalField.sample` reads
+`self.grid[iz, iy, ix]`. My probe was reading scrambled voxels. Re-run through
+the trainer's own `GoalField`, the plain field descends **cleanly** from the
+death point - 28,684 -> 25,115 over 60 steps, **0 kill volumes entered**.
+
+**What is true, measured over the whole grid** (`goal_32` vs `goalk_32`, 17
+kill volumes from the BSP entities):
+
+| | plain | kill-aware |
+|---|---|---|
+| reachable voxels (of 8,781,570) | 282,209 | 272,820 |
+| lost to masking | - | 9,389 (3.33%) |
+
+Of the **272,820 voxels reachable in BOTH**: `max |d_plain - d_killaware|` =
+**76 u**, **mean 0.0 u**, and **9 voxels (0.003%)** differ by more than one
+cell. Masking the kill volumes **does not move the geodesic**. Those volumes
+sit off the corridor; they were never blocking the route.
+
+**Along the trajectory** (`runs/xMM/traj_3926654976_petrus_lite.jsonl`, 9 eps,
+5,290 ticks): the agent occupies an unreachable voxel on **4 pre-terminal ticks
+(0.076%)**, and in every episode the first lands at **100% of the episode** -
+one or two ticks before death. `rewards.py:693` zeroes the terminal tick's
+shaping (`r[ended] = 0.0`) regardless. So `--race-kill-aware` changes the
+learning signal by ~0-1 ticks per 880-tick episode.
+
+**Verdict: kill-aware shaping is a no-op on petrus. Screen cancelled before it
+took a box.** What survives from the original analysis is only the reward
+accounting, which was derived separately: a fatal episode banks **+19.51
+shaping, -4.37 time, net +15.14**, and the agent obeys the field to the last
+tick (`|field_yaw - heading|` 4-13 deg, `d` monotonically falling).
+
+**This reorients the petrus campaign.** The wall is *not* the potential routing
+the agent into a fail plane - the field's gradient from the death point leads
+onward correctly. The agent dies somewhere the field considers fine, failing to
+fly a route the field already describes. That makes petrus a **control /
+exploration failure, not a reward-geometry failure** - the opposite of
+cannonball's 88% wall, which really was reward geometry. Treatments that act on
+the reward's *shape* should be deprioritised here; the death penalty (which
+acts on the outcome, not the geometry) and exploration-side arms are the live
+ones.
+
+## Round 19 - xRES: DOUBLE depth resolution on petrus. Same tick, same spot, same 19.5% (2026-08-23, killed at 992M)
+
+User's request: *"Another experiment to run: petrus map with x2 increased depth
+resolution."* Treatment is `--lidar-w 128 --lidar-h 64` against the 64x32
+baseline; `run.json` confirms everything else matched (`lidar_cell 32`, `envs
+2048`, `race_dist geodesic`, `respawn_margin 2`, `int_coef 0.25`, `time_pen
+0.005`, `gamma 0.9995`).
+
+**Killed under the user's stationarity rule.** `race/eval_progress` peaked
+**7,001.7 @529M** and never left the 6,448-7,001 noise band; **6,931.3 @992M**.
+463M steps at 122,865 fps = **~63 minutes flat** against a 10-minute threshold.
+
+**Scored against the geodesic field, all 9 episodes of `traj_0982253568`:**
+
+| | xRES (128x64) | baseline (64x32) |
+|---|---|---|
+| episode length | 8.69 - 8.80 s | 8.72 s |
+| covered, of d0 35,637 | 6,916 - 6,957 u | ~6,950 u |
+| fraction | **19.4 - 19.5%** | **19.5 - 19.6%** |
+| death point | (337-364, 2657-2690, -471..-477) | (379, 2673, -475) |
+
+Double the depth resolution and the agent dies **at the same tick, at the same
+fraction of the map, within ~30 units of the same spot.**
+
+**Verdict: perception resolution is not the petrus wall.** It joins surfability
+perception (xMASK), FOV coverage, and gaze direction as eliminated.
+
+**The more useful number is the variance.** Across 9 episodes the spread is
+**0.11 s and 41 u**. The policy is *effectively deterministic at the frontier* -
+whatever is failing, it is not being sampled around. That is evidence about the
+mechanism rather than another null, and it points the campaign at
+exploration-side treatments and at the death penalty (which changes the outcome
+value rather than the perception or the reward geometry).
+
+## Round 19 - PETRUS WALL BROKEN: the ramp is speed-gated at ~1,550 u/s (2026-08-23)
+
+**`--respawn-speed 1.0 2.5`. One flag. 20% -> 63.4% of d0 in ~12 minutes**, on
+a wall that had held every petrus run for 3.9e9 steps.
+
+**The mechanism.** Reservoir states past the exit carry **1,420 u/s**; the
+stalled policy arrives at **894**. Scaling *only* the velocity of the policy's
+own on-ramp state, holding position fixed:
+
+| entry speed | 971 | 1,263 | **1,554** | **1,943** |
+|---|---|---|---|---|
+| finishes | 0/12 | 0/12 | **4/12** | **4/12** |
+
+The ramp is a **threshold**, not a gradient, and the agent arrived ~20% short.
+`--respawn-speed 1.0 1.5` had been running all along with its top end sitting
+just below the gate.
+
+| frontier (% of d0, matched steps) | control | xPSS |
+|---|---|---|
+| 152M | 8.7 | **22.8** |
+| 378M | 14.1 | **45.6** |
+| 982M | - | **63.4** |
+
+Contact frontier 13,793 u vs xMM's 30,297; reservoir min-depth 31,040 ->
+14,678. Still 0 finishes - it now sits at a **new** wall at 63%.
+
+**This closes the geometry independently.** The plain field's descent from the
+death point demands a **96 u height GAIN** (z -475 -> -379) then crosses ~450 u
+where `sdf = 128` with no surfable normal within 96 u. A surfer buys height
+with speed; at 894 u/s that route is not hard, it is *unavailable*. Which is
+also why **xRES at double depth resolution died at the same tick, the same
+19.4-19.5%, within 30 u of the same point** - resolution cannot show you a ramp
+you lack the speed to climb.
+
+### fail-pen on petrus: the user's caution was right, by an unexpected route
+
+Both `--fail-pen 20` and `16` produced an agent that **idles at 4-40 u/s**. I
+had told the user the stall-kill made idling strictly dominated. It does not.
+`rewards.py:735`:
+
+    improved = d < self._best - self.stall_eps      # stall_eps = 32.0
+
+The counter resets on a **32 u improvement within the 1,500-tick window**, so
+the kill only fires below **32 / 15 s = 2.13 u/s**. A crawl at 4-40 u/s is
+**1.9x - 18.8x above the gate**, never trips it, and rides to truncation at
+120 s - which `rewards.py:551` **exempts** from the penalty. The crawl pays
+**zero**. Two independent doses landing in the same behaviour confirms it.
+
+**If fail-pen is ever revisited, the stall detector must key on *progress rate*,
+not a fixed 32 u epsilon** - otherwise any death penalty has a free escape.
+
+### Closed this round
+
+| arm | verdict |
+|---|---|
+| kill-aware field | no-op (mean field difference 0.0 u; 1.3% edit) |
+| euclid distance | creeps at 46 u/s - d0 4,510 drops break-even 178 -> 23 u/s |
+| fail-pen 20 / 16 | idles below the stall gate; truncation exempt |
+| xRES 128x64 | same tick, same spot, same 19.5% |
+| xBIN20S chunked | dies at chunk 1, not the wall |
+
+### xRES addendum: negative on the wall, POSITIVE on sample-rate and gaze
+
+Appended after the arm's own writeup landed. My entry above called xRES a flat
+negative; that is right about the wall and wrong about everything else.
+
+**Sample efficiency.** xRES reaches ~19% of d0 in **303M steps** where the
+64x32 control (xPET) needs **1,133M** - **3.7x fewer steps, 1.5x less
+wall-clock**. Throughput 129,887 fps vs 328,893: **4x the rays cost 2.53x, not
+4x** (VRAM 11,414 MiB, rollout image buffer 1.00 -> 4.00 GiB). So the extra
+resolution pays for itself on the way to the wall; it simply cannot pass a
+speed gate.
+
+**It also removes the backwards-gaze pathology.**
+
+| | xPET (64x32) | xRES (128x64) |
+|---|---|---|
+| `|yaw - heading|` | 177.8 deg | **1.9 deg** |
+| in-FOV | 0.0% | **99.6%** |
+| pitch | -69.2 | +25.7 |
+
+xPET's camera sits in a backwards/floor attractor; at 128x64 that attractor is
+**never entered** and the camera saturates at the opposite clamp.
+`tools/gaze_stats.py` reproduces xPET's 177.8 / 0.0% / -69.2 exactly, so this
+is a property of the resolution, not of the scoring.
+
+**Frontier, % of d0:** 1.9 / 6.2 / 15.2 / 18.7 / 19.1 / 19.7 / **19.8 (peak,
+529M)** / 19.8 / 19.6, 0 finishes in every eval. Episodes end at
+(347+-14, 2,680+-18, -474+-2) vs xPET's (263+-14, 2,857+-17, -473+-2) - **same
+z within 1 u**. `run.json` diff over 89 fields: `lidar_w` 64->128 and `lidar_h`
+32->64 only.
+
+**Revised verdict: 128x64 is a rate-and-stability improvement that does not
+move a speed gate.** Worth carrying on runs where throughput is not the pole,
+and worth re-testing on top of `--respawn-speed 1.0 2.5` now that the gate is
+open - the two act on different things and the 3.7x could compound.
+
+## Round 19 CORRECTION - the stall-kill threshold is PER-CALL, not a rate. My 2.13 u/s figure is wrong (2026-08-23)
+
+I reported, and the petrus campaign reported independently, that
+`--fail-pen` fails because "a crawl at 4-40 u/s evades the stall-kill's
+2.13 u/s threshold". **The threshold arithmetic is wrong.** Both of us read
+`stall_eps` as a budget spread over the 1,500-tick window. It is not.
+
+`rewards.py:735-737`, in order:
+
+    improved = d < self._best - self.stall_eps     # _best is the PREVIOUS running min
+    self._best = np.minimum(self._best, d)
+    self._since = np.where(improved, 0, self._since + self.every)
+
+`_best` is a **running minimum updated every call**, so `improved` compares
+this call against the *previous* one. The timer re-arms only when a **single
+decision** improves the episode's best by more than `stall_eps`. There is no
+window budget, so `32 / 15 s` is not a threshold of anything.
+
+**What that means, measured on a real petrus flight** (`xRES`
+`traj_0982253568`, ep0, `act_every 3`):
+
+| | act_every 1 | act_every 3 |
+|---|---|---|
+| mean improvement per call | 7.93 u | 23.75 u |
+| max | 24.97 u | 53.92 u |
+| calls clearing 32 u | **0.0%** | 13.7% |
+| longest gap with no clearing call | 874 calls | 92 calls |
+
+The window is 1,500 ticks = **500 calls** at `act_every 3`, so a healthy
+flight re-arms comfortably (longest gap 92). **A steady crawl at 4-40 u/s
+produces 0.12-1.2 u per call, never clears 32 u, and would therefore be
+STALL-KILLED - not evade.**
+
+**So the fail-pen post-mortem does not stand and must be re-checked.** The
+idling was observed (that is data); the explanation was not. Three candidates
+remain: the crawl was jerky enough to land occasional >32 u calls; or it *was*
+killed repeatedly and `fail_pen` 16-20 was simply too small against what
+racing costs; or the 4-40 u/s figure is an eval mean hiding both.
+
+**A separate latent bug falls out of the same table.** `stall_eps = 32` is
+hard-coded and **calibrated to `act_every 3`**. At `act_every 1` a
+petrus-speed flight peaks at **24.97 u per call** and clears the threshold
+**0.0% of the time**, so the detector would kill legitimate flight after 15 s.
+Anything that changes the decision rate silently changes what counts as a
+stall.
+
+**Shipped:** `--stall-eps` is now a CLI flag (default 32.0, RaceReward's own,
+so every existing run is bit-identical), restored from checkpoints, and
+recorded in `run.json`. It scales with `--act-every`.
+
+## Round 19 CLOSE-OUT - petrus, and the real fail-pen mechanism (2026-08-23)
+
+Campaign closed, both boxes destroyed and confirmed gone, total spend ~$0.55.
+
+### The dose is a CURRICULUM, not a constant
+
+x3.5 **continued** from the 63% policy -> 68.8%, reservoir min-depth
+13,105 -> 1,485. x3.5 **from scratch** -> parked at 19.3%, four flat evals,
+despite a deep reservoir. **The dose must exceed the local gate but stay
+inside what the policy can carry up to it.** Both driving signals are already
+logged.
+
+### The 63% wall is NOT a second speed gate - but the probe is inconclusive
+
+0/48 finishes at every velocity rung. However xPSS's reservoir held **0 of
+20,000** states past its own wall, so there was no downstream competence to
+exploit. At the 20% wall **51.6%** of the reservoir was past it and placement
+finished **12/12** - that is what let velocity isolate the gate. **Screen 0
+(placement) is the control the velocity probe needs, not a preliminary to
+it.** Re-run only once the reservoir reaches past 63%.
+
+### fail-pen: the real mechanism, and BOTH earlier explanations were wrong
+
+Ends were **fail 9 / trunc 18**, and **0.00%** of calls clear 32 u with
+4,000-call gaps against a 500-call window - the agent was nowhere near
+evading the stall-kill. My "2.13 u/s" correction was right that a crawl
+cannot evade; it was still wrong about what was happening.
+
+**The 120 s eval crawls are an artifact of an asymmetry:** `core.force_fail`
+has exactly one call site (`train_fast.py:2921`) and it is **inside the
+training rollout**, so evals never stall-kill. Training `ep_len_mean` was
+pinned at **1,502.6** - every episode killed at 15 s and fully charged the
+penalty.
+
+**The actual mechanism: a discounted terminal penalty pays to be DEFERRED.**
+The deferral gain scales with `fail_pen` while the time cost does not:
+**+0.31 at fail_pen 20, +5.26 at 50**. So a bigger penalty buys *more* stalling,
+not less. **The dose must come DOWN, not up** - and my sizing argument (that
+`fail_pen` must exceed the +15.14 a fatal episode banks) was backwards.
+Not retestable at a higher dose.
+
+### Also this round
+
+* **`race/win_rate` is the third deceptive metric.** xPSSR posted petrus's
+  first non-zero win rate, 0 -> **18.46%**, with the frontier flat at
+  68.6-68.8% and **0/45 finishes**; wins were 6.3-7.2 s from a reservoir at
+  min-depth 1,485 u. The trivial-win trap this project predicted for
+  `--respawn-margin 2`, firing for the first time.
+* **`--speed-coef 0.005`: negative.** Parked at 15.4%, four flat evals.
+  Paying for speed is not the same as practising past a gate.
+
+### Petrus checkpoints secured (2026-08-23)
+
+The campaign's boxes were destroyed with the policies only inside an agent
+worktree, which is how `xLATCH` was lost in round 18. Copied into the main
+checkout and md5-verified against the originals:
+
+| file | md5 | what it is |
+|---|---|---|
+| `runs/research/petrus_ckpts/xPSS_final.pt` | `c6b0441d827fd7ab7f69a0e3c47964c9` | the 63.5% policy (`--respawn-speed 1.0 2.5`) |
+| `runs/research/petrus_ckpts/xPSSR_final.pt` | `4d82639bdd982797ce3cba47222d7020` | the **68.8%** policy (x3.5 continued from it) |
+
+`xPSSR_final.pt` is the seed any further petrus work should resume from - it
+is the only artifact that carries the speed-gate curriculum, and rebuilding it
+costs the whole campaign again.
+
+
+# Round 19 - arm sections folded from their branches (2026-08-23)
+
+Each arm appended to its own branch; this is the integration fold, in arm order. Deduplicated by header - the coordinator summaries above and these primary sections are both kept, since the summaries carry cross-arm context the arms could not see and the arms carry raw numbers the summaries compressed.
+
+<!-- folded from branch bins-scratch -->
+
+## Round 19 - xBIN20S: the quantised coordinate FROM SCRATCH. It never earns the first chunk (2026-08-23 02:52 UTC, run continuing)
+
+`xBIN20` ran `--race-arc-bins 20` as a **warm resume** of the stuck
+checkpoint and failed with a diagnosis that only makes sense for a warm
+start: line-following was **unlearned**. Off-line error at route vertex 1540
+went 202 u -> 1,615 u, off-corridor time 0.7% -> 19-34%, and the best
+corridor MAX (205,378 u) belonged to eval 1, the untreated policy. That is a
+policy losing an adaptation it already had. **From scratch there is nothing
+to unlearn**, and the learning signal still exists - off-corridor pays zero,
+so the only way to earn anything is to be inside the corridor at a higher
+chunk. Whether that is enough had never been asked.
+
+**It is not enough, and it fails at the FIRST chunk boundary rather than
+anywhere near the wall.**
+
+### RESULT at 918M steps: 13 evals, 117 greedy episodes, corridor MAX 2,432 u
+
+Scored with `tools/eval_honesty.py --route maps/surf_src_cannonball.route.npz
+--order-only 16`, the same scorer and window that produced xARC's, xAUTO's,
+xSELF's and xBIN20's published numbers.
+
+| | corridor MAX (order-only) | past 205,440 u | finishes |
+|---|---|---|---|
+| **xBIN20S (this arm, from scratch)** | **2,432 u (1.05%)** | **0 / 117** | **0 / 117** |
+| xBIN20 (same flag, warm resume) | 205,378 u (88.6%) | 0 / 66 | 0 / 66 |
+| xARC (continuous arc, warm resume) | 231,680 u (100%) | 84 / 102 | 63 / 102 |
+
+Per-eval order-only maxima, 0.8M -> 907M steps: 2,216, 2,229, 2,371, 2,144,
+**2,432**, 2,176, 2,304, 2,258, 2,099, 2,004, 2,006, 2,291, 2,282. **The
+series is flat within noise for 907M steps** and the maximum is eval 5. The
+greedy policy's furthest route vertices are **16-18 of 1,811**: it walks off
+the start platform and dies in 3.3 s, every episode, from the first eval to
+the last.
+
+`race/eval_progress` for the same evals: 623.7, 1002.7, 1175.3, 975.2,
+1334.3, 1082.0, 1147.1, 1295.3, 730.3, 641.4, 673.8, 799.0, 958.8. **It is
+not comparable across a reward change** - the reward the policy optimises is
+a different function - but for scale, the from-scratch **geodesic** corpus,
+which is what a new map would otherwise get, reaches **~47,000 at ~500M
+steps** solo and `xMM`'s cannonball slot posted **52,365 at ~227M** and
+**104,599 at ~491M** cannonball-steps. This arm is at **975 at 227M** and
+**~1,300 at 529M**: two orders of magnitude short, not a slow start.
+
+### The two corridor-adherence numbers xBIN20 failed on are UNDEFINED here
+
+xBIN20's diagnosis was off-line error at route vertex 1540 (202 u -> 1,615 u)
+and off-corridor time (0.7% -> 19-34%). `tools/wall_profile.py` against the
+champion line prints an **empty table** for every xBIN20S eval: no episode
+reaches vertex 100, let alone 1540. There is no line-following to lose,
+which is exactly the premise this arm was run on - and it is why the failure
+mode is a different one.
+
+The off-corridor share is defined, and it tells the whole story when read
+next to arc reach (per-iteration training diagnostics, sampled every 25
+iterations):
+
+| steps | ep_rew | ep_len (ticks) | int/ep | arc reach | arc p90 | off-corridor |
+|---|---|---|---|---|---|---|
+| 19.7M | -7.20 | 1,496 | 29.71 | 89 u | 79 u | 0.0% |
+| 98.3M | -1.22 | 276 | 0.15 | 2,432 u | 2,298 u | 0.0% |
+| 275.3M | -1.00 | 410 | 1.07 | 10,697 u | 6,873 u | 1.3% |
+| 314.6M | **-0.10** | 254 | 0.96 | 11,776 u | **7,370 u** | 9.8% |
+| 393.2M | -0.93 | 293 | 0.62 | 12,243 u | 6,016 u | **20.1%** |
+| **432.5M** | -1.12 | 294 | 0.41 | **12,928 u (peak)** | 5,760 u | 16.4% |
+| 491.5M | -1.47 | 330 | 0.17 | 8,042 u | 2,337 u | 0.7% |
+| 570.2M | -1.23 | 269 | 0.11 | 2,662 u | 2,321 u | 0.0% |
+| 915.4M | -1.24 | 262 | 0.06 | 2,646 u | 2,438 u | 0.0% |
+
+**This is a decline, not a plateau** (the rule the arm was launched under):
+arc reach peaks at **12,928 u at 432M** and falls to 2,646 u by 915M, arc
+p90 7,370 -> 2,438, mean episode reward -0.10 -> -1.24, and off-corridor
+20.1% -> 0.0% because the policy retreated to the platform rather than
+because it learned the line. It has been in that collapsed state for 480M
+steps.
+
+### Why: the first chunk boundary is 11,584 u away and curiosity is what got it there
+
+A chunk is 11,584 u. **The excursion that took arc reach past 11,584 u -
+275M to 465M steps - is exactly the window in which the intrinsic novelty
+term was large** (`int/ep` 1.07 at its peak, against 0.15 before and 0.06
+now). As first-visit novelty saturated, the extrinsic signal that was
+supposed to take over had paid essentially nothing: `ep_rew ~ -1.24` at
+`ep_len 262` ticks is `-262 * 0.005 = -1.31` of time penalty plus ~0.06 of
+intrinsic and **~0 of shaping**. With `fail_pen 0`, ending the episode stops
+the meter, so the policy learned to end it: 15 s (the stall-kill) at 20M
+steps, **2.6 s** now.
+
+That is the closed-table arithmetic in `docs/ideas-backlog.md`, reproduced
+by a coordinate that is nominally 20x denser than a terminal bonus. The
+backlog's own density table needs its middle row rewritten:
+
+| N | what it is | measured |
+|---|---|---|
+| 1 | goal bonus only | dead - `xNOSHP` 0/9, `xBIN3` stuck at 2.4% |
+| 20, warm | quantised, off a policy that already flies 88% | dead - unlearns the line, 205,378 -> 197,415 u |
+| **20, scratch** | **quantised, no prior** | **dead - never earns chunk 1; 1.05% of the map in 918M steps** |
+| infinity | continuous arc length | works - `xARC` 63/102 finishes |
+
+**The two ends fail for opposite reasons and that is the finding.** Warm,
+the quantised potential is *too flat to hold* a control policy it already
+has: it cannot express the 256 u that separate leaving the ramp correctly
+from falling. Scratch, the same potential is *too sparse to build* one: the
+first payment is 11,584 u away, which for a random policy on this map is
+past a ramp it has to learn to surf, and until then the reward is a pure
+time penalty with an exit. Coarse-graining a progress coordinate is not a
+mild degradation at either end.
+
+## Round 19 - xQR32: the distributional critic, finally run (2026-08-23 03:21-04:42 UTC)
+
+The `--quantiles` arm was built, tested and never launched (round 18, above).
+It runs here, on the shaping that works, against the fastest control this
+project has: **xTP010**, same base checkpoint, same
+`--respawn-margin 2 --race-latch 6996 --time-pen 0.010`, scalar critic.
+
+    ARM_RESUME=1 BUDGET=1500000000 bash tools/run_arm.sh xQR32 \
+        --respawn-margin 2 --race-latch 6996 --time-pen 0.010 --quantiles 32
+
+**`ARM_RESUME=1`, and that has to be stated.** The base is not the stuck
+checkpoint but xLATCH's descendant `runs/research/xLAT3/xLAT3_final.pt`, md5
+`0a6af8101921815050cdf8b409051134`, **verified on the box**, resumed at step
+6,272,581,632 - the same file and the same step xTP010 resumed from. So
+`run_arm.sh` skipped both of its gates (the md5 against the stuck checkpoint
+and the pinned-baseline config guard), exactly as xTP010 did. `run.json`
+confirms the arm is one variable: `time_pen 0.01`, `race_latch 6996`,
+`respawn_margin 2.0`, `race_dfloor 0.0`, `success_bonus 50`, `int_coef 0.25`,
+`gamma 0.9995`, `vf 0.5`, and **`quantiles 32`, `quantile_kappa 1.0`**.
+
+The motivation had moved since the arm was built, and moved in its favour: in
+the arms that started FINISHING, `value_loss` jumped while `approx_kl`,
+entropy and `ep_rew` stayed healthy - a critic being asked to average a
+genuinely bimodal return (+50 or 0). That is the case a distributional critic
+exists for, and `train/q_spread` measures it directly.
+
+Worth recording next to it: **GT Sophy uses no finish bonus at all.** Time
+falls out of discounted progress, so the return has no terminal jump to be
+bimodal about. That is the literature's way of not having this problem, and
+it is a different arm from this one.
+
+### The warm start fired, and the actor is bit-identical
+
+    --quantiles: replicated the scalar value head into 32 quantile rows
+    (6 tensors incl. Adam moments) - the quantile MEAN is the checkpoint's
+    value exactly, so the resumed policy is function-identical at step 0
+
+Checked against the real checkpoint on the box, not just asserted:
+
+* all 32 weight rows and all 32 bias entries **bitwise equal** to the trained
+  scalar row;
+* all four Adam moment tensors (`exp_avg`, `exp_avg_sq` for weight and bias)
+  replicated row-for-row, not zeroed;
+* the 32 quantile rows **identical for every input** at step 0 - the
+  distribution starts as a point mass on the old V;
+* all 18 non-value-head tensors bitwise identical, and the **actor logits
+  bitwise identical**. The critic is the only thing that changed, and the
+  critic does not act;
+* `V(quantile mean)` vs `V(scalar)`: max |diff| **6.8e-6** at mean |V| 1.72
+  (~4e-6 relative), over 512 obs. Not bit-identical, and the reason is not
+  the mean of 32 identical floats: the scalar head is a `(1, hidden)` GEMV
+  and the quantile head a `(32, hidden)` GEMM, so the dot products accumulate
+  in a different order. `test_warm_start_is_function_identical` passed on
+  Windows and failed on the box's Ryzen at `atol=1e-7` for exactly this
+  reason; the assertion was wrong, not the surgery, and it is now 1e-6 with
+  the mechanism written down.
+
+### RESULT: faster AND more reliable than the scalar arm
+
+Single rented RTX 3090 (instance 48440607, from offer 39391122, machine
+137733, Texas; `gpu_health.py` VERDICT healthy - 842 GB/s HBM copy,
+78 TFLOPS bf16, 1,860 MHz at 167 W of a 420 W limit and 48 C, and 1,935 MHz
+at 293 W under the trainer's own load). 1,500,512,256 steps at **311,090 steps/s**, 80.4 minutes,
+never stationary, 20 greedy evals of 9 episodes each.
+
+| eval | steps after resume | finishes | mean | best | race/eval_progress |
+|---|---|---|---|---|---|
+| 1 | +1M | 9/9 | 80.59 s | 80.34 s | 198,389 |
+| 2 | +76M | 9/9 | 79.77 s | 79.52 s | 198,389 |
+| 3 | +152M | 8/9 | 79.54 s | 79.25 s | 197,642 |
+| 4 | +227M | 9/9 | 79.26 s | 78.96 s | 198,385 |
+| 5 | +303M | 7/9 | 79.45 s | 79.08 s | 195,129 |
+| 6 | +378M | 7/9 | 78.79 s | 78.45 s | 166,789 |
+| 7 | +454M | 8/9 | 79.56 s | 79.27 s | 178,906 |
+| 8 | +529M | 8/9 | 78.99 s | 78.53 s | 178,239 |
+| 9 | +605M | 7/9 | 78.36 s | 78.00 s | 181,333 |
+| 10 | +680M | 6/9 | 78.82 s | 78.61 s | 152,703 |
+| 11 | +756M | 7/9 | 78.54 s | **77.92 s** | 182,456 |
+| 12 | +831M | 7/9 | 78.51 s | 78.29 s | 189,866 |
+| 13 | +907M | 7/9 | 78.29 s | 77.96 s | 160,181 |
+| 14 | +982M | 9/9 | 78.38 s | 77.99 s | 198,383 |
+| 15 | +1058M | 9/9 | 78.72 s | 78.37 s | 198,376 |
+| 16 | +1133M | 9/9 | **78.22 s** | **77.86 s** | 198,369 |
+| 17 | +1209M | 8/9 | 78.21 s | 77.97 s | 184,287 |
+| 18 | +1284M | 6/9 | 78.41 s | 78.02 s | 152,846 |
+| 19 | +1360M | 6/9 | 78.28 s | 78.12 s | 147,451 |
+| 20 | +1435M | 9/9 | 78.72 s | 78.33 s | 198,385 |
+
+Scored the round-19 way - the **selfline** branch's `tools/eval_honesty.py
+--order-only 16` against `maps/surf_src_cannonball.route.npz`, run from a
+scratch checkout, nothing merged into this arm's branch. Verified sound the
+same way xLATCH's was: the identical pipeline reproduces **xTP010's published
+table to the digit** (143/180, best 78.70, median 79.80, mean 79.74, worst
+81.10).
+
+| | finishes | pooled mean | sd | best | median | worst | corridor MAX |
+|---|---|---|---|---|---|---|---|
+| xTP010 (scalar critic) | 143/180 | 79.739 s | 0.480 | 78.70 s | 79.80 s | 81.10 s | 231,680 u |
+| **xQR32 (`--quantiles 32`)** | **155/180** | **78.905 s** | 0.698 | **77.90 s** | **78.80 s** | **80.80 s** | **231,680 u** |
+
+**0.83 s off the pooled mean, 0.80 s off the best, and 12 more finishes.**
+Corridor MAX is 231,680 u (100%) in every one of the 20 evals, in both arms.
+`race/eval_progress` is uninformative again - 147,451 to 198,389 with no
+trend, its lowest readings on evals whose times were among the best.
+
+The pooled sd is HIGHER here (0.698 vs 0.480) and that is not extra noise,
+it is the gap opening during the run. Split at the halfway point:
+
+| | evals 1-10 | evals 11-20 |
+|---|---|---|
+| xTP010 | 79.952 s (sd 0.447), 69/90 | 79.541 s (sd 0.422), 74/90 |
+| **xQR32** | 79.369 s (sd 0.645), 78/90 | **78.434 s (sd 0.347)**, 77/90 |
+
+In the second half the quantile arm is **1.11 s faster with a SMALLER
+spread** than the control. Failure mass moved the same way: 25 failures
+against 37, and only 2 of 180 episodes (against 4) died in the 85-99% band
+where the latch region and the final descent are.
+
+**The one confound, stated plainly.** Eval 1 is one update after the resume
+and is effectively the untreated policy, and it is **9/9 here against 6/9 on
+xTP010's box**. Greedy rollouts fork across hosts (CLAUDE.md: one differing
+depth pixel), so part of the finish-rate difference is the box and cannot be
+separated from the treatment by this experiment. **The TIMES are not exposed
+to that objection in the same way**: eval 1 is 80.59 s here against 80.68 s
+there - the same policy, the same speed - and the arms then diverge
+monotonically to a 1.11 s gap. The finish-rate claim is "not damaged"; the
+time claim is the result.
+
+### `train/q_spread`: the mechanism check, and it does NOT say what the arm assumed
+
+This is the measurement nobody had, so it gets reported in full. Two
+instruments, because the single logged number cannot answer the question.
+
+**1. `train/q_spread`, split by cohort (new columns on this branch).** The
+obs already carries the `--race-latch` flag in its last route column, and
+that flag is exactly "this episode has reached the final region", where the
+return branches. Splitting the same forward pass by it costs nothing:
+
+| | median q_spread |
+|---|---|
+| overall (never below 0.236 - the head did NOT collapse to a point mass) | 0.352 |
+| latched cohort - near the finish (median 26.0% of the 2048 envs) | 0.375 |
+| open cohort - mid-route | 0.339 |
+
+Paired difference **+0.033 median, +0.049 mean, positive in 65.6% of 1,907
+iterations**, and it GROWS: by fifths of the run the gap runs +0.014, +0.033,
++0.045, +0.047, +0.032. So on the stochastic training rollouts the head does
+hold a wider distribution near the finish - by about 10%.
+
+**2. The same critic along real greedy episodes** (`record_ckpt.py --qspread`,
+added for this, 6 episodes off `ckpt_final`, 15,537 decisions). Here the
+answer is the opposite, and much sharper:
+
+| geodesic progress | median q_spread | median V | spread / V |
+|---|---|---|---|
+| 0-10% | 0.163 | 6.52 | 2.49% |
+| 40-50% | 0.142 | 10.54 | 1.35% |
+| 80-90% | 0.173 | 20.00 | 0.86% |
+| 90-100% | 0.158 | 28.51 | 0.55% |
+| **latch region, d <= 6,996 u** | **0.123** | **43.78** | **0.28%** |
+
+**The spread is flat at ~0.15 for the whole map and NARROWEST exactly where
+the arm expected it to be widest**, while V climbs 1.8 -> 50.0 (the critic
+has learned the +50 bonus to two decimals). In relative terms the
+distribution collapses by a factor of nine on the way to the goal.
+
+**And the decisive one.** Of the 6 probe episodes 5 finished and 1 fell. At
+every matched geodesic band the faller and the finishers are the same
+critic - `q_spread` 0.144 vs 0.145, 0.191 vs 0.178, 0.162 vs 0.169, 0.154 vs
+0.143, 0.155 vs 0.170 - with V agreeing to two decimals (5.14 vs 5.12, 8.03
+vs 8.07). The head signals **nothing** about the episode that is about to
+fall. Then at the tick the fall happens, V drops 34.5 -> -1.18 in one
+decision and the spread jumps to 0.39-0.71.
+
+**The distribution is a point mass right up to the branch and widens only
+after it - which is what a scalar critic does too.** The arm's stated
+mechanism (represent the bimodal return at the wall, and act on it) is not
+what produced the result above. Whatever `--quantiles 32` bought, it did not
+buy foresight at the branch.
+
+### `value_loss`: the residuals really are smaller, and by how much
+
+| | median | mean | p10 | p90 | max |
+|---|---|---|---|---|---|
+| xTP010 (scalar, 0.5(v-ret)^2) | 0.2286 | 0.2450 | 0.1409 | 0.3633 | 1.3921 |
+| **xQR32 (reparameterised quantile Huber)** | **0.0564** | 0.0587 | 0.0423 | 0.0767 | 0.2025 |
+
+**4.05x lower. That number needs a correction before it can be read**, and
+the correction is small. The `2/N` reparameterisation makes the two losses
+the same expression at zero spread, but at nonzero spread they are not, so
+the comparison was checked numerically with the run's own `kappa = 1` (a
+symmetric spread of width w about a fixed mean, one target atom, which is
+what this trainer feeds):
+
+| residual u | scalar 0.5u^2 | w=0.2 | w=0.4 | w=1.0 |
+|---|---|---|---|---|
+| 0.00 | 0.00000 | 0.00056 | 0.00222 | 0.01390 |
+| 0.25 | 0.03125 | 0.02332 | 0.02101 | 0.03017 |
+| 0.50 | 0.12500 | 0.10621 | 0.09328 | 0.08524 |
+| 0.68 | 0.23120 | 0.20460 | 0.18384 | 0.15535 |
+| 1.00 | 0.50000 | 0.45922 | 0.42374 | 0.34907 |
+
+At this arm's spread the discount is about 20%, nowhere near 4x. Inverting:
+the scalar arm's 0.2286 is a typical residual of **|u| = 0.68**; the quantile
+arm's 0.0564 at w = 0.4 is **|u| = 0.37**. **The distributional critic's
+typical value error is ~45% smaller**, and that is the honest size of the
+effect. Everything else held: `approx_kl` 0.0177 vs 0.0188, entropy -5.093
+vs -5.068, `ep_rew` 43.18 vs 42.85, `ep_len` 2,777 vs 2,772, training win
+rate 80.8% vs 80.9%.
+
+One entanglement to keep: this arm also FINISHES more, and a policy that
+finishes more has a less noisy return to fit. Smaller residuals and better
+policy are not separated by this experiment.
+
+### Artifacts and reproduction
+
+* Branch `qr-run` = `origin/timepen` + `origin/qr-critic`. Only
+  `docs/research-results.md` conflicted (both sides append-only); resolved by
+  keeping every section in order. Local tests **158 passed, 3 skipped** (the
+  skips are the lidar tests that need baked SDF caches). On the box the suite
+  ran **159 passed, 2 failed**: the documented 3090
+  `test_march_is_bit_exact_against_the_legacy_kernel`, and
+  `test_warm_start_is_function_identical` on the tolerance described above -
+  fixed on the branch afterwards and NOT re-run on the box, because the fix
+  is a test assertion and the trainer was already under way. The box trained
+  commit `0a400d4`; nothing under `python/` changed after deployment.
+* `runs/research/xQR32/`: 20 trajectory files, `progress.csv` (now with
+  `train/q_spread_latched`, `train/q_spread_open`, `train/q_latch_frac`),
+  `run.json`, `xQR32_launch.txt`, `qspread_final.csv` (15,537 decisions),
+  `traj_qspread_probe.jsonl`, and - unlike xTP010 - **`xQR32_final.pt` was
+  harvested**, md5 `91238a87da6fbf99bb43300ba5b83be6`, 154,024,821 bytes, at
+  step 7,773,093,888. It is the only quantile-head checkpoint that exists;
+  any N or continuation arm should start from it or from xLAT3, not re-derive.
+* Two tool fixes this arm forced. `record_ckpt.py` refused every quantile
+  checkpoint (its guard - "a config key this file never mentions is a key it
+  cannot be mirroring" - was right: the value head is `(N, hidden)`), which
+  took the dashboard's record buttons with it; it now mirrors `--quantiles`
+  and carries `--qspread`. And `test_warm_start_is_function_identical`'s
+  absolute floor was below the GEMV-vs-GEMM rounding gap.
+
+## Round 19 - xRES: double depth resolution on surf_petrus_lite (128x64)
+
+**Backlog item 0, the one line nobody had gone back to.** Every run this
+project has ever done rendered depth at **64x32** over a 120x90 deg FOV
+(1.875 deg/px horizontally), but `LIDAR_W, LIDAR_H = 128, 64` are the
+module's own defaults - 64x32 was adopted later for throughput, and this
+ledger recorded that "the 64x32 adoption hurt perception here and gets
+revisited". It never was. xRES doubles both axes back to the defaults:
+0.94 deg/px horizontally, 1.41 vertically.
+
+**Legal without a checkpoint migration, and checked rather than assumed.**
+`Policy.conv` ends in `AdaptiveAvgPool2d((4, 8))`, so the trunk eats any
+input resolution. Built on CPU at both resolutions before renting: identical
+`state_dict` key sets, **1,958,369 parameters either way, not one weight
+changes shape**, both forward cleanly. Only the buffers move.
+
+**One variable, and the launcher proves it.** `run_arm.sh` (from `xg1`, the
+only branch carrying `SCRATCH=1`; `timepen`'s copy has no scratch path)
+now diffs the new `run.json` against **xPET's own `run.json`** instead of
+the cannonball checkpoint's config. Launch printed exactly two drifting
+fields. Diffed independently on the box afterwards: **89 config fields
+compared, `lidar_w` 64 -> 128 and `lidar_h` 32 -> 64 are the only two that
+differ.** `steps` matches as well (both 40e9). No goal-field rebake - all
+four petrus caches signature-valid against the pinned bsp mtime, `d0`
+35,637 identical to xPET's.
+
+### Cost: 4x the rays buys a 2.53x throughput cut, not 4x
+
+| | xPET (64x32) | xRES (128x64) |
+|---|---|---|
+| instantaneous fps, median over the run | **328,893** | **129,887** |
+| cumulative fps at the end | 316,845 | 122,908 |
+| wall-clock to 1.0e9 steps | 52.6 min | **135.5 min** |
+| VRAM in use | ~8.1 GiB (derived) | **11,414 MiB = 11.15 GiB (measured)** |
+
+Sublinear, and the reason is visible in the buffer arithmetic: the rollout
+image buffer is `T*N*FRAME*2` bytes at bf16 with `PRO = 0`, so it goes
+**1.00 GiB -> 4.00 GiB** and the measured 11.15 GiB of a 24 GiB 3090 is
+consistent with that. The march and the conv absorb the rest better than
+the ray count suggests.
+
+### 1. The wall: NOT passed. Same wall, same spot, same tick.
+
+Frontier scored with `tools/traj_ends.py` (`100 * (d0 - min d)/d0` over the
+9 greedy episodes, plus where they stop) - the route-free read, because
+petrus has no champion line.
+
+| steps | xPET frontier | xRES frontier |
+|---|---|---|
+| 0.8M | 0.9% | 1.9% |
+| 76M | 6.0% | 6.2% |
+| 152M | 8.7% | **15.2%** |
+| 227M | 9.5% | **18.7%** |
+| 303M | 13.3% | **19.1%** |
+| 454M | 15.4% | **19.7%** |
+| 529M | 15.5% | **19.8%** |
+| 605M | 17.9% | **19.8%** |
+| 982M | 18.9% | 19.6% |
+| 1,133M | 19.0% | - (run stopped at 1.00e9) |
+
+**Read the shape, not the lead.** xRES gets to ~19% in **303M steps where
+xPET needs ~1,133M** - 3.7x fewer steps, and 1.5x less wall-clock even
+after paying the 2.53x fps - and then **stops dead**. Peak 19.8% at 529M;
+the last seven evals sit in a 19.45-19.65% band (`race/eval_progress`
+6,931-7,002 of d0 35,637) for 453M steps. **0 finishes in every eval
+scored, 0/9 at the end.**
+
+The stopping place is the tell. Final eval, 9 episodes:
+
+| | xPET (64x32, 1,133M) | xRES (128x64, 982M) |
+|---|---|---|
+| end point | (263 +/- 14, 2,857 +/- 17, -473 +/- 2) | (347 +/- 14, 2,680 +/- 18, -474 +/- 2) |
+| episode length | 9.3 s | 8.7 s |
+| horizontal speed there | 799 u/s | 718 u/s |
+| vz there | -721 | -762 |
+
+Same z to within 1 unit, same falling exit, ~200 u apart in the horizontal
+plane on a 35,637 u map. Four times the pixels put the agent at the same
+place, leaving the same way. **Perception resolution is not the petrus
+wall.** It joins gaze direction as an eliminated explanation for it.
+
+**And the spread is the finding underneath the null.** Nine greedy episodes
+landing inside +/-14 u in x, +/-18 u in y and +/-2 u in z, within 0.11 s of
+each other, is a policy that is **effectively deterministic at the
+frontier**. Whatever is missing there, it is not resolvable by seeing more;
+there is essentially no exploration happening at the place that matters.
+
+### 2. The gaze attractor: AVOIDED, completely, and this one is a positive
+
+xPET has a second, separable defect: it flies backwards staring at the
+floor. Measured with `tools/gaze_stats.py` (new, this arm; validated by
+reproducing xPET's recorded 177.8 / 0.0% / -69.2 **exactly** on
+`runs/research/xPET/traj_1133248512.jsonl` before being pointed at xRES).
+
+| final eval | \|yaw - heading\| median | heading inside +/-60 deg | pitch median |
+|---|---|---|---|
+| xPET (64x32) | **177.8 deg** | **0.0%** | **-69.2** (at the -70 clamp) |
+| xMM (64x32, joint w/ cannonball) | 1.8 deg | 100.0% | -13.1 |
+| **xRES (128x64)** | **1.9 deg** | **99.6%** | **+25.7** (at the +30 clamp) |
+
+xRES never enters the attractor at any point in training - 60.1 deg at the
+first eval, 5.6 deg by 76M, 1.9 deg from 227M onward - where xPET is
+already at 172 deg by 76M and climbs monotonically to 177.8. `--per-file`
+on xPET shows the same: 154.8 -> 177.8, so that attractor is **learned**,
+not initial, and **double resolution does not learn it.**
+
+The camera still saturates, just at the other end: pitch pinned near the
+**+30 up clamp** instead of xPET's -70 down clamp, where the healthy xMM
+sits at -13.1. So xRES looks *along* its flight path but *above* it. That
+is a different pathology from xPET's and it did not stop the frontier
+reaching 19.8% in a third of the steps.
+
+## Screen 0 - place the agent PAST the ramp and record it. FREE, no training.
+
+**The question.** If the policy surfs onward from past the ramp exit, the
+wall is **reachability** and the fix is seeding. If it flails, it is a
+**skill** it does not have and seeding cannot help. Nothing else in the
+campaign is worth running until this is answered.
+
+**Subject.** `runs/xMM/ckpt_latest.pt` (step 3,918,004,224), the joint
+cannonball+petrus policy with clean gaze, recorded single-map on
+`surf_petrus_lite`. Recording is `tools/record_ckpt.py` with a new
+`--pool-file` flag: a `STATE_DTYPE` spawn pool loaded from disk, so the
+placement rides the recorder's whole audited path (obs-reward feed,
+`--yaw-adaptive`, per-map lidar cell) instead of a hand-rolled rollout.
+
+### The control reproduces the wall exactly
+
+| | eps | frontier | finishes | where episodes stop |
+|---|---|---|---|---|
+| in-trainer evals, last 3 | 27 | 19.6-19.9% | 0/27 | (400-470, 2,600-2,700, -473) |
+| **this recorder, from the start line** | 9 | **19.8%** | **0/9** | (384 +- 34, 2,642 +- 42, -475 +- 2) t 8.9 s vz -753 |
+
+`pick_dfloor.py` over 36 in-trainer episodes: last contact at
+**d = 30,297 min / 30,312 median**, i.e. the policy stops surfing at
+**14.9% of d0**, at `(-668.8 +- 4.6, 3,410.2 +- 7.7, -356.5 +- 8.8)`,
+894 u/s horizontal and **vz = +598** - it leaves the ramp CLIMBING, every
+time, then falls 1,675 u of geodesic and dies. Same signature as `xPET`
+43 u away, as the brief says.
+
+### RESULT: it is REACHABILITY. The skill is there and it is not close.
+
+Placed at states the checkpoint's own respawn reservoir holds, 12 greedy
+episodes each, 30 s cap:
+
+| pool | spawn d | % of d0 already covered | range past the ramp exit | **finishes** | t |
+|---|---|---|---|---|---|
+| start line (control) | 35,637 | 0% | - | **0/9** | 8.9 s, falls |
+| **RES_A** | 25,207-28,492 | 20-29% | 1,676-3,410 u | **12/12** | 19.5 s |
+| **RES_B** | 15,345-19,848 | 44-57% | - | **5/12** | 12.1 s |
+| **RES_C** | 3,228-5,909 | 83-91% | - | **10/12** | 2.2 s |
+
+**27 finishes in 69 placed episodes, against 0 in 36 from the start line.**
+RES_A is the one that matters: those states are **past the greedy raw
+minimum of 28,579 u** - past the deepest point any start-line episode has
+ever touched, fall included - and from there this policy flies the whole
+remaining 71-79% of `surf_petrus_lite` and lands in the finish box **twelve
+times out of twelve**, at 1,481 u/s. It is not a marginal capability. The
+map past the ramp is easy for it.
+
+(RES_B's 5/12 is a genuinely harder mid-map stretch, not a contradiction:
+the same policy scores 10/12 from further along again.)
+
+### The synthetic placements are a NULL MEASUREMENT - recorded so nobody repeats them
+
+Two rungs were built geometrically instead: air voxels adjacent to surfable
+geometry (`surfnz_32`, `|n_z|` band 0.30-0.70) with >= 45 u of SDF
+clearance, velocity along the goal field's descent yaw at 700-1,100 u/s.
+
+| pool | spawn d | outcome |
+|---|---|---|
+| P1 (just past the exit, 203-1,007 u) | 29,600-30,148 | died in **0.9 s**, 0/12 |
+| P2 (964-1,479 u out) | 28,728-29,396 | died in **0.5 s**, 0/12 |
+
+A state that is *geometrically* next to a ramp is not a state the physics
+puts *on* the ramp: dropped from 45 u of clearance with an invented velocity
+the player has no contact and no strafe phase, and falls. **Do not read
+these as evidence about skill** - the real reservoir states, which carry the
+velocity and pose the sim itself produced, answer the same question
+unambiguously in the other direction. If a synthetic seed is ever needed,
+build it by *simulating into* the ramp, not by placing next to it.
+
+### And the seeding fix is ALREADY IN PLACE - which is the surprise
+
+`xMM` trained `--respawn-frac 0.9 --respawn-margin 2`, and its petrus
+reservoir at the moment it was killed is not what the round-19 note about
+"mid-air states in a lethal basin" predicts:
+
+| d band | states | % of d0 covered | mean SDF clearance | mean vz |
+|---|---|---|---|---|
+| 33,000-40,000 | 6,442 | 1.7% | 35 u | -145 |
+| 30,322-33,000 | 3,050 | 10.3% | 50 u | -125 |
+| 25,000-28,500 | 260 | 24.6% | 61 u | -301 |
+| 15,000-20,000 | 4,603 | 53.5% | 27 u | -11 |
+| 5,000-10,000 | 2,294 | 79.0% | 42 u | -175 |
+| 0-5,000 | 724 | 88.4% | 51 u | -122 |
+
+**51.6% of the reservoir is already past the greedy wall**, and those states
+are real: only **0.9%** are mid-air (clearance > 200 u), **81.4%** sit on
+geometry (clearance < 80 u), and the deepest 200 are at
+`(1,360, -347, -2,244)` carrying **1,671 u/s with vz = +38** - surfing, at
+speed, 92% of the way down a map the greedy policy has never finished.
+
+So the direct reading of screens 0 and 1 together: **the reservoir has been
+seeded past the wall for a long time, the policy has the skill past the
+wall, and neither fact moves the start-line frontier one unit.** Screen 1 as
+briefed (seed the reservoir past the wall) is not an untested idea here - it
+is a treatment that has already been running and has already failed. What is
+left is the single transition at `(-669, 3,410, -357)`.
+
+### What the reward pays at that transition, under both fields
+
+Measured on the control's own 9 recorded episodes, from the last contact to
+death:
+
+| field | d falls by | shaping income for FALLING OFF |
+|---|---|---|
+| geodesic (`goal_32`) | 1,675 +- 59 u | **+4.70** |
+| euclid (`EuclidField`) | 132 +- 14 u | **+2.92** |
+
+The geodesic basin is deeper here than the +3.78 xPETL measured on `xPET`,
+because xMM's fall is longer. **The euclid field does not remove it.**
+Straight-line distance is convex and therefore has no interior local
+minimum, but the goal on this map lies *below* the ramp, so diving still
+shortens `||p - g||` and still pays - 62% of the geodesic basin's reward.
+Pre-registering that before the euclid screen runs, because "convex, so no
+basin" is the intuition and it is wrong on this map.
+
+Euclid does mark the onward geometry better: of 2,237 air-next-to-surfable
+voxels within 900 u of the exit, **1,428 are closer to the goal than the
+exit is under euclid, against 543 under the geodesic**. So it is a real
+test, with a known confound.
+
+### Verdict, and what it changes
+
+**The petrus wall is not skill and not seeding. It is one refused ramp.**
+The agent is a competent surfer on 80% of this map and cannot buy the
+ticket, because the reward at the exit pays +4.70 to leave. That retires
+seeding as briefed, promotes the kill-aware field (which attacks the
+income at its source rather than after the fact), and leaves euclid worth
+running with its basin measured in advance rather than assumed away.
+
+**Cost: $0.** No box, no training. All of it CPU plus a few seconds of an
+idle local GPU.
+
+<!-- folded from branch xps -->
+
+## The screens, how they are run, and the control they are read against
+
+After the direction change all screens are **scratch** runs on
+`surf_petrus_lite` - no checkpoint, nothing restored. The base flag set is
+`xPET`'s own, carried complete by `tools/run_arm.sh SCRATCH=1` on the rented
+box and by a new `scratch_petrus` preset in `tools/launch_local.ps1` locally.
+A scratch run restores nothing, and `train_fast.py`'s argparse defaults are
+not the baseline (`--int-coef` 0, `--respawn-frac` 0, `--maxvel` 2000,
+`--gamma` 0.995, 128x64 lidar) - that is what cost Round 17 two runs.
+
+**The control is `xPET` itself**, evaluated on the same grid
+(`--record-every 75e6`) with the same tool, so every screen is read against
+it step for step rather than against wall clock:
+
+| eval | steps | xPET frontier (% of d0) | where its episodes end |
+|---|---|---|---|
+| 1 | 0.8M | 0.9% | (-3,691, 2,986, -602) |
+| 2 | 76M | 6.0% | (-1,920, 2,680, -476) |
+| 3 | 152M | 8.7% | (-1,738, 2,157, -192) |
+| 4 | 227M | 9.5% | (-1,490, 1,900, -166) |
+| 5 | 303M | 13.3% | (-1,236, 3,314, -433) |
+| 6 | 378M | 14.1% | (-927, 3,396, -476) |
+| ... | 830M | 18.6% | at the wall |
+
+**On the 20-minute rule.** The wall is at ~830M steps for the control, which
+is ~44 min on a 3090 and ~20 min on the local 5090 (measured here at
+**686k steps/s**, against 316k for `xPET`'s 3090 and 241k for this round's
+rented box). A screen is therefore not killed at 20 minutes of wall clock -
+it is killed after **20 minutes of being AT the wall**, and where a
+treatment reaches the wall sooner that is reported as its own result.
+
+<!-- folded from branch xps -->
+
+## Screen 2 (run first) - `--race-kill-aware 1`, arm `xPSK`, local 5090
+
+Ran ahead of the seeding and euclid screens because screen 0 retired seeding
+and named the shaping income at the exit as what is left.
+
+### The field was baked and GATED before any GPU time went into training
+
+`build_goal_field(mask_kill=True)` on petrus: **17 kill volumes
+hull-masked, 9,389 free voxels -> wall**, seconds of CPU, cached at
+`maps/surf_petrus_lite.goalk_32.npz`. Three gates:
+
+1. **the start still reaches the finish** - `reachable` True at every spawn,
+   and `d0` is **35,637 u under both fields**, so the shaping scale
+   (`100/d0`) is unchanged and the arms are directly comparable;
+2. **it differs where it matters** - at the ramp exit the two fields are
+   *identical* (30,322 u under both), so nothing upstream of the wall is
+   perturbed;
+3. **it kills the basin** - over the control's own 9 recorded episodes, from
+   the last contact to death the standard field's `d` FALLS 1,675 u
+   (**pays +4.70**) and the kill-aware field's `d` RISES 5,643 u
+   (**charges -15.84**). The deceptive income is not merely deleted, it is
+   inverted into a penalty.
+
+### RESULT: it reaches the wall three times faster, and then stops dead
+
+| eval | steps | xPET control | **xPSK** | where xPSK's episodes end |
+|---|---|---|---|---|
+| 1 | 0.8M | 0.9% | 0.2% | (-3,895, 2,874, 517) idle |
+| 2 | 76M | 6.0% | **9.0%** | (-1,637, 1,991, -148) |
+| 3 | 152M | 8.7% | **15.1%** | (-605, 3,561, -458) |
+| 4 | 227M | 9.5% | **15.1%** | (-564, 3,548, -458) |
+| 5 | 303M | 13.3% | **15.2%** | (-491, 3,478, -459) |
+| 6 | 378M | 14.1% | **15.3%** | (-397, 3,504, -459) |
+| 7 | 454M | - | **15.3%** | (-392, 3,504, -459) |
+
+**0 finishes in 63 greedy episodes.** The treatment fires exactly as
+designed and the acceleration is real - 15.1% at **152M steps**, which the
+control does not reach until ~450M, and at matched steps 227-378M the
+contact frontier (`pick_dfloor.py`, 27 episodes each) is
+**30,178 u min / 30,337 median for xPSK against 30,610 / 31,250 for the
+control**, i.e. 432 u and 913 u deeper.
+
+And then it is flat: five consecutive evals inside **15.1-15.3%**, the
+stopping point moving 605 -> 392 u in x and **not at all in y or z**
+(3,504 +- 1, -459 +- 1). `vz` at the end is **-267 to -310**, against the
+control's **-750**: the dive is gone, exactly as the -15.84 charge intends.
+The agent stops at the ramp exit and does not throw itself off it.
+
+**This is xPETL's shape again, from the opposite direction.** The latch
+DELETED the fall's income and the frontier did not move; the kill-aware
+field INVERTS it into a penalty and the frontier does not move. Two
+independent treatments of the same defect, one removing the reward and one
+punishing it, both kill the dive and both leave the policy standing at
+`(-669, 3,410, -357)`.
+
+**So the reward at the exit is not the binding constraint.** What is left is
+that the policy never finds the transfer onto the next ramp - a control
+discovery inside a window of a few tenths of a second, 127-218 u away,
+already in frame. That is an exploration problem in action space, and it is
+the next screen.
+
+<!-- folded from branch xps -->
+
+## Screen for `--race-dist euclid`, arm `xPSE`, rented 3090 (48440981)
+
+Running. Two things were established locally before the box was launched,
+because "convex, therefore no basin" is the intuition and it is wrong here.
+
+**1. Euclid does NOT remove the basin.** The goal on this map lies *below*
+the ramp, so diving off it shortens `||p - g||` too: the same 9 control
+episodes pay **+2.92** under euclid against +4.70 under the geodesic - 62%
+of it, not 0%. What euclid does do is mark the onward geometry better: of
+2,237 air-next-to-surfable voxels within 900 u of the exit, **1,428 are
+closer to the goal than the exit is under euclid, against 543 under the
+geodesic.**
+
+**2. The 15 s stall-kill has to be relaxed, or euclid kills winning
+episodes.** Under euclid, `d` goes UP on **34.3%** of ticks (geodesic:
+0.1%), and the longest run with no 32 u improvement on the best-so-far is
+**16.3 s inside the placed episodes that FINISH the map 12/12** - past the
+1,500-tick kill. `train_fast.py` already defaults euclid to `stall_secs`
+30 for this reason; the `scratch_petrus` preset pins 15, so the arm passes
+`--stall-secs 30` explicitly. **The stall rule is therefore NOT held
+constant across the euclid screen and the others**, and holding it constant
+would have been the worse error - it would have executed the arm's own
+successes.
+
+Also worth recording for the 1000-map question: euclid's `d0` on petrus is
+**4,510 u** against the geodesic's 35,637, so `scale = 100/d0` is 7.9x
+larger and the break-even speed at which racing beats quitting
+(`time_pen / scale`) drops from **178 u/s to 23 u/s**. Euclid is not only a
+different coordinate, it is a much weaker time penalty in real terms.
+
+<!-- folded from branch xps -->
+
+## Screen 4 (my own, and it is the answer) - THE RAMP IS SPEED-GATED
+
+Two independent reward treatments had now stopped at the identical place -
+xPETL deleted the fall's income, xPSK charged -15.84 for it, both killed the
+dive and neither moved the frontier one unit. That says the reward at the
+exit is **not** the binding constraint, so I went looking for what is, in
+the one number screen 0 had already put on the table and I had not read:
+
+> reservoir states that are actually PAST the exit carry **1,420 u/s**
+> horizontal. The greedy policy ARRIVES at the exit carrying **894**.
+
+### The measurement (free, no training, no box)
+
+Take the control's own 9 recorded episodes. Take the state **50 ticks
+(0.50 s) before the last contact** - still riding the ramp, at
+`(-1,137 +- 13, 3,190 +- 12, -342 +- 17)`, `d = 30,869`, 971 u/s
+horizontal. Copy it 4x into a 36-entry pool and **scale the velocity, and
+only the velocity** - never the direction, never the position, never the
+view. Same weights, same place, same pose, 12 greedy episodes each.
+
+| rung | entry speed | frontier from that state | **finishes** | t |
+|---|---|---|---|---|
+| x1.0 | **971 u/s** (the policy's own) | 7.6% | **0/12** | 2.4 s, vz -733 |
+| x1.3 | 1,263 u/s | 9.8% | **0/12** | 2.0 s, vz -771 |
+| **x1.6** | **1,554 u/s** | **100% - the finish box** | **4/12** | 10.7 s |
+| **x2.0** | 1,943 u/s | **100%** | **4/12** | 7.6 s |
+
+**8 finishes in 48 episodes, and 0 in the 24 below the gate.** The gate sits
+between **1,263 and 1,554 u/s**, and the policy arrives at 894-971. It is
+short by roughly **20%** of the speed the ramp requires.
+
+### This explains every previous null on this wall
+
+* **Why the reservoir past the wall carries 1,420 u/s** - the only states
+  that get there are fast ones, so the reservoir is a *record* of the gate,
+  not a way through it.
+* **Why the fall is the only route past the exit** - at 970 u/s falling is
+  the only thing the policy can do there. The +4.70 basin did not create the
+  behaviour; it merely paid for the one option available.
+* **Why deleting (xPETL) and inverting (xPSK) that income changed nothing.**
+  Both edit the reward AT the exit. Neither changes the speed of ARRIVAL,
+  which is what the map actually tests.
+* **Why gaze, the surfability mask and the FOV all came back null.** The
+  agent can see the ramp perfectly well. It cannot reach it at 970 u/s.
+* **Why screen 0's placed episodes finish 12/12.** Those states carried
+  1,858 u/s. The skill was never in question; the entry speed was.
+
+### And the fix already exists as one flag, with this case in its docstring
+
+`RespawnBuffer.build_pool`'s `vel_scale`, exposed as `--respawn-speed`:
+
+> "``vel_scale`` is the spawn speed multiplier range. Above-1 ranges are a
+> deliberate curriculum tool: **speed-gated jumps can be practiced at
+> make-it speed before the policy has learned to CARRY that speed** - the
+> value of the boosted states then pulls the upstream line faster."
+
+`xPET`, `xMM` and every petrus run so far used **`--respawn-speed 1.0 1.5`**,
+whose top end is x1.5 - **immediately below the measured gate at x1.6**. The
+curriculum tool written for exactly this failure has been running the whole
+time, set just short of the number that works.
+
+### Caveats, stated because the finding is strong
+
+* One checkpoint, one map, 48 placed episodes. The gate bracket
+  (1,263-1,554 u/s) is coarse: four rungs, not a bisection.
+* 4/12 rather than 12/12 at the gate, so speed is necessary here and not by
+  itself sufficient - the transfer is still a control problem, just a
+  solvable one above the threshold.
+* The boosted states are synthetic in exactly one respect (the speed), and
+  a policy trained on them must still learn to CARRY that speed up to the
+  ramp; the docstring says so and that is the risk of the arm.
+
+<!-- folded from branch xps -->
+
+## Verdicts so far, and the running log
+
+### xPSK - `--race-kill-aware 1` - **NEGATIVE (frontier), POSITIVE (approach rate)**
+
+Killed at 680M steps after **eight consecutive evals inside 15.1-15.3%**
+(152M -> 680M), **0 finishes in 90 greedy episodes**, the stopping point
+frozen at `(-390 +- 10, 3,505 +- 0, -459 +- 1)`. Reservoir min-depth
+plateaued at **29,851-29,903 u** and never moved: with no dive to harvest
+and no ramp transfer, the reservoir cannot get past the gate either.
+
+What it DID buy: 15.1% at **152M steps** against the control's ~450M -
+roughly **3x faster to the wall** - and a deeper contact frontier at matched
+steps (30,178/30,337 vs 30,610/31,250 over 27 episodes each). And `vz` at
+the end went -750 -> -267, i.e. the dive is gone. Worth keeping as an
+accelerator; it is not a way through.
+
+### xPSE - `--race-dist euclid` - **NEGATIVE, and killed early**
+
+Killed at 337M steps. Behind the control at **every matched step** from
+eval 2 on, on the geodesic yardstick (the neutral measuring stick; the arm's
+own `eval_progress` is in euclid units and not comparable):
+
+| steps | control | **xPSE** |
+|---|---|---|
+| 0.8M | 0.9% | 1.4% |
+| 76M | 6.0% | **3.4%** |
+| 152M | 8.7% | **3.8%** |
+| 227M | 9.5% | **4.7%** |
+| 303M | 13.3% | **4.7%** |
+
+0 finishes in 45 episodes, flat for two evals, and the giveaway is the
+speed: its episodes end at **33-46 u/s horizontal**, against the control's
+510 u/s at the same step. **It is not surfing, it is creeping.** That is the
+predicted consequence of the arithmetic recorded before the run: euclid's
+`d0` is 4,510 u, so `scale` is 7.9x larger and the break-even speed at which
+racing beats quitting falls from **178 u/s to 23 u/s**. At 23 u/s, inching
+toward the goal is already profitable and there is no pressure to surf.
+
+**For the 1000-map question this is the useful part.** Euclid needs zero
+per-map precompute, which is the reason to want it - but it cannot be
+dropped in as a straight swap. `time_pen` is pinned in absolute units while
+`scale` is `100/d0`, so changing the distance metric silently rescales the
+time penalty by the ratio of the two `d0`s (7.9x here). Any future euclid
+arm must re-derive `time_pen` from its own break-even, not inherit 0.005.
+
+### xPSS - `--respawn-speed 1.0 2.5` - running, and it is the arm the
+### speed-gate measurement predicts
+
+One flag, one variable against the control: the reservoir's spawn-speed
+multiplier goes from `1.0-1.5` (top end **below** the measured gate) to
+`1.0-2.5` (top end well above it). Opening evals:
+
+| steps | control | xPSK | **xPSS** |
+|---|---|---|---|
+| 0.8M | 0.9% | 0.2% | 0.9% |
+| 76M | 6.0% | 9.0% | **12.5%** |
+
+### xPSP - `--speed-coef 0.005` - running on the rented 3090
+
+The second instrument aimed at the same finding, and the complement of
+xPSS: `--respawn-speed` lets the agent *practise* past a speed gate,
+`--speed-coef` pays it to *carry* speed into one. Its own help text says
+"tilts line choice toward carrying speed (speed-gated jumps)". At 0.005 the
+bonus is 0.01/tick at 2,000 u/s, ~40% of shaping income. Never run before -
+it is on the survey's untested list.
+
+### Independent confirmation of the kill-aware diagnosis (coordinator, same night)
+
+Arrived at separately and agrees numerically, which is worth recording
+because the two derivations used different tools:
+
+* the agent **obeys** the plain field to the end - `|descent_yaw - heading|`
+  4-13 deg through the final seconds, `d` monotonically decreasing
+  31,608 -> 28,930 over the last 3 s. It is not refusing a gradient;
+* it dies at **(379, 2,673, -475)** - this session's control measured
+  `(384 +- 34, 2,642 +- 42, -475 +- 2)` - **22 u above kill volume #4**, a
+  slab spanning x[-1281,1326] y[1209,3753] z[-551,-497], one of petrus's 17;
+* the plain field's own steepest descent from there walks **into** that
+  volume (28,466 -> 27,627 -> 27,174 -> sentinel);
+* under the kill-aware field the death point reads the unreachable
+  **sentinel 35,966**, where the plain field says 28,684 and keeps paying.
+  This session measured the same object from the other end: the fall's `d`
+  RISES **5,643 u** under the kill-aware field, and 35,966 - 30,322 = 5,644;
+* the two fields agree exactly for the first 8 s and the agent leaves
+  reachable space at **t = 8.72 s in every episode, at 19.5-19.6% of d0**.
+
+Two small differences from this session's bake, neither material: `d0` is
+**35,637 under both fields here** (the trainer's own line, `race:
+kill-aware start geodesic 35637u (standard 35637u)`), so this arm's
+`eval_progress` IS comparable to the plain-field runs and the caution about
+shifted units did not bite; and the CPU exercise asked for was done as the
+three-gate check above plus the run itself, which reached 680M steps.
+
+**And the arm has now been run: `xPSK`, verdict above - the frontier does
+not move.** So "the shaping points into a fail volume and pays +19.5 to get
+there" is a true and well-measured description of the reward, and repairing
+it is not sufficient. The coordinator's own closing question - *what does
+the valid route actually demand at t = 8.7 s?* - is the right one, and
+screen 4 answers it with a number: **it demands about 1,550 u/s of entry
+speed, and the policy arrives with 894-971.**
+
+<!-- folded from branch xps -->
+
+## xPSS - `--respawn-speed 1.0 2.5` - **THE WALL IS BROKEN**
+
+One flag. Its top end goes from x1.5 - below the measured gate at x1.6 - to
+x2.5, above it. Nothing else differs from the petrus baseline.
+
+### Frontier, on the geodesic yardstick, against every arm on this map
+
+| steps | xPET control | xPSK (kill-aware) | **xPSS** | where xPSS's episodes end |
+|---|---|---|---|---|
+| 0.8M | 0.9% | 0.2% | 0.9% | (-3,831, 2,961, -621) |
+| 76M | 6.0% | 9.0% | **12.5%** | (-1,449, 2,163, -160) |
+| 152M | 8.7% | 15.1% | **22.8%** | (1,094 +- 16, 1,866 +- 58, -473) |
+| 227M | 9.5% | 15.1% | **24.1%** | (1,087 +- 10, 1,320 +- 38, -475) |
+
+**The stall coordinate moved.** Every petrus policy ever recorded -
+`xPET`, `xPETL`, `xMM`, `xPSK`, `xPSE` - stops at `(400 +- 30, 2,650 +- 40,
+-475)`. `xPSS` stops at `(1,087, 1,320, -475)`: **700 u further in x and
+1,300 u further in -y**, and it is still moving eval to eval.
+
+### And it is real surfing, not a longer dive
+
+The honest read is `pick_dfloor.py` - `d` at the last tick the map pushed
+back, i.e. the deepest the policy gets while it is still on geometry rather
+than falling:
+
+| | steps | contact `d` min | contact median | **% of d0 reached while SURFING** |
+|---|---|---|---|---|
+| xPET control | 152M | 32,529 | 32,547 | 8.7% |
+| **xMM, fully trained** | **3,918M** | **30,297** | **30,312** | **14.9%** |
+| **xPSS** | **152M** | **28,006** | **28,010** | **21.4%** |
+
+**At 152M steps `xPSS` is 2,291 u deeper on contact than `xMM` is after
+3.9 BILLION steps** - a factor of 26 fewer steps, past the wall that five
+independent arms stopped at. The spread is 4 u across 9 episodes
+(28,006 min / 28,010 median), so this is a new consistent stopping point,
+not one lucky episode.
+
+### The reservoir ratchet, which is the mechanism doing the work
+
+`reservoir d: min`, successive readings:
+
+| | readings |
+|---|---|
+| xPET control | 33,619 -> 32,591 -> 31,905 -> 31,040 |
+| xPSK (kill-aware) | 29,851 -> 29,903 -> 29,878 -> 29,857 (**stuck**) |
+| **xPSS** | **32,546 -> 26,941 -> 25,521** |
+
+The boosted spawns carry the agent past the gate, those states enter the
+reservoir, and the reservoir's frontier collapses through the wall in two
+readings. That is precisely what `build_pool`'s own docstring promised:
+*"speed-gated jumps can be practiced at make-it speed before the policy has
+learned to CARRY that speed - the value of the boosted states then pulls the
+upstream line faster."*
+
+### Wall-clock
+
+`xPSS` reached 22.8% - past the ceiling of every previous petrus run -
+**about 4 minutes** into a scratch run on the local 5090 (486-686k steps/s).
+The 20-minute screen rule was never in danger of being the binding
+constraint; the answer arrived well inside one screen.
+
+### xPSS continued - it does not stop at the wall, it keeps going
+
+| eval | steps | xPET control | xMM (3.9e9 steps) | **xPSS** | where xPSS's episodes end |
+|---|---|---|---|---|---|
+| 1 | 0.8M | 0.9% | - | 0.9% | (-3,831, 2,961, -621) |
+| 2 | 76M | 6.0% | - | 12.5% | (-1,449, 2,163, -160) |
+| 3 | 152M | 8.7% | - | **22.8%** | (1,094, 1,866, -473) |
+| 4 | 227M | 9.5% | - | **24.1%** | (1,087, 1,320, -475) |
+| 5 | 303M | 13.3% | - | **34.2%** | (-1,704, 699, -1,173) |
+| 6 | 378M | 14.1% | - | **45.6%** | (-2,970, -1,370, -799) |
+| 7 | 454M | - | - | **46.2%** | (-3,136, -1,726, -706) |
+| 8 | 529M | - | - | **50.0%** | (-3,091, -2,742, -773) |
+| 9 | 605M | - | - | **56.2%** | (-1,138, -2,598, -1,934) |
+| 10 | 680M | - | **~20.0% (ceiling)** | **62.9%** | (-273, -1,407, -1,519) |
+
+**Every petrus policy ever trained topped out at 18.6-20.0% of d0.** `xPSS`
+passed that at eval 3 and is at **62.9% at 680M steps**, rising on nine
+consecutive evals with no sign of a plateau. The contact frontier over its
+last three evals is **13,798 u min / 16,233 median** - the deepest any
+policy has ever been on this map while still on geometry, against `xMM`'s
+30,297 after 3.9 billion steps. That is **16,499 u of new map**.
+
+The reservoir tracks it all the way down: min-depth
+32,546 -> 26,941 -> 25,521 -> ... -> 18,636 -> 16,733 -> **15,423**, where
+the control crawls from 33,619 to 31,040 and the kill-aware arm is pinned at
+29,900.
+
+**Still 0 finishes in 90 episodes**, and the episodes now end at wildly
+varying places (spread +- 482 u in x at eval 10, against +- 10 u at the old
+wall) - the signature of a policy exploring new ground rather than one
+repeating a single failure. Whether it converts to finishes is the next
+question; it is no longer the same question.
+
+### xPSP - `--speed-coef 0.005` - stopped at 138M, neutral, made room
+
+The other half of the speed idea (pay to CARRY speed, rather than practise
+past the gate). At its one matched eval it was **6.1% against the control's
+6.0%** - no effect - and it was stopped to run the user's requested
+`--fail-pen` screen on the single available box. Not a verdict: 138M steps
+is two evals, and the mechanism deserves its own screen now that the speed
+diagnosis is confirmed.
+
+### xPSF - `--fail-pen 20` - running (user's screen)
+
+Semantics re-verified in code before launching, independently of the earlier
+`xFPEN` note: `r[done & ~goal] -= fail_pen` (positive magnitude, subtracted),
+and the 15 s stall-kill routes through `core.force_fail`, whose contract is
+"end as a **FAIL** on the next batch tick ... a goal crossing on the same
+tick wins over the kill" - so a stalled episode is `done & ~goal` and **is**
+charged. Idling is therefore not an escape from the penalty, which was the
+user's worry. Truncation is exempt, so "progress safely, never die" is the
+only way out, and the signature to watch for is episodes ending in
+truncation rather than death.
+
+Dose 20 per the coordinator's arithmetic: a fatal petrus episode currently
+banks shaping +19.51, time -4.37, **net +15.14**, so dying is profitable
+below `fail_pen` ~15; at 20 a fatal run nets -4.9. Not combined with the
+kill-aware field - that would be two treatments.
+
+### xPSF - `--fail-pen 20` - **PARALYSES, and the escape route is not the one predicted**
+
+| eval | steps | control | **xPSF** | episode end |
+|---|---|---|---|---|
+| 1 | 0.8M | 0.9% | 1.4% | t 3.9 s, vh 131, dies |
+| 2 | 76M | 6.0% | **0.2%** | **t 120.0 s**, vh **14**, truncation |
+| 3 | 152M | 8.7% | **0.7%** | **t 112.5 s**, vh **3**, truncation |
+
+`rollout/ep_rew_mean` **-27.40**, mean episode length 1,503 ticks against the
+control's ~700. The predicted signature - *episodes ending in truncation
+rather than death* - appeared immediately and completely. The mechanism
+fired; the policy it produced stands on the spawn platform at 3-14 u/s.
+
+**And the user's worry about idling was right, by a route neither prediction
+covered.** The argument that idling is not attractive rested on the
+stall-kill charging the same penalty. It does - `core.force_fail`'s contract
+is "end as a FAIL", so a stalled episode is `done & ~goal` and pays. But the
+stall-kill only fires after **1,500 ticks with no 32 u improvement on the
+best distance**, which is a threshold of **2.1 u/s**. An agent creeping at
+3-14 u/s never trips it, and truncation at 12,000 ticks is exempt. **Crawling
+is a legal, unpunished escape from a death penalty**, and at dose 20 the
+policy found it before it found the map.
+
+If this family is revisited, the dose is not the only knob: `stall_eps`
+(32 u) and `stall_secs` (15 s) define what counts as "not idling", and at
+2.1 u/s they do not define it usefully next to a large `fail_pen`.
+
+### xPSF at dose 16 (`xPSF16`), on the second box - "come down rather than up"
+
+Dose 20 paralysed at eval 2 and stayed paralysed (eval 3: t 120.0 s,
+vh 4 u/s, 0.7% of d0, 0/27 finishes) and was stopped at 152M. Re-run at
+**16**, the smallest dose that still makes the fatal strategy net-negative
+(+15.14 - 16 = -0.9), on box 48439315.
+
+Ops note for that box, since the coordinator's warning is a real one: the
+six petrus files were scp'd and **md5-verified on the box against the
+workstation** (bsp `7f005110...`, zones `4e69cbf4...`, goal_32
+`7eb42c74...`, occ_32 `7d0ee32d...`, sdf_32 `6c7689f9...`, slabocc_32
+`574d2637...`), the bsp mtime was pinned to `1771363629548703000` so no
+cache signature misses, and **`goalk_32.npz` was explicitly confirmed
+ABSENT** - the kill-aware field belongs to `xPSK` only and must not land in
+a fail-pen run.
+
+### xPSP2 - `--speed-coef 0.005` re-run on the 32-core box
+
+The prematurely-stopped speed screen, restarted with a full budget now that
+`xPSS` has confirmed the diagnosis. `--respawn-speed` lets the agent
+*practise* past the gate; `--speed-coef` pays it to *carry* speed into one.
+If both work, the finding is about the gate rather than about one flag.
+
+### Fleet at this point
+
+Three screens in parallel, one per device:
+
+| device | arm | treatment |
+|---|---|---|
+| local RTX 5090 (676k steps/s) | **xPSS** | `--respawn-speed 1.0 2.5` |
+| 48440981, 3090, 32 cores (330k) | xPSP2 | `--speed-coef 0.005` |
+| 48439315, 3090, 12 cores | xPSF16 | `--fail-pen 16` |
+
+Dashboards tunnelled to **localhost:8612** (48440981) and **localhost:8613**
+(48439315), both verified serving. Both boxes registered with the watchdog.
+
+<!-- folded from branch xps -->
+
+## CORRECTION (2026-08-23, same session): gate 3 OVERSTATED the kill-aware treatment by 80x
+
+Gate 3 above reported that the kill-aware field turns the fall's **+4.70**
+into **-15.84**, "not merely deleted, inverted into a penalty". That number
+is arithmetically right and **experimentally misleading**, and the arm it
+justified (`xPSK`) was closer to a null than to a treatment. Recording the
+error rather than quietly dropping it.
+
+**What was wrong.** Gate 3 measured `d(last contact) - d(death)` - the
+whole plain-vs-sentinel jump. But `rewards.py:692` is `r[ended] = 0.0`:
+the tick an episode ENDS forfeits its shaping under *both* fields. Almost
+the entire difference between the two fields sits on exactly that tick.
+
+**Re-measured per tick, terminal tick excluded, on the same 9 control
+episodes:**
+
+| | whole-episode shaping |
+|---|---|
+| plain field | **+19.58** |
+| kill-aware field | **+19.34** |
+| **difference the treatment can act on** | **-0.25** |
+
+Pre-terminal ticks in unreachable voxels: **8 of 7,978 (0.100%)**, and the
+first one lands at **99.9% of the episode**. So `--race-kill-aware` alters
+the learning signal by **1.3%** of the shaping an episode collects, one or
+two ticks before death.
+
+The coordinator reached the same conclusion independently and from the
+other direction, after finding an axis-order bug in their own first trace
+(`grid[ix,iy,iz]` against `goalfield.py:99`'s `(nz, ny, nx)`). With correct
+indexing the plain field descends **cleanly** from the death point
+(28,684 -> 25,115 over 60 steps, 0 kill volumes entered); over the 272,820
+voxels reachable under both fields `max|d_plain - d_killaware| = 76 u`,
+**mean 0.0 u**, and only 9 voxels (0.003%) differ by more than one cell.
+**Masking the kill volumes does not reroute the geodesic anywhere.** Two
+methods, one conclusion.
+
+**Consequences, in order of importance.**
+
+1. **`xPSK`'s "3x faster to the wall" must not be read as a mechanism.** A
+   treatment worth -0.25 of +19.58 cannot plausibly buy 15.1% at 152M steps
+   against the control's ~450M. That gap is scratch-run variance, and this
+   round has no second seed to separate the two (CLAUDE.md forbids one).
+   The frontier half of the verdict stands and is the part that matters:
+   **0 finishes in 90 episodes, eight flat evals, reservoir pinned.**
+2. **The reward-geometry hypothesis for this wall is now closed from three
+   directions.** `xPETL` deleted the fall's income - null. `xPSK` masked the
+   kill volumes - null, and now known to be a near-no-op. And the field's own
+   gradient from the death point leads onward safely, so there is no
+   mis-routing to repair. **The agent is dying somewhere the field considers
+   fine, failing to fly a route the field already describes correctly.**
+3. **That is exactly what screen 4 measured, and it makes the two results
+   one story.** It is a control failure: the valid route demands ~1,550 u/s
+   of entry speed and the policy arrives with 894-971. `xPSS` acts on that
+   and is at 63.3% of d0.
+
+**Generalisable lesson for the next agent baking a field.** A potential's
+value at a state is not the treatment; the treatment is the sum of its
+DIFFERENCES over the ticks that actually pay. Always exclude the terminal
+tick (`r[ended] = 0.0`) before pricing a shaping change, and check what
+fraction of pre-terminal ticks the change even touches. Gate 3 as written
+would have justified renting a box for a 1.3% edit.
+
+<!-- folded from branch xps -->
+
+## Where the screens ended
+
+### xPSS - `--respawn-speed 1.0 2.5` - **the wall moved from 20% to 63%, then a NEW wall**
+
+Full series (frontier as % of d0, `traj_ends.py`, 9 greedy episodes each):
+
+| steps | 0.8M | 76M | 152M | 227M | 303M | 378M | 454M | 529M | 605M | 680M | 756M | 831M | 907M | 982M |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| control | 0.9 | 6.0 | 8.7 | 9.5 | 13.3 | 14.1 | - | - | - | - | - | - | - | - |
+| **xPSS** | 0.9 | **12.5** | **22.8** | **24.1** | **34.2** | **45.6** | **46.2** | **50.0** | **56.2** | **62.9** | **63.3** | **63.3** | **63.3** | **63.4** |
+
+Contact frontier over the last five evals: **13,793 u min / 13,802 median**
+= **61.3% of d0 reached while still on geometry**, against `xMM`'s
+**14.9%** after 3.9 billion steps. **16,504 u of map that no policy had
+ever touched.** Reservoir min-depth finished at **14,512-14,678** against
+the control's 31,040 and `xPSK`'s pinned 29,900.
+
+**It is now at a NEW wall**, four flat evals at 63.3-63.4%, episodes ending
+at `(258 +- 85, -1,437 +- 2, -1,642 +- 9)` - a place 5,700 u past the old
+one and equally tight. **Still 0 finishes in 126 episodes.** The campaign's
+question was the wall at the beginning of the map and that wall is gone;
+whether the same instrument (or a re-measured gate at the new place) clears
+this one is the next run, not this one.
+
+### xPSF16 - `--fail-pen 16` - **the family is closed on petrus, at two doses**
+
+| eval | steps | control | `--fail-pen 20` | `--fail-pen 16` |
+|---|---|---|---|---|
+| 1 | 0.8M | 0.9% | 1.4% | 1.1% |
+| 2 | 76M | 6.0% | **0.2%** (t 120 s, vh 14) | **0.3%** (t 120 s, vh 40) |
+| 3 | 152M | 8.7% | **0.7%** (t 120 s, vh 4) | - |
+
+`rollout/ep_rew_mean` -22.94 at 16 and -27.40 at 20, mean episode length
+~1,500 ticks against the control's ~700. **Identical signature at both
+doses**, and 16 is the smallest value that makes the fatal strategy
+net-negative at all (+15.14 - 16 = -0.9), so there is no dose between
+"dying still pays" and "the policy stops moving". The requested truncation
+-vs-death split is unambiguous: **truncation, immediately and completely**,
+which is the mechanism working - into a degenerate optimum.
+
+### xPSP2 - `--speed-coef 0.005` - running, one eval so far (1.4% at 0.8M)
+
+The remaining screen, and the one that matters for whether the finding is
+about the *gate* or about one flag.
+
+### xPSS35 - `--respawn-speed 1.0 3.5` - the dose arm, on the freed box
+
+`--fail-pen` is closed at both 16 and 20 and there is no dose in between
+(16 is already the break-even), so box 48439315 went to the question the
+result actually raises: **x2.5 moved the wall from 20% to 63%; does more
+of the same move the new one?** If the 63% wall is another speed gate the
+dose should clear it; if it is something else, this arm plateaus with
+`xPSS` and the next measurement is a placement probe at
+`(258, -1,437, -1,642)` - the same free experiment that found the first
+gate, run at the new place.
+
+### Running total for the night
+
+| arm | treatment | frontier (% of d0) | verdict |
+|---|---|---|---|
+| xPET (control) | - | 18.6-19.0 ceiling | the wall |
+| xMM | joint 2-map | 19.6-20.0 ceiling | the wall |
+| xPETL | `--race-latch 30285` | no movement | negative |
+| **xPSK** | `--race-kill-aware 1` | 15.1-15.3, 8 flat evals | **negative (and a 1.3% edit - see the correction)** |
+| **xPSE** | `--race-dist euclid` | 4.7, creeping at 46 u/s | **negative** |
+| **xPSF / xPSF16** | `--fail-pen 20 / 16` | 0.2-0.7, idles at 4-40 u/s | **negative, family closed** |
+| xPSP2 | `--speed-coef 0.005` | running | - |
+| **xPSS** | **`--respawn-speed 1.0 2.5`** | **63.4** | **POSITIVE - the wall is gone** |
+| xPSS35 | `--respawn-speed 1.0 3.5` | running | - |
+
+<!-- folded from branch xps -->
+
+## The 63% wall is NOT a second speed gate - and the reason matters more than the answer
+
+Coordinator's item 1: run the entry-velocity probe at the new frontier the
+way it was run at the old one. Done, free, on `xPSS`'s own final checkpoint
+(`runs/xPSS_final.pt`, md5 `c6b0441d827fd7ab7f69a0e3c47964c9`, step
+1,223,688,192), from its own states 0.50 s before the last contact at
+`(-1,032 +- 14, -1,403 +- 25, -1,051 +- 41)`, `d = 14,394` (59.6% of d0),
+carrying 1,059 +- 32 u/s.
+
+| rung | entry speed | frontier from that state | finishes |
+|---|---|---|---|
+| x1.0 | 1,059 u/s | 19.1% | **0/12** |
+| x1.3 | 1,377 u/s | 20.9% | **0/12** |
+| x1.6 | 1,695 u/s | 22.4% | **0/12** |
+| x2.0 | 2,119 u/s | **9.3%** (dies in 0.7 s) | **0/12** |
+
+**0 finishes in 48 episodes at every rung**, against 8/24 above the gate at
+the 20% wall. Speed buys a little (19.1 -> 22.4% up to x1.6) and then hurts.
+**Petrus is not a chain of speed gates**, and the speed-aware curriculum
+that would have followed from a positive here is not licensed by this.
+
+### But the probe is INCONCLUSIVE, and the reason is the reusable instrument
+
+`xPSS`'s respawn reservoir at the end: **min d = 13,105, and 0 of 20,000
+states past its greedy wall of 12,990.** The policy has never been past this
+point, in training or in evaluation, by any route including falling.
+
+That is the opposite of the situation at the 20% wall, and it is exactly
+what made that diagnosis clean:
+
+| | 20% wall (`xMM`) | 63% wall (`xPSS`) |
+|---|---|---|
+| reservoir states past it | **51.6% of 20,000** | **0 of 20,000** |
+| placed from past it, finishes | **12/12** | *no such states exist* |
+| entry-speed probe | **0/24 below, 8/24 above** | 0/48, all rungs |
+
+At the old wall the policy demonstrably owned the far side, so "it cannot
+get there" was a statement about the transition alone and velocity isolated
+it. Here there is no far side to own: a placed episode past 13,105 would be
+asking weights that have never seen that geometry to fly it. **0/48 is
+therefore consistent with "not a speed gate" AND with "a speed gate the
+policy lacks the downstream skill to exploit", and this experiment cannot
+separate them.**
+
+**The instrument, stated for reuse.** Before reading an entry-velocity probe
+as evidence about a *gate*, check that the policy already owns the far side
+- the cheapest test being whether its own reservoir holds states past the
+wall and whether placing it there produces finishes. Screen 0 is not a
+preliminary to the speed probe; it is its control. Without it the probe
+measures competence and gating together and reports their sum.
+
+**What would settle the 63% wall**, cheapest first: (a) let an arm run long
+enough for the reservoir to cross 13,105 by any route, then re-probe; (b)
+place from *geometry* past it (the synthetic construction that failed at the
+old wall - it needs simulating into the surface, not placing beside it);
+(c) `wall_profile`-style geometry at `(258, -1,437, -1,642)` for what the
+route demands there, the way the coordinator did at the 20% wall.
+
+<!-- folded from branch xps -->
+
+## CORRECTION: why `--fail-pen` paralysed - the stall-kill does NOT dominate idling
+
+Recorded as its own item because the earlier `xFPEN` note ("a reliability
+knob, not a speed knob") and this session's first pass both rested on the
+claim that idling is strictly dominated, since the stall-kill ends an
+episode as a FAIL and therefore pays `fail_pen`. **The first half is true
+and the conclusion is false**, and the user raised exactly this objection.
+
+The kill's condition is `rewards.py:735`:
+
+    improved = d < self._best - self.stall_eps       # stall_eps = 32.0
+    self._since = np.where(improved, 0, self._since + self.every)
+
+The counter resets on a **32 u improvement on the best distance**, and the
+kill needs `stall_ticks` = 1,500 ticks without one. So the kill only fires
+below **32 u / 15 s = 2.13 u/s**. Measured crawl in the two arms: **4-40
+u/s**, i.e. **1.9x to 18.8x above the threshold** - it never trips, the
+episode rides to the 12,000-tick truncation, and `rewards.py:551` exempts
+truncation ("it is bootstrapped, not a death"). **The crawl pays exactly
+zero penalty.**
+
+So there is a third strategy the arithmetic missed: not "race" and not
+"die", but "creep just fast enough to look like progress". It is available
+at any `fail_pen`, it costs only `time_pen`, and it is what both doses
+found. That both 20 and 16 - the whole usable band, since 16 is already the
+break-even - produced the *identical* behaviour is the confirmation.
+
+**The fix, if this family is ever revisited, is not the dose.** It is that
+`stall_eps` / `stall_secs` define "idling" at 2.13 u/s, which is not a
+useful definition next to a large death penalty. Either raise the implied
+threshold to a real fraction of surfing speed, or charge truncation too.
+
+<!-- folded from branch xps -->
+
+## CORRECTION 2: the fail-pen crawl did NOT evade the stall-kill. It was killed every time.
+
+The previous correction said crawling at 4-40 u/s stays above a "32 u / 15 s
+= 2.13 u/s" threshold and so never trips the detector. **That arithmetic is
+wrong**, and the coordinator and I derived the same wrong number
+independently. `rewards.py:735-737` in execution order:
+
+    improved = d < self._best - self.stall_eps   # _best = PREVIOUS running min
+    self._best = np.minimum(self._best, d)
+    self._since = np.where(improved, 0, self._since + self.every)
+
+`_best` is a running minimum updated **every call**, so the timer re-arms
+only when a **single decision** improves the episode's best by more than
+`stall_eps`. There is no budget spread over the window, so `32/15 s` is a
+threshold of nothing.
+
+### What actually happened, measured two ways
+
+**1. Episode-end labels and the improvement distribution** (per decision,
+`act_every 3`, against the running best):
+
+| run | ends | calls clearing 32 u | longest no-clear gap | verdict |
+|---|---|---|---|---|
+| `--fail-pen 20` | fail 9, **trunc 18** | **0.00%** | 4,000 calls | would be killed |
+| `--fail-pen 16` | fail 9, **trunc 9** | **0.00%** | 4,000 calls | would be killed |
+| control xPET | fail 18, trunc 0 | 4.66% | 189 calls | survives |
+| xPSS (winning) | fail 9, trunc 0 | **55.66%** | 95 calls | survives |
+
+The stall window is 500 calls. The crawl clears 32 u on **zero** calls and
+goes 4,000 calls without one, so it is nowhere near evading - it is eight
+times over the limit.
+
+**2. So why did 18 of 27 eval episodes reach the 12,000-tick truncation?**
+Because **`fleet.apply_stall_kills()` is called at `train_fast.py:3158`,
+inside the training rollout only - the eval path has no stall detector at
+all.** The 120 s crawls are an artifact of how evals are run, and are not
+evidence about what training rewarded.
+
+**What training actually did**: `rollout/ep_len_mean` in `xPSF` is pinned at
+**1,502.6, max 1,503** over 270 logged iterations - exactly the 1,500-tick
+stall window. Essentially **every training episode was stall-killed at 15 s,
+and every stall-kill is `done & ~goal`, so every one paid the full
+`fail_pen`.** The crawl was charged, not exempt.
+
+### The real mechanism, and it says the dose must come DOWN, not up
+
+A terminal penalty under a per-tick discount creates an incentive to
+**postpone** it, and the stall-kill caps that at 15 s without removing it.
+With `gamma = 0.9995`, dying racing at ~900 ticks versus being killed at
+1,500:
+
+| fail_pen | penalty @900 | penalty @1500 | deferral gain | extra time cost | net for CRAWLING |
+|---|---|---|---|---|---|
+| 8 | -5.10 | -3.78 | +1.32 | -3.00 | -1.68 |
+| 16 | -10.20 | -7.56 | +2.64 | -3.00 | -0.36 |
+| 20 | -12.75 | -9.45 | +3.31 | -3.00 | **+0.31** |
+| 50 | -31.88 | -23.61 | +8.26 | -3.00 | **+5.26** |
+
+**The deferral gain scales with `fail_pen`; the time cost does not.** At 20
+the trade already favours crawling on its own, and at 50 it favours it by
+5.26. So a *larger* dose makes the degenerate strategy strictly better -
+`--fail-pen` is **not retestable at a higher dose**, which is the opposite
+of what the killed-vs-truncated question was expected to show. The band that
+could work is *below* the +15.14 break-even, where dying still pays and the
+knob is only a nudge - which is exactly where `xFPEN` on cannonball found
+"reliability, not speed", and this is the same mechanism in its mild form:
+the timid, 2.73 s slower champion was buying deferral too.
+
+The residual puzzle is honest: against a 76M-step policy's *actual* shaping
+income (~6 for the control at that step) the table says racing should still
+win (-8.70 vs -15.06 at dose 16). It did not. That gap is what a real
+post-mortem would chase next; what is settled is that the detector is not
+the culprit and the dose direction is down.
+
+### Two facts worth carrying forward
+
+* **`--stall-eps` is now a CLI flag** (coordinator, commit 621689d), default
+  32.0 = `RaceReward`'s own value, so every existing run stays bit-identical.
+* **`stall_eps = 32` is calibrated to `act_every 3`.** At `act_every 1` a
+  petrus-speed flight peaks at 24.97 u per call and clears 32 u on **0.0%**
+  of calls, so the detector would kill legitimate flight after 15 s. Any arm
+  that changes the decision rate must scale `--stall-eps` with it.
+* **The eval path has no stall-kill.** Any future claim about idling must be
+  read off training diagnostics (`rollout/ep_len_mean`) or the trajectory
+  `end` labels, never off eval wall-clock.
+
+<!-- folded from branch xps -->
+
+## xPSP2 - `--speed-coef 0.005` - **NEGATIVE, and it sharpens the whole result**
+
+| steps | control | xPSK (kill-aware) | **xPSP2** | where xPSP2 ends |
+|---|---|---|---|---|
+| 76M | 6.0% | 9.0% | 6.6% | (-1,785, 2,677, -278) |
+| 152M | 8.7% | 15.1% | **15.8%** | (-418, 3,517, -457) |
+| 227M | 9.5% | 15.1% | 15.4% | (-404, 3,486, -472) |
+| 303M | 13.3% | 15.2% | 15.4% | (-508, 3,407, -428) |
+| 378M | 14.1% | 15.3% | 15.4% | (-386 +- 19, **3,505 +- 0, -458 +- 1**) |
+
+Four flat evals at 15.4%, 0 finishes in 54 episodes, stopping point frozen
+to the unit at the **same wall** as `xPET`, `xMM`, `xPETL` and `xPSK`.
+Reservoir min-depth 29,734 - pinned, like `xPSK`'s. Stopped at 378M under
+the stationarity rule; box 48440981 destroyed and confirmed gone.
+
+**This is the control the speed result needed.** Both arms in the speed
+family raise the speed the agent carries; only one works:
+
+| instrument | what it does | result |
+|---|---|---|
+| `--speed-coef 0.005` | **pays** the agent to carry speed | **wall, 15.4%** |
+| `--respawn-speed 1.0 2.5` | lets the agent **practise from past** the gate | **63.5%** |
+
+So the finding is not "speed pressure helps". It is specifically that **the
+policy cannot learn the far side of a gate it cannot reach, and paying it to
+go faster does not put it there.** A reward term can only reweight
+trajectories the policy already produces; the boosted respawn manufactures
+the trajectory. That is the same lesson screen 0 taught from the other end,
+and it is why `--respawn-speed` is a curriculum tool rather than a reward
+knob.
+
+<!-- folded from branch xps -->
+
+## xPSSR - the 63% wall yields to a BIGGER boost. 2.5 and 3.5 do NOT tie.
+
+Coordinator's item 2, answered from the local 5090: `runs/xPSS_final.pt`
+(md5 `c6b0441d827fd7ab7f69a0e3c47964c9`, step 1,223,688,192) resumed on
+petrus with `--respawn-speed 1.0 3.5`, everything else restored from the
+checkpoint (verified in the log: petrus map, margin 2, kill_aware 0,
+geodesic, reservoir 20,000 states restored, no bake).
+
+| eval | steps | frontier |
+|---|---|---|
+| xPSS final (2.5) | 1,133M | 63.5% |
+| xPSSR eval 1 | 1,224M | **67.4%** |
+| xPSSR eval 2 | 1,300M | **67.9%** |
+| xPSSR eval 3 | 1,375M | **68.1%** |
+| xPSSR eval 4 | 1,451M | **68.2%** |
+
+And the reservoir crossed the barrier that defined the wall: min-depth
+**13,105 -> 13,037 -> 10,584**, where `xPSS` had 0 of 20,000 states past
+13,105 and had been flat for six evals.
+
+**So the knob is a threshold, not a gradient, and the threshold is LOCAL to
+the wall.** x2.5 clears the 20% gate and stalls at 63%; x3.5 clears 63%.
+That is the "chain of gates" picture the direct entry-velocity probe could
+not see - and the reason it could not see it is now clear: the probe asks
+whether the policy can *exploit* a fast entry with no downstream competence,
+while the boosted respawn *builds* that competence. **The probe measures the
+gate; the curriculum crosses it. They are different questions and the probe
+is only conclusive when the policy already owns the far side.**
+
+This points at the real generalisation: a **speed-aware curriculum** that
+raises the boost until the reservoir advances, rather than a hand-tuned
+constant - which is what the coordinator hoped for, arrived at by the other
+route.
+
+<!-- folded from branch xps -->
+
+## xPSS35 - x3.5 FROM SCRATCH is WORSE than x2.5. The dose has a ceiling too.
+
+| steps | xPSS (x2.5) | **xPSS35 (x3.5, scratch)** |
+|---|---|---|
+| 76M | 12.5% | **15.3%** |
+| 152M | 22.8% | 18.7% |
+| 227M | 24.1% | 19.2% |
+| 303M | **34.2%** | **19.2%** |
+
+x3.5 opens faster and then parks at the **old 20% wall**, while x2.5 was at
+34.2% and still climbing. Its reservoir is deep - min 19,345, far past the
+wall - so this is not a harvest failure: the states are there and the greedy
+policy still cannot reach them from the start line. **That is precisely the
+`xMM` pathology** (reservoir past the wall, frontier stuck), reproduced by
+overdosing the boost.
+
+**Which completes the picture, and it is a curriculum, not a constant.**
+
+| dose | applied to | result |
+|---|---|---|
+| x1.5 (the historical default) | scratch | wall at 20% - **below the gate** |
+| **x2.5** | scratch | **63.5%** - above the gate, still reachable |
+| x3.5 | scratch | wall at 19.2% - **above what the policy can carry** |
+| **x3.5** | **a policy already at 63%** | **68.6%** - now reachable |
+
+The boost has to exceed the **local** gate and stay within what the current
+policy can learn to carry up to it. Too low and the far side is never
+practised; too high and the practised states are unreachable from the
+policy's own flight, so the upstream line never connects to them. A fixed
+constant cannot satisfy both across a map, which is why x3.5 fails from
+scratch and succeeds as a continuation.
+
+**The generalisation this licenses**: raise the boost when the reservoir
+stops advancing, lower it when the eval frontier stops tracking the
+reservoir. Both signals are already logged (`reservoir d: min` and the eval
+frontier); nothing new needs measuring.
+
+<!-- folded from branch xps -->
+
+## xPSSR final - the first non-zero win rate on petrus, and it is the trap CLAUDE.md predicted
+
+`xPSSR` ran to 1,877,213,184 steps (`runs/xPSSR_final.pt`, md5
+`4d82639bdd982797ce3cba47222d7020`). Two things happened at once and only
+one of them is progress.
+
+**Training win rate went positive for the first time in this project's
+history on `surf_petrus_lite`:**
+
+| steps | win rate |
+|---|---|
+| ... 1,727,791,104 | 0.00% |
+| 1,759,248,384 | **12.93%** |
+| 1,790,705,664 | **15.60%** |
+| 1,822,162,944 | **18.46%** |
+| 1,853,620,224 | 15.12% |
+
+**And the greedy eval frontier did not move at all:**
+
+| eval | 1,526M | 1,602M | 1,677M | 1,753M | 1,828M |
+|---|---|---|---|---|---|
+| frontier | 68.6% | 68.6% | 68.7% | 68.8% | 68.7% |
+| finishes | 0/9 | 0/9 | 0/9 | 0/9 | 0/9 |
+
+**This is exactly the failure mode CLAUDE.md warned about**, firing for the
+first time: *"at a 2 s margin, the moment an arm starts FINISHING the
+reservoir will harvest states 2 s from the goal and can self-reinforce on
+trivial wins; win rate was 0.00% throughout xMARGIN so this never fired."*
+It has now fired. The corroboration is direct: the reservoir's min depth
+collapsed **13,105 -> 8,226 -> 1,485** (95.8% of d0, i.e. seconds from the
+goal), and the wins are logged at **6.3-7.2 s** - respawn-to-goal hops, not
+laps. The policy is finishing a few seconds of map from states the boost
+put next to the finish, and none of it reaches the start line.
+
+**So `race/win_rate` joins `race/eval_progress` on the list of metrics that
+can move while the thing you care about does not** - and for a *new* reason.
+`eval_progress` was flattered by death-dives; `win_rate` under a short
+respawn margin is flattered by trivial wins the curriculum manufactured.
+Under `--respawn-frac 0.9 --respawn-margin 2`, **win rate is a statement
+about the reservoir, not about the policy**, the moment the reservoir
+reaches the goal. Judge on the greedy eval's finishes from the start line,
+which stayed 0/45.
+
+Stopped under the stationarity rule at five flat evals. **This is the
+boundary of what the boosted-respawn curriculum does on its own**: it walks
+competence backwards from wherever it can place the agent, and it does not
+by itself join that competence to the start line.
+
+<!-- folded from branch xps -->
+
+## Campaign close-out
+
+**Fleet: both boxes destroyed and confirmed gone** (48440981 at 04:22:49Z,
+48439315 at 04:30:49Z); `fleet_watchdog list` shows only another agent's
+box. Local trainer stopped, GPU released. **Total rental for the campaign:
+about 75 minutes across two 3090s, ~$0.55.**
+
+Artifacts preserved under `runs/research/`: `xPSP2/` (trajectories,
+progress, run.json, checkpoint), `xPSS35/` (trajectories, progress,
+run.json), `xPSF/progress.csv`, `xPSF16/progress.csv`,
+`xPSE_progress.csv`. Local: `runs/xPSS_final.pt`
+(`c6b0441d827fd7ab7f69a0e3c47964c9`, step 1,223,688,192, the 63.5% policy)
+and `runs/xPSSR_final.pt` (`4d82639bdd982797ce3cba47222d7020`, step
+1,877,213,184, the 68.8% policy), plus `runs/xPS0/` holding every placement
+recording behind screens 0 and 4.
+
+### The night in one table
+
+| arm | treatment | frontier | verdict |
+|---|---|---|---|
+| xPET / xMM | baseline | 18.6-20.0% | **the wall** |
+| xPETL | `--race-latch` | no movement | negative |
+| xPSK | `--race-kill-aware 1` | 15.3%, 8 flat | negative (a 1.3% edit) |
+| xPSE | `--race-dist euclid` | 4.7%, creeps | negative |
+| xPSF / xPSF16 | `--fail-pen 20 / 16` | 0.2-0.7%, paralysed | negative, dose must go DOWN |
+| xPSP2 | `--speed-coef 0.005` | 15.4%, 4 flat | negative - paying for speed is not practising past a gate |
+| **xPSS** | **`--respawn-speed 1.0 2.5`** | **63.5%** | **POSITIVE** |
+| xPSS35 | `--respawn-speed 1.0 3.5` scratch | 19.3%, 4 flat | negative - overdose |
+| **xPSSR** | **x3.5 continued from xPSS** | **68.8%** | **POSITIVE, then the trivial-win trap** |
+
+**Answer to the brief:** the petrus agent was not refusing the ramp. The
+ramp is speed-gated at ~1,550 u/s and the policy arrived at 894-971. Every
+reward-side repair (latch, kill-aware, euclid, fail-pen, speed-coef) leaves
+it there. Letting it practise from past the gate takes it from 20% to 68.8%
+of the map.
+
+## Round 20 - petrus IS a chain of speed gates, and the second one is measured (2026-08-23)
+
+Paper: *is petrus a CHAIN of speed gates, and can a speed curriculum drive a
+policy through all of them?* Seed `runs/research/petrus_ckpts/xPSSR_final.pt`
+(md5 `4d82639bdd982797ce3cba47222d7020`, step 1,877,213,184, the 68.8%
+policy). d0 = 35,637 u; every frontier below is % of d0 and every "finish"
+is a swept crossing of the map's own finish box (`core.goal_hits`), never a
+geodesic proxy.
+
+New tool: **`tools/place_probe.py`** - both screens, N envs at a time, under
+the trainer's eval semantics (greedy argmax, `--obs-reward` slot-12 mirror,
+teleport-fail, goal box armed, no stall-kill). It reproduces the published
+numbers before touching anything new: d0 35,637 u and greedy-from-start
+**MAX 68.7%, 0/96 finishes**, against the ledger's 68.6-68.8% and 0/45.
+
+### Screen 0 (placement): the reservoir is deep now, and competence past the wall is TOTAL
+
+Round 19 closed with "re-run the velocity probe only once the reservoir
+reaches past 63%". It does: xPSSR's own 20,000-state reservoir reaches
+**94.2%** of d0 and holds **12.4%** of its states past the 68.8% frontier
+(xPSS held 0 of 20,000 past its own wall - which is why that probe was
+uninterpretable). Placing the policy at its own reservoir states, 96 greedy
+episodes per band, own harvested velocity:
+
+| band (% of d0) | states | reservoir speed | finishes | frontier MAX |
+|---|---|---|---|---|
+| 40.0-50.0 | 3,049 | 1,196 u/s | **0/96** | 68.9% |
+| 50.0-54.0 | 1,827 | 1,752 u/s | **0/96** | 69.3% |
+| 54.0-58.0 | 1,734 | 731 u/s | 6/96 | 100% |
+| 58.0-61.0 | 246 | 1,492 u/s | 2/96 | 100% |
+| **61.0-64.0** | 412 | 1,747 u/s | **66/96 (68.8%)** | 100% |
+| 64.0-66.5 | 200 | 1,543 u/s | **89/96 (92.7%)** | 100% |
+| 66.5-68.8 | 261 | 1,766 u/s | **95/96 (99.0%)** | 100% |
+| 68.8-75.0 | 563 | 1,805 u/s | 93/96 | 100% |
+| 75.0-90.0 | 1,688 | 1,532-1,647 u/s | 279/288 | 100% |
+| 90.0-95.0 | 225 | 1,499 u/s | 95/96 | 100% |
+
+**Everything downstream of 61% is solved.** The policy that has never once
+finished petrus from the start line finishes it 99% of the time from 2,000 u
+further along, in 8 s. So the 68.8% wall is an ENTRY problem, not a
+competence problem, and the velocity probe is licensed - which is exactly
+the control round 19 said had to come first.
+
+### Screen 1 (entry velocity): a second gate, ~1,500 u/s, and it is a knife edge
+
+Protocol as at the 20% wall, but on the policy's OWN on-ramp state rather
+than a reservoir sample (`--capture 64`): roll greedy from the start line,
+snapshot each episode the first tick it passes 64% of d0, scale ONLY the
+velocity. Scale 1.0 therefore continues the greedy trajectory that produced
+it - the null rung is the failure itself. 96 episodes per rung.
+
+| entry speed (u/s) | 902 | 1,127 (own) | 1,353 | 1,409 | 1,465 | **1,522** | 1,578 | 1,803 | 2,254 |
+|---|---|---|---|---|---|---|---|---|---|
+| finishes /96 | 0 | **0** | 0 | 0 | 0 | **45** | **82** | **94** | **94** |
+| frontier MAX | 67.5% | 68.7% | 69.4% | 69.4% | 69.5% | 100% | 100% | 100% | 100% |
+
+**The gate is between 1,465 and 1,522 u/s.** The policy arrives at
+**1,127 u/s**; its own reservoir at that depth carries 1,703. Compare the
+20% gate: 0/12 at 971 and 1,263, 4/12 at **1,554**. **Two independent gates,
+1,000 u of track apart, at the same threshold within 3%** - and the second
+one is much sharper (0 -> 94/96 over 1.6x, where the first only reached
+4/12).
+
+Above ~1,800 u/s it saturates: 94/96 at both 1,803 and 2,254. **Excess speed
+buys nothing past the gate**, which is what makes a dose measurable rather
+than a thing to maximise.
+
+### Where the speed is lost (`--profile`)
+
+Speed the greedy policy CARRIES at each depth, against what its own
+reservoir holds there:
+
+| % of d0 | 10 | 20 | 30 | 40 | 50 | 55 | 61 | 64 | 66 | 68 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| carried | 884 | 1,281 | 1,330 | 1,336 | 1,331 | 1,436 | 1,255 | 1,128 | 1,104 | 1,302 |
+| reservoir | 1,378 | 1,518 | 1,685 | 1,761 | 1,384 | 1,559 | 1,649 | 1,693 | 1,644 | 1,776 |
+| ratio | 0.64 | 0.84 | 0.79 | 0.76 | 0.96 | 0.92 | 0.76 | 0.67 | 0.67 | 0.73 |
+
+The deficit is worst in the 61-66% approach. The wall itself is a physical
+place: greedy dies at (2,066 +- 638, -1,452 +- 227, -1,631 +- 69) and the
+50-54% band dies at the same point to within its own spread.
+
+### The same obstacle is a SKILL wall for one policy and a SPEED gate for the next
+
+Re-ran the identical capture protocol on `xPSS_final.pt` (the 63.5%
+predecessor, md5 `c6b0441d827fd7ab7f69a0e3c47964c9`), captured at 58%:
+
+| entry speed (u/s) | 1,070 (own) | 1,284 | 1,445 | 1,605 | 1,927 |
+|---|---|---|---|---|---|
+| finishes /96 | 0 | 0 | 0 | 0 | 0 |
+| frontier MAX | 67.6% | 68.3% | 68.5% | 68.7% | 68.9% |
+| frontier MEAN | 67.2% | 66.9% | 66.3% | **64.2%** | **63.6%** |
+| episode length | 3.0 s | 2.7 s | 2.3 s | 1.7 s | 1.3 s |
+
+**0/480. Velocity alone does not open this gate for xPSS**, at any dose up
+to 1,927 u/s, and it dies at the same physical point (1,695 +- 200,
+-1,437 +- 16, -1,641 +- 34) as xPSSR. What changed between the two
+checkpoints is not speed, it is the skill to ride that ramp - acquired
+during the x3.5 continuation that produced xPSSR. **Once the skill exists,
+entry speed becomes the only binding constraint; before it does, speed is
+worthless.** That is the honest reading of round 19's inconclusive 0/48, and
+it is why screen 0 has to be the control rather than a preliminary.
+
+Note the second and third rows: as the dose rises, MAX barely moves (67.6 ->
+68.9) while MEAN progress FALLS (67.2 -> 63.6) and episodes shorten by 2.3x.
+**The ceiling on the dose is directly observable in a probe** - over-boosting
+crashes the policy earlier, which is round 19's "x3.5 from scratch parks at
+19.3%" showing up in 90 seconds instead of an hour.
+
+### The dose window is LOCAL: a boost has to be delivered near the gate, and it can be too hot
+
+Same capture protocol at five depths, 96 greedy episodes per cell, finishes
+out of 96:
+
+| capture depth | speed the policy carries there | x1.4 | x1.8 / x2 |
+|---|---|---|---|
+| 50% | 1,330 u/s | 1,862 u/s -> **0** | 2,128 -> 0, 2,660 -> **0** |
+| 55% | 1,436 u/s | 2,011 u/s -> **63** | 2,585 u/s -> **0** |
+| 58% | 1,084 u/s | 1,518 u/s -> **83** | 1,952 u/s -> 69 |
+| 61% | 1,255 u/s | 1,757 u/s -> **83** | 2,259 u/s -> 78 |
+| 64% | 1,127 u/s | 1,578 u/s -> **82** | 2,254 u/s -> **94** |
+
+Two independent bounds, and both move with position.
+
+**Floor - the boost does not carry.** From 50% of d0 the arrival speed at the
+wall is **1,408 / 1,408 / 1,427 / 1,419 / 1,443 u/s** for spawn speeds of
+1,330 / 1,596 / 1,862 / 2,128 / 2,660 - flat to within 2.5% across a 2x
+range of entry speed. The policy sheds every unit of the boost over the 14%
+of track before the gate and arrives just under the 1,465-1,522 threshold
+every single time, so **0/480**. A speed dose only counts where it is
+delivered; here that is within ~15% of d0 (~5,000 u) of the gate.
+
+**Ceiling - and it is much tighter upstream.** At 55% a 2,585 u/s spawn is
+**0/96 with MAX 59.3% and 1.1 s episodes** - it goes off the track before it
+gets anywhere - while 2,011 u/s finishes 63/96. At 64% the same policy
+finishes **95/96 at 2,818, 96/96 at 3,381 and 96/96 at 3,945 u/s**. So the
+usable window at 55% is roughly [1.4x, 1.8x] and at 64% it is at least
+[1.35x, 3.5x].
+
+**This is why one multiplier cannot be the dose.** `--respawn-speed 1.0 3.5`
+puts a 55%-of-d0 state at up to 5,026 u/s - twice the measured ceiling
+there - while the same draw at a slow 54-58% snapshot (731 u/s harvested)
+starts *below* the gate. The dose has a floor AND a ceiling, both local, and
+a global ratio cannot satisfy either. It is also the mechanism behind round
+19's "x3.5 from scratch parks at 19.3% while x3.5 continued works": the
+ceiling is a property of where the policy's competence currently ends.
+
+### The arm: xVTGT (`--respawn-vtarget 1600 2400`) - INCONCLUSIVE, killed by a watchdog bug at 16 minutes
+
+One box (vast 48446220, single RTX 3090, $0.166/h, VERDICT healthy), one
+run, one seed. Continued from `xPSSR_final.pt` (md5 verified on the box as
+`4d82639bdd982797ce3cba47222d7020`), launched through the launcher, nothing
+hand-typed:
+
+    ARM_RESUME=1 BUDGET=600000000 RECORD_EVERY=75e6 EVAL_EPS=9 \
+      bash tools/run_arm.sh xVTGT --respawn-vtarget 1600 2400 --ckpt-every 250e6
+
+New flag `--respawn-vtarget LO HI` (this branch): every reservoir draw is
+placed at an ABSOLUTE speed in that range instead of scaling what it was
+harvested at. Direction and position untouched, the implied multiplier
+clipped to [0.5, 6.0], and `build_pool` bit-identical without the flag
+(`tests/python/test_respawn_vtarget.py`). LO = 1,600 sits above both
+measured gates (1,554 and 1,522); HI = 2,400 sits under the measured
+55%-of-d0 ceiling (2,585 fails there) and under `maxvel` 4,000, where the
+control's `--respawn-speed 1.0 3.5` puts a 55% state at up to 5,026 u/s.
+
+Ran 0.96e9 steps/hour on the 3090. What it produced before it died, at
++0.8M / +76M / +152M / +227M steps after resume:
+
+| | eval 1 | eval 2 | eval 3 | eval 4 |
+|---|---|---|---|---|
+| `race/eval_progress` | 10,347 u | 21,960 u | 24,475 u | 24,461 u |
+| % of d0 | 29.0 | 61.6 | **68.7** | **68.6** |
+| eval peak speed | 1,371 u/s | 1,644 u/s | 1,755 u/s | 1,751 u/s |
+| reservoir min-depth | 2,065 u | 2,407 u | 2,285 u | 2,103 u |
+| win rate (train) | 3.6% | 12.6% | 21.6% | 26.7% |
+| train `ep_len_mean` | 600 | 1,031 | 1,079 | ~1,050 |
+
+**Read this as inconclusive, not as a result.** The last two evals sit on
+xPSSR's own 68.6-68.8% frontier, i.e. it had climbed back to where it
+started and had not yet moved past it, with 16 of a planned 37 training
+minutes done. **The win rate is the deceptive one again**: 26.7% at 4-8 s
+per win against a reservoir whose minimum depth never left 2,103-2,407 u -
+the same trivial-win harvest the round-19 close-out flagged, so that number
+means nothing about the policy. `ep_len_mean` 1,031-1,079 (not 1,502.6)
+confirms training episodes were not being stall-killed wholesale.
+
+**Why it died: `tools/fleet_watchdog.py` destroyed a healthy, training
+box.** At 05:47:11Z the vast API reported instance 48446220 `offline` for
+one poll (the same blip showed locally as an ssh "connection abort" then
+"connection refused"); `sweep()` keyed its readiness rule on the CURRENT
+status plus age-since-create, so a box that had been training for 16
+minutes was destroyed as **"never came up (status offline, age 28.1m)"**.
+Checkpoint, `progress.csv` and every trajectory went with it - the numbers
+above survive only because they had already been read off the log.
+
+**Fixed on this branch:** the registry latches `ready: true` the first time
+a sweep sees an instance `running`, and the readiness kill now requires
+that flag to be absent. A box that came up and then blips is logged and
+left to its DEADLINE, which is the bound that is supposed to hold it.
+Regression test: `tests/python/test_fleet_watchdog_ready.py`. **Any daemon
+started before this commit is still running the old code in memory and will
+do it again** - restart it after merging.
+
+
+## Folded from branch `epochs` (branch tip 2026-08-23, 8 sections)
+
+## Round 19 - xEP2 / xEP4 / xEP8: how many PPO epochs? 2 beats 4 per RENTED HOUR; 8 beats 4 per SAMPLE (2026-08-23 15:33 UTC)
+
+`--epochs` had never been ablated on this project. It appears only as a fixed
+`epochs 4`; the one old run at `epochs 8` (round-17 xCHUNK v3) confounded it
+with `n_steps 16` and the chunked reward, so it said nothing. This is the
+clean single-variable test.
+
+### The runs
+
+Three arms, **identical in every field except `--epochs`**, launched through
+the one launcher on the user's new from-scratch baseline:
+
+    SCRATCH=1 BUDGET=2000000000 bash tools/run_arm.sh xEP2 --epochs 2
+    SCRATCH=1 BUDGET=2000000000 bash tools/run_arm.sh xEP4 --epochs 4
+    SCRATCH=1 BUDGET=2000000000 bash tools/run_arm.sh xEP8 --epochs 8
+
+Branch `maskonly` @ `2a83357` on all three boxes (the same commit, verified on
+each; xEP8 was relaunched once so that all three ran identical code). One
+RTX 3090 per arm. `run.json` from each box, the fields that matter:
+
+| | xEP2 | xEP4 | xEP8 |
+|---|---|---|---|
+| `epochs` | **2** | **4** | **8** |
+| `n_steps` | 128 | 128 | 128 |
+| `minibatches` | 16 | 16 | 16 |
+| `obs_reward` | False | False | False |
+| `ckpt` | None | None | None |
+
+Everything else identical: `map surf_src_cannonball`, `envs 2048`,
+`lidar 64x32`, `reward race`, `lr 3e-4`, `gamma 0.9995`, `gae 0.95`,
+`clip 0.2`, `ent 0.005`, `vf 0.5`, `act_every 3`, `int_coef 0.25`,
+`respawn_margin 10.0`. **`xEP4` is this round's own control** - not borrowed.
+
+**`--epochs` is not restored from a checkpoint** (argparse default 4, absent
+from the restore list in `train_fast.py`), and `args.epochs` is read in
+exactly two places: the `run.json` config dict and `for _ in range(args.epochs)`
+around the minibatch loop. So the flag is the whole treatment.
+
+All three ran **1 hour**. Every number below is truncated to a common
+**3,584 s of trainer loop time** (the shortest arm's total), so no arm is
+credited with a longer hour than another.
+
+### Throughput - and a box-speed correction that had to be measured
+
+The three boxes had different CPUs (EPYC 7B13 3.5 GHz / 7B12 2.25 GHz /
+7551P 2.0 GHz), and scratch training is partly CPU-bound, so raw steps/hour
+is not comparable across them. After the arms finished, **the identical
+`epochs 4` config was re-run on each box** over the same 40-100M step window:
+
+| box | epochs-4 fps | factor vs control box |
+|---|---|---|
+| xEP2's (7B13 3.5 GHz) | 309,689 | **0.968x** |
+| xEP4's (7B12 2.25 GHz) | 319,962 | 1.000x |
+| xEP8's (7551P 2.0 GHz) | 235,075 | **0.735x** |
+
+**The CPU spread did not translate into a speed spread the way it looked.**
+xEP2's box, with by far the fastest CPU, is 3% *slower* than the control's -
+this workload is GPU-bound at this config. Only xEP8's box is genuinely slow
+(0.735x), and correcting for it makes epochs 8 look *better*, not worse.
+
+| arm | steps in the hour | Msteps/h raw | Msteps/h corrected | vs control |
+|---|---|---|---|---|
+| **xEP2** | 1,395,757,805 | 1,402 | **1,448** | **1.31x** |
+| xEP4 | 1,099,906,101 | 1,105 | 1,105 | 1.00x |
+| **xEP8** | 502,753,170 | 505 | **687** | **0.62x** |
+
+That matches the cost model: `update` was measured at 51.7% of a 1,275 ms
+iteration, which predicts 1.35x at epochs 2 and 0.66x at epochs 8 against
+1.31x and 0.62x measured.
+
+### train/approx_kl - monotone, and epochs 8 lives above the threshold
+
+Over every training row inside the hour:
+
+| arm | mean | median | max | share > 0.03 | share > 0.05 |
+|---|---|---|---|---|---|
+| xEP2 | 0.01402 | 0.01396 | 0.02873 | **0.0%** | 0.0% |
+| xEP4 | 0.01775 | 0.01800 | 0.02686 | **0.0%** | 0.0% |
+| xEP8 | 0.03617 | 0.03643 | 0.08180 | **79.2%** | 5.2% |
+
+Clean and monotone in epochs. **At epochs 8, 79.2% of updates sit above the
+0.03 line** - the regime where the clip is doing the work rather than the
+gradient. Neither epochs 2 nor epochs 4 ever crosses it once.
+
+### The honest metric
+
+`tools/eval_honesty.py --order-only 16` (the `bins-scratch` @ `bbf8de8d`
+copy, together with its `surfgym.route.ArcProgress`, run unmodified - the
+`maskonly` checkout predates both, the same procedure the xLATCH entry used).
+Route 1,811 pts x 128u = 231,680u. **`race/eval_progress` is not used as a
+verdict anywhere below.**
+
+**(a) At the end of the rented hour** - the last eval inside 3,584 s:
+
+| arm | eval step | corridor MAX | corridor MEAN | finishes |
+|---|---|---|---|---|
+| **xEP2** | 1,359,740,928 | **52,096u (22.49%)** | **51,854u** | 0/9 |
+| xEP4 | 1,057,751,040 | 38,528u (16.63%) | 24,832u | 0/9 |
+| xEP8 | 453,771,264 | 35,712u (15.42%) | 22,812u | 0/9 |
+
+**(b) Every greedy episode inside the hour** (eval counts differ because the
+arms consumed different numbers of steps, so MEAN here is not a fair
+cross-arm statistic on its own - included for completeness):
+
+| arm | episodes | corridor MAX | corridor MEAN | finishes | dives |
+|---|---|---|---|---|---|
+| xEP2 | 171 | **69,760u (30.11%)** | 29,938u | 0/171 | 0/171 |
+| xEP4 | 135 | 39,552u (17.07%) | 15,236u | 0/135 | 0/135 |
+| xEP8 | 63 | 40,576u (17.51%) | 13,009u | 0/63 | 0/63 |
+
+**(c) Matched-step** - the same 7 eval boundaries (0.79M -> 453.8M), 63
+episodes each, which is the per-sample comparison and is hardware-free:
+
+| arm | corridor MAX | corridor MEAN |
+|---|---|---|
+| xEP2 | 39,168u (16.91%) | 11,244u |
+| xEP4 | 17,792u (7.68%) | 9,401u |
+| **xEP8** | **40,576u (17.51%)** | **13,009u** |
+
+**MEAN tracks MAX in every one of these tables** - the check that caught
+round 18's xROUTE as a null. No arm finished the map and no arm dived; every
+episode ended short and on the route. `race/success_rate` was **0.00%** for
+all three arms across all 3,812 training rows, so the trivial-win trap never
+fired and win rate carries no information here.
+
+### The cross-check the n_steps round asked for
+
+`xNS64` won that round with `4 epochs x 16 mb per 64x2048 env steps`. **`xEP8`
+has exactly that gradient-step density** (`8 x 16 per 128x2048`) at T=128's
+GAE horizon. So:
+
+* **xEP8 does beat xEP4, at 8 of 8 matched-step evals.** Update density
+  reproduces a real per-sample gain at the longer horizon. That is consistent
+  with density being what `xNS64` was actually measuring.
+* **But density cannot be the whole story**, because `xEP2` - at **half**
+  xEP4's density and a **quarter** of xEP8's - also beats xEP4 per sample.
+  If density were the mechanism, xEP2 should be the worst arm here and it is
+  comfortably second.
+* **The third story is live:** xEP8 pays for its extra passes with kl in the
+  clipped regime 79.2% of the time, while xEP2 never exceeds 0.03. So some of
+  the extra updates are being clawed back by clipping.
+
+Read together: density buys per-sample progress, it does **not** survive the
+conversion to wall-clock, and something other than density is also separating
+these arms.
+
+### Caveats, stated plainly
+
+* **One seed per arm** (CLAUDE.md rule 2). The non-monotone ordering
+  (2 > 4 and 8 > 4) is the signature of seed noise being comparable to the
+  treatment effect on the per-sample axis. The *wall-clock* result does not
+  depend on resolving it: xEP2's end-of-hour lead is 2.09x on corridor MEAN,
+  and its throughput advantage is a mechanical consequence of doing half the
+  update work.
+* **Scratch runs need ~2.5 h to say anything** and these had 1 h. No arm
+  finished, no arm passed 30% of the route, and all three were still rising
+  at the cutoff. These are early-curve results, not converged ones.
+* The documented 140k-195k `eval_progress` band and the stuck-checkpoint
+  corridor figures (205,312-205,440u) **do not apply** to scratch runs; the
+  only reference here is this round's own control.
+* Boxes: three separate 3090s, GPU-matched (839/840/839 GB/s HBM,
+  73/71/72 TFLOPS bf16, all VERDICT healthy). The box-speed correction above
+  is measured, not assumed.
+
+### If this is continued
+
+`--epochs 2` is the actionable result: it is the only arm that improved the
+rented hour, and it did so by 2.09x on the honest mean. **The next dose is
+`--epochs 1`** - it is the direction that is winning, the kl headroom is
+large (epochs 2 never reached 0.03), and at a 51.7% update share it would buy
+roughly another 1.35x of throughput. If instead the goal is per-sample
+efficiency and steps are cheap, `--epochs 12/16` is the direction, but it
+should be expected to keep degrading the rented hour and to push kl further
+into the clip.
+
+
+## Folded from branch `goalcell` (branch tip 2026-08-23, 7 sections)
+
+## Round 20 - xGC32 / xGC48 / xGC64: does a COARSER shaping field train BETTER? (2026-08-23 16:39-17:39 UTC)
+
+**One question.** Cannonball's 88% wall is arithmetic in the reward: the
+geodesic field has an interior local minimum at route vertex 1600, and the
+champion's own winning line RAISES `d` by 8,408 u after it, so turning back
+there is locally optimal. A coarser field is smoother and might simply not
+have that minimum - "maybe coarser voxels are actually good to unstick the
+agent" (user). `--goal-cell` (`dfae33c`) makes that testable for the first
+time, by decoupling the shaping field's voxel size from the lidar's; before
+it, changing the field also changed perception. Three from-scratch arms,
+identical except `--goal-cell`, all at `--lidar-cell 32`: `xGC32` (control,
+= today's behaviour), `xGC48`, `xGC64`. One seed each, 800M steps each,
+three RTX 3090s.
+
+**VERDICT: coarser trained BETTER, and it is not close. `--goal-cell 64` -
+the field this project measured yesterday as broken, whose wavefront tunnels
+through floors and whose `d0` is HALF the true value - leads the control at
+every matched-step eval, ends at 2.19x the control's corridor MEAN, and
+posts the best figures ever recorded for a 1-hour from-scratch run on this
+config. But the mechanism is NOT that the coarse field is a better progress
+coordinate. Measured on the actual state distribution, in the only part of
+the map an hour from scratch can reach, cell 64 IS a 2.09x shaping
+coefficient and nothing else - and its tunnelling defect sits entirely
+beyond where these arms got. The follow-up is one flag, not a re-bake.**
+
+### The result - honest metric, cross-arm comparable, at matched steps
+
+`tools/eval_honesty.py --order-only 16`, 11 evals x 9 greedy episodes =
+**99 episodes per arm**. Corridor progress is pure geometry over recorded
+XYZ against the champion route and touches no goal field, so it IS
+comparable across arms; `race/eval_progress` is not (see below). Order-only
+MEAN per eval, in units of the 231,680 u route:
+
+| eval | steps | xGC32 (control) | xGC48 | **xGC64** | xNS128 (ledger replicate of the control) |
+|---|---|---|---|---|---|
+| 1 | 75M | 2,743 | 5,306 | **7,130** | 5,389 |
+| 2 | 150M | 8,480 | 8,949 | **17,229** | 7,841 |
+| 3 | 225M | 15,054 | 14,288 | **22,915** | 9,029 |
+| 4 | 300M | 15,613 | 15,931 | **29,792** | 15,289 |
+| 5 | 375M | 17,333 | 18,242 | **32,736** | 16,870 |
+| 6 | 450M | 16,851 | 18,564 | **34,675** | 17,290 |
+| 7 | 525M | 17,534 | 24,806 | **42,739** | 17,747 |
+| 8 | 600M | 16,108 | 26,400 | **43,934** | 17,946 |
+| 9 | 675M | 21,101 | 30,065 | **49,535** | 18,383 |
+| 10 | 750M | 18,209 | 30,933 | **47,787** | 18,126 |
+
+**Arm totals over all 99 episodes:**
+
+| arm | order-only MAX | order-only MEAN | finishes | dives-below | past 205,440 |
+|---|---|---|---|---|---|
+| xGC32 (control) | 27,174 | 13,614 | 0 | 0 | 0 |
+| xGC48 | 31,376 | 17,791 | 0 | 0 | 0 |
+| **xGC64** | **53,893 (23.3%)** | **29,866** | 0 | 0 | 0 |
+| xNS128 (replicate) | 22,836 | 13,085 | 0 | 0 | 0 |
+
+**xGC64 leads at all 10 evals after the throwaway eval 0, by 1.3x-2.6x, and
+the lead widens rather than closing.** Its MEAN tracks its MAX the whole way
+(47,787 / 53,893 at the final eval), so this is the entire distribution
+moving, not one lucky episode - the check that turned Round 18's xROUTE into
+a null. **53,893 u and a 29,866 u mean are the best 1-hour from-scratch
+figures in this ledger**, against the previous best (xNS64, `--n-steps 64`)
+at 37,432 / 20,574.
+
+Per-episode, at the SAME eval step (302,776,320), all 9 greedy episodes:
+
+| arm | corridor u | % route | closest-approach | duration | u/s along route |
+|---|---|---|---|---|---|
+| xGC32 | 14,976-16,384 | 6.5-7.1% | 0-9 u | 10.4-11.5 s | 1,458 |
+| **xGC64** | **29,184-30,720** | **12.6-13.3%** | **0-6 u** | 16.4-17.0 s | **1,801** |
+
+Closest-approach <= 6 u says xGC64 is **on the champion line**, not scoring
+by an off-route accident, and it both survives longer AND moves faster along
+the route. 0 finishes and 0 dives in 99/99 episodes for all three arms, as
+expected from scratch in an hour.
+
+### The noise floor, measured twice, because one seed cannot be trusted alone
+
+Two independent estimates were available for free, and both are needed to
+read the table above honestly.
+
+1. **xGC32 vs xGC48 is a control-vs-control pair.** Measured before renting:
+   the cell-48 and cell-32 fields agree to **0.1%** in normalised progress
+   along the whole route, and their per-decile shaping payouts match to two
+   decimals. Any gap between those two arms is therefore noise. It is large:
+   **1.71x** at the final eval (30,933 vs 18,209).
+2. **xNS128 (this ledger, the n_steps round) is the SAME configuration as
+   xGC32** - scratch, cannonball, 64x32, no `--obs-reward`, `n_steps` 128,
+   `minibatches` 16, `respawn_margin` 10, 800M steps, RTX 3090 - run on a
+   different box earlier the same day. It lands at 18,126 against xGC32's
+   18,209 at the final eval: **within 0.5%**.
+
+So three runs whose fields are interchangeable produced final-eval MEANs of
+**18,126 / 18,209 / 30,933**, a 1.71x band. **xGC64's 47,787 is 1.55x above
+the TOP of that band and 2.6x above its bottom**, and it is above all three
+at every single eval. Where the faithful band is tightest - evals 4, 5 and 6,
+spreads of 1.04x, 1.08x and 1.10x - xGC64 sits at **1.87x-2.06x above every
+one of them**. The effect survives the worst reading of the noise.
+
+**A separate warning this produced: do not quote the plain corridor MAX.**
+xGC32's headline corridor MAX of 38,912 is the global-argmin artifact
+CLAUDE.md warns about - at eval 7, episode 6 scores 37,504 u plain but
+**23,234 u order-only** on a route that folds back on itself. Every number
+in this entry is order-only.
+
+### The field itself, measured BEFORE any box was rented
+
+All CPU-only, on the three cached fields. This is what decides how the
+training numbers should be read.
+
+**The 88% trap is NOT a voxel artifact - coarsening does not remove it.**
+Sampling each field along the 1,811-vertex champion route:
+
+| | cell 32 | cell 48 | cell 64 |
+|---|---|---|---|
+| `race_d0` (mean over the 4 map spawn points) | 198,380 | 198,962 | **95,148** |
+| shaping scale `100/d0` | 5.041e-4 /u | 5.026e-4 /u | **1.051e-3 /u** |
+| `d` at route vertex 1601 | 6,568 | 6,571 | 6,584 |
+| rise v1601 -> v1680 on the champion's own line | 8,408 u | 8,415 u | 8,366 u |
+| that rise CHARGED as reward | -4.24 | -4.23 | **-8.79** |
+| monotone (non-increasing) steps along the line | 95.6% | 95.5% | 70.6% |
+
+**Coarsening the grid 8x in volume moves the trap by 0.5%**, and at cell 64
+it is **2.07x DEEPER in reward** because `d0` halved while the local descent
+did not. The premise "a smoother field may not have that minimum" is false,
+and it was false before a single GPU was rented. **Whatever xGC64 gained, it
+did not gain it by removing the wall.**
+
+**Cell 64 does not add reward - it FRONT-LOADS it.** Total shaping
+start-to-finish is +100.00 / +99.99 / +100.00, identical by construction
+since `scale = 100/d0`. Shaping paid per 5,000 u band of arc:
+
+| arc band | cell 32 | cell 48 | cell 64 | 64/32 |
+|---|---|---|---|---|
+| 0-5,000 | 2.31 | 2.31 | 4.85 | 2.09 |
+| 15,000-20,000 | 2.54 | 2.54 | 5.31 | 2.09 |
+| 30,000-35,000 | 2.32 | 2.33 | 4.92 | 2.12 |
+| 45,000-50,000 | 2.13 | 2.13 | 5.66 | 2.66 |
+| **50,000-55,000** | 2.36 | 2.38 | **-2.77** | **-1.17** |
+| 55,000-60,000 | 2.35 | 2.37 | -5.01 | -2.13 |
+
+**The sign flip starts at ~50,000 u of arc (21.6% of the route)** - the
+champion's own line is CHARGED for progress through the 20-50% band, a
+cumulative -44 reward across three deciles, which is the tunnelling biting.
+**xGC64's best episode reached 53,893 u.** It arrived at the edge of the
+poisoned region in its last eval and went no further; the other arms were
+nowhere near it.
+
+**Confirmed on the state distribution, not just the route.** Reading both
+fields at all 9,848 recorded states of xNS128's final eval - an identically
+configured scratch run, on-route and off-route states alike - the two
+progress coordinates **correlate at 0.9893**, and the cell-64/cell-32 ratio
+past 0.5% progress has median **2.09** (p10 2.08, p90 2.10). 99.6% of
+visited states are reachable in the cell-64 field. **For the first hour from
+scratch, "coarser field" and "2.09x shaping coefficient" are the same
+intervention on this map, to within ~1%.**
+
+### Diagnostics, and the two metrics that are NOT allowed to decide this
+
+**`race/eval_progress` is computed on the arm's OWN field, and these fields
+have different `d0` (198,380 / 198,962 / 95,148). It is NOT comparable
+across these three arms and neither is any percentage derived from it.**
+Final values, recorded only so nobody re-derives them later and compares
+them: xGC32 **17,414**, xGC48 **30,129**, xGC64 **45,450**. Taken at face
+value that is a 2.6x claim for cell 64; roughly half of it is a change of
+units. Every cross-arm claim above comes from corridor progress instead.
+
+**`race/win_rate` (`race/success_rate`) was 0.00% for all three arms for the
+entire hour**, so the trivial-win trap never fired and the reservoir figures
+below are safe to read.
+
+**Reservoir min-depth, converted to a common coordinate** (`1 - d/d0`, and
+cell 64's divided by the measured 2.09 scale factor). All three reservoirs
+full at 100,000 states:
+
+| arm | raw min `d` | of its own `d0` | cell-32-equivalent |
+|---|---|---|---|
+| xGC32 | 172,075 | 13.26% | 13.26% |
+| xGC48 | 173,068 | 13.01% | 13.01% |
+| **xGC64** | **44,762** | 52.96% | **~25.3%** |
+
+**The min-depth ordering matches the frontier ordering**, corroborating the
+result from an independent quantity - xGC64 is harvesting start states about
+twice as far down the map as either faithful arm.
+
+**Training `ep_len_mean` was checked before any conclusion was drawn from
+eval episode length** (CLAUDE.md). Final: xGC32 1,041, xGC48 1,073, xGC64
+**1,368** ticks. Nothing was being stall-killed into a short-episode
+artifact; xGC64's episodes are genuinely longer. Final `ep_rew_mean` was
+4.32 / 5.92 / **26.98**, which is the units problem again - cell 64 pays
+2.09x per unit in this region - and is a diagnostic, never a verdict.
+
+### What moves WITH the field, and is therefore treatment rather than confound
+
+* **Spawn yaw** comes from `goal_field.descent_yaw` on the arm's own field.
+  Measured over the 4 map spawn points: max **0.79 deg** (cell 48) and
+  **0.82 deg** (cell 64) from the control. Negligible.
+* **Reservoir binning** uses the arm's own field, so its bins span a
+  different range - reported above in a common coordinate.
+* **The stall detector** (`--stall-eps 32`, per decision) is in the arm's own
+  `d` units, so at cell 64 the 15 s stall-kill is effectively ~2x stricter.
+  It did not bite: xGC64's episodes ran LONGER, not shorter.
+* The intrinsic novelty bonus is a count table on a fixed 256 u map grid and
+  never touches the goal field.
+
+### What this licenses, and what it does NOT
+
+**It does NOT license coarsening the fields for the 47-map fleet.** The
+multimap plan's per-map `d0`/monotonicity gate exists because cell 64
+tunnels, and everything measured here says the tunnelling is real and
+unchanged: the payout along the champion line goes NEGATIVE from ~50,000 u
+of arc. These arms won by living entirely on the near side of that. **A run
+long enough to reach 21.6% of cannonball's route would be steering into it,
+and this experiment says nothing about what happens then.** The gate stands.
+
+**It does NOT license "coarser fields unstick the 88% wall".** The trap is
+present in all three fields to within 0.5% and is 2.07x deeper at cell 64.
+These are scratch runs that reached 23% of the route.
+
+**What it does license is one cheap arm.** `--race-shaping` is already a
+multiplier on exactly this term. The decisive follow-up is
+**`--goal-cell 32 --race-shaping 2.09`**: a faithful field carrying the same
+gradient magnitude cell 64 supplies in the reachable window, with none of
+the tunnelling. If it reproduces this gain, the mechanism is the coefficient
+and it can be had safely at any cell size; if it does not, something about
+the tunnelled field's OFF-route geometry is doing the work, which would be
+worth knowing. One arm, one hour. **Either way the headline stands: the
+shaping coefficient this project has been using on cannonball looks roughly
+2x too small for early learning, and that was found by accident, through a
+field that is wrong.**
+
+
+## Folded from branch `nsteps3` (branch tip 2026-08-23, 7 sections)
+
+## Round 21 - xNS128MB64: is the `--n-steps` sweep ENTIRELY update density? NO (2026-08-23 17:26-18:14 UTC)
+
+Round 21's 2x2 concluded that "density explains most of it" and left the
+horizon question open near the noise floor. This arm is the decisive cell:
+**T=128 carrying xNS32's update density AND xNS32's minibatch size**, so the
+only thing left between it and xNS32 is the rollout horizon itself.
+
+**VERDICT: neither of the two predicted outcomes. The arm landed at 15,410 u
+corridor MAX at 525M against a prediction of ~30k (horizon real) or ~49k
+(all density) - i.e. BELOW the 1x control (18,082 / 18,001, two seeds).**
+
+1. **`--n-steps` is not a free knob that can be bought back with
+   `--minibatches`.** T=32's frontier is not reachable from T=128 at any
+   density measured. 15,410 vs xNS32's 49,116 at the same step, same machine,
+   same card, same minibatch size and the same grad steps per env step.
+2. **At T=128 the density response is NON-MONOTONE, with an interior optimum
+   near 2x**: 1x 18,082 -> 2x 30,208 -> 4x 15,410. Round 21's "three of four
+   cells sit at 37-51k, only the pinned default sits at 22.8k" does not extend
+   past 2x.
+3. **The two horizon mirrors do NOT actually contradict each other at the
+   sensitive comparison point.** At 525M, Mirror A (1x density, minibatch
+   16,384 both) reads xNS64MB8 **31,210** vs xNS128 **18,082** - shorter T
+   better by 1.73x - and Mirror B (2x, minibatch 8,192 both) reads xNS64
+   **30,087** vs xNS128MB32 **30,208**, a 0.4% tie. One effect and one null,
+   not two opposite signs. The end-of-run reversal (1.37x the other way) was
+   the 27% end-of-run noise floor, exactly as this file warns.
+
+### The arithmetic, re-derived before renting
+
+`train_fast.py:3022`, `MB = T * N // args.minibatches`, `N = args.envs = 2048`,
+grad steps per rollout = `epochs x minibatches`:
+
+| arm | T | `--minibatches` | minibatch size | grad steps / rollout | grad steps per 1M env steps |
+|---|---|---|---|---|---|
+| xNS128 (control) | 128 | 16 | 16,384 | 64 | 244.1 (1x) |
+| xEP8 | 128 | 16 (8 epochs) | 16,384 | 128 | 488.3 (2x) |
+| xNS128MB32 | 128 | 32 | 8,192 | 128 | 488.3 (2x) |
+| xNS32 | 32 | 16 | 4,096 | 64 | 976.6 (4x) |
+| **xNS128MB64 (this arm)** | **128** | **64** | **4,096** *(= xNS32)* | **256** | **976.6 (4x, = xNS32)** |
+
+128 x 2048 // 64 = **4,096** samples per minibatch, and 4 x 64 = 256 grad
+steps per 262,144-sample rollout = **4x** the control's 64. The briefed
+arithmetic checked out and the arm was launched.
+
+### The whole surface, corridor MAX at ~525M (`--order-only 16`, 9 greedy eps)
+
+525M is the primary comparison point: the measured seed-noise floor is 0.4%
+there (xNS128 18,082 vs xEP4 18,001, same config, two agents, two boxes)
+against 27% at 750M.
+
+| T \ density | 0.5x | 1x | 2x | 4x | 8x |
+|---|---|---|---|---|---|
+| 256 | 17,067 | | | | |
+| 128 | | **18,082** / 18,001 | **30,208** (29,561 via epochs) | **15,410** | |
+| 64 | | 31,210 | 30,087 | | |
+| 32 | | | | **49,116** | |
+| 16 | | | | | 16,258 |
+| 8 | | | 14,903 | | |
+
+Neither row nor column is monotone. **T=32 at 4x is the peak of the entire
+measured surface and it is not reachable from T=128.**
+
+### xNS128MB64, the full curve
+
+| steps | corridor MAX | corridor MEAN | finishes | dives |
+|---|---|---|---|---|
+| 786,432 | 2,160 | 1,917 | 0/9 | 0/9 |
+| 76M | 2,398 | 2,333 | 0/9 | 0/9 |
+| 152M | 5,678 | 5,638 | 0/9 | 0/9 |
+| 227M | 6,849 | 5,694 | 0/9 | 0/9 |
+| 303M | 9,728 | 8,976 | 0/9 | 0/9 |
+| 378M | 11,066 | 9,262 | 0/9 | 0/9 |
+| 454M | 15,136 | 14,303 | 0/9 | 0/9 |
+| **529M** | **15,410** | **14,994** | 0/9 | 0/9 |
+| 605M | 15,630 | 15,320 | 0/9 | 0/9 |
+| 680M | 17,379 | 15,715 | 0/9 | 0/9 |
+| 756M | **17,403** | **16,113** | 0/9 | 0/9 |
+
+Monotone and healthy the whole way - it is not a broken run, it is a slow
+one. Against the control at end-of-run (22,836 / 18,126) the gap is -24% on
+MAX, which is INSIDE the 27% end-of-run floor and must not be called an
+effect. **The result is carried by 525M, where the gap to the 2x cell (-49%)
+and to xNS32 (-69%) is far past the 0.4% floor measured there.**
+
+### `train/approx_kl` - the monotone-in-density rule BREAKS here
+
+Measured as the mean of `train/approx_kl` over 300M-800M, which reproduces
+Round 21's published table to 1.5% (xNS128 0.0175 vs 0.0174, xNS128MB32
+0.0273 vs 0.0273, xNS32 0.0429 vs 0.0429, xEP8 0.0380 vs 0.0379).
+
+**xNS128MB64: 0.0327**, against a prediction of "near the 4x point"
+(xNS32 = 0.0429). It is 24% below that and sits inside the 2x cluster
+(xNS8MB2 0.0232, xNS128MB32 0.0273, xNS64 0.0292, xEP8 0.0380).
+
+So `approx_kl` is **not** a pure function of grad steps per env step. At
+identical epochs (4), identical minibatch size (4,096) and identical density
+(4x), quadrupling the rollout buffer (65,536 -> 262,144 samples) drops kl
+0.0429 -> 0.0327. The 2x "band" itself spans 0.0232-0.0380, a 63% spread, so
+the Round 21 claim should be read as a coarse trend, not a law. Note that
+xEP8 - 2x density reached by 8 passes over the SAME data - has the highest kl
+of any 2x arm, which points at *number of epochs over a buffer* rather than
+*grad steps per env step* as what kl actually tracks.
+
+### The other metrics, as required
+
+* `race/eval_progress` (final): **15,627** - the lowest of the eleven arms in
+  this family, below even the control's 17,208. It agrees with the honest
+  metric here, for once.
+* `rollout/ep_len_mean` (final) 1,010.5, well clear of the 1,502.6 stall-kill
+  signature; `race/success_rate` 0.00% throughout, reservoir size at its
+  100,000 cap. No trivial-win trap.
+* **Not a throughput effect.** Sustained 275,594 steps/s over the full
+  800,587,776 steps, against xNS128's 279,095 and xNS128MB32's 278,632 -
+  within 1.3%. The arm consumed the same environment steps as the arms it
+  loses to; 256 minibatches of 4,096 cost nothing measurable against 16 of
+  16,384.
+* 0 finishes and 0 dives-below in all 99 greedy episodes, as for every
+  from-scratch arm in this family (the frontier here is ~7.5% of the route).
+
+### What this changes for the multi-map plan
+
+The briefing's practical hope was that density could be bought with
+`--minibatches` at any T, freeing T to be chosen for VRAM - which matters
+because large `--envs` forces small T. **The hope is dead in the direction
+that would have helped** (you cannot recover a short-horizon result at a long
+horizon), but the plan is unharmed in the direction it actually needs: small
+T is where the frontier is anyway. What must NOT be assumed is the converse -
+that having been forced to small T, the density that comes with it is
+incidental. At T=32 the 4x density arrives for free with `--minibatches 16`
+and that combination is the measured optimum; do not "correct" it back to the
+control's density with a lower minibatch count.
+
+
+## Folded from branch `maskonly` (branch tip 2026-08-23, 10 sections)
+
+## Round 22 - xSH1 / xSH2 / xSH4: is cannonball's shaping coefficient ~2x too small? (2026-08-23 17:52-18:47 UTC)
+
+**One question, and it came with a prediction.** Round 20's goal-cell ablation
+found `--goal-cell 64` posting the best 1-hour from-scratch numbers in this
+ledger (corridor MAX 53,893 / MEAN 29,866 against the cell-32 control's
+27,174 / 13,614), and then showed the coarse field did NOT work by smoothing
+the 88% trap away: the trap survives coarsening to within 0.5%, while
+coarsening HALVES `d0` (198,380 -> 95,148) and `scale = 100/d0 * race_shaping`.
+On the 9,848 states an identically configured run actually visits, the
+cell-64 and cell-32 progress coordinates correlate at 0.9893 with a median
+ratio of **2.09**. In the window an hour from scratch reaches, `--goal-cell 64`
+IS a 2.09x shaping multiplier. That entry's own recommendation was to test the
+multiplier directly on a faithful field. This is that test: three from-scratch
+arms, identical except `--race-shaping`, all at the faithful `--goal-cell 32`
+- `xSH1` (1, control = today's behaviour), `xSH2` (2, should reproduce xGC64
+if the story is right), `xSH4` (4). One seed each, 800M steps each, three
+RTX 3090s.
+
+**VERDICT: the hypothesis is NOT supported, and the round's real finding is
+worse than that. `--race-shaping 2` did not reproduce xGC64 - it was the WORST
+of the three arms, behind the control at 10 of 11 evals. `--race-shaping 4`
+was indistinguishable from the control. But the control itself, whose
+`run.json` is byte-identical to `xNS128`'s, finished at 48,482 corridor MEAN
+against xNS128's 18,126 - a 2.67x gap between two runs of the SAME
+configuration. The seed-noise floor on this protocol is therefore at least
+3.0x at 750M, which is larger than every effect this ledger has attributed to
+a from-scratch cannonball arm, INCLUDING xGC64's. Nothing in this round, and
+nothing in Round 20's headline, survives that.**
+
+### The three-way result, honest metric, matched steps
+
+`tools/eval_honesty.py --order-only 16`, 11 evals x 9 greedy episodes =
+**99 episodes per arm**. All three arms share one goal field (`d0` printed by
+each trainer as `198380u`, identical), so `race/eval_progress` IS comparable
+here - but corridor progress is still the metric of record and every number
+below is order-only.
+
+Order-only MEAN per eval, units of the 231,680 u route:
+
+| eval | steps | xSH1 (shaping 1, control) | xSH2 (shaping 2) | xSH4 (shaping 4) | xGC64 (cell 64 ~ 2.09x) |
+|---|---|---|---|---|---|
+| 1 | 786k | 2,177 | 778 | 1,955 | 58 |
+| 2 | 76M | 5,365 | 5,349 | **7,857** | 7,130 |
+| 3 | 152M | 8,918 | 9,577 | 16,342 | **17,229** |
+| 4 | 227M | 16,863 | 13,826 | 17,247 | **22,915** |
+| 5 | 303M | 17,320 | 16,333 | 18,273 | **29,792** |
+| 6 | 378M | 18,600 | 17,898 | 24,483 | **32,736** |
+| 7 | 454M | 23,080 | 18,129 | 30,077 | **34,675** |
+| 8 | **525M** | **30,038** | 19,423 | **30,364** | **42,739** |
+| 9 | 605M | 29,720 | 17,245 | 33,705 | **43,934** |
+| 10 | 680M | 43,955 | 20,516 | 40,573 | **49,535** |
+| 11 | 756M | **48,482** | 21,758 | 42,510 | 47,787 |
+
+**Arm totals over all 99 episodes:**
+
+| arm | order-only MAX | order-only MEAN | finishes | dives | past 205,440 |
+|---|---|---|---|---|---|
+| xSH1 (`--race-shaping 1`, control) | 49,112 | 22,229 | 0 | 0 | 0 |
+| xSH2 (`--race-shaping 2`) | 29,637 | 14,621 | 0 | 0 | 0 |
+| xSH4 (`--race-shaping 4`) | 47,900 | 23,944 | 0 | 0 | 0 |
+
+**Per-eval lead counts** (MEAN, all 11 matched evals):
+
+| arm | vs xSH1 | vs xGC32 | vs xNS128 | vs xEP4 |
+|---|---|---|---|---|
+| xSH2 | **1/11** | 9/11 | 9/11 | 11/11 |
+| xSH4 | 8/11 | 11/11 | 11/11 | 11/11 |
+| **xSH1 (the CONTROL)** | - | **11/11** | 10/11 | **11/11** |
+| xGC64 | 9/11 | 10/11 | 11/11 | 11/11 |
+
+The primary matched-step comparison the noise section asks for, at **525M**:
+xSH1 **30,038**, xSH2 **19,423** (0.65x the control), xSH4 **30,364**
+(1.01x the control). End of run, at 756M: xSH2 0.45x, xSH4 0.88x. **xSH2 is
+below the control at both points and at 10 of 11 evals; xSH4 is level with it
+at 525M, ahead of it mid-run and behind it at the end.** Neither arm
+reproduces xGC64, and there is no evidence of an optimum near 2 - if anything
+the ordering within this round is 4 >= 1 > 2, which is not a dose-response of
+any shape.
+
+### The noise floor, and why it eats the whole round
+
+`xSH1` was run as a control even though the ledger already carried the same
+configuration twice, because the noise section says the control is not
+optional. That decision is what produced the round's actual result.
+
+**Four runs of the SAME from-scratch configuration now exist.** Verified
+field-by-field from `run.json`, not by memory:
+
+* `xSH1` vs `xNS128`: **IDENTICAL** config dicts, no differing key at all.
+* `xSH1` vs `xGC32`: one differing key, `goal_cell` `None` vs `32.0`, which
+  is a documented no-op (`slot.goal_cell = args.goal_cell or slot.cell`,
+  both resolve to 32.0).
+* `xSH1` vs `xEP4`: one differing key, the `steps` budget (2e9 vs 8e8); the
+  first 800M steps are the same configuration and the evals land on the same
+  grid.
+* All four printed the same environment header:
+  `race: start geodesic 198380u, finish box [-14720.0, 7487.0, -1824.0] .. [-8064.0, 7488.0, -352.0]`.
+
+Order-only MEAN at matched steps:
+
+| step | xNS128 | xGC32 | xEP4 | **xSH1** | spread |
+|---|---|---|---|---|---|
+| 76M | 5,389 | 2,743 | 5,212 | 5,365 | 1.96x |
+| 152M | 7,841 | 8,480 | 7,907 | 8,918 | 1.14x |
+| 227M | 9,029 | 15,054 | 8,093 | 16,863 | 2.08x |
+| 303M | 15,289 | 15,613 | 13,658 | 17,320 | 1.27x |
+| 378M | 16,870 | 17,333 | 16,695 | 18,600 | 1.11x |
+| 454M | 17,290 | 16,850 | 14,235 | 23,080 | 1.62x |
+| **525M** | 17,747 | 17,534 | 17,643 | **30,038** | **1.71x** |
+| 605M | 17,946 | 16,108 | 16,686 | 29,720 | 1.85x |
+| 680M | 18,383 | 21,101 | 18,576 | 43,955 | 2.39x |
+| **756M** | 18,126 | 18,209 | 15,961 | **48,482** | **3.04x** |
+
+**Three of the four agree at 525M to 1.2%** (17,534 / 17,643 / 17,747) - which
+is where CLAUDE.md's "the level itself IS reproducible (0.4% at 525M)" came
+from, and it holds for three runs. **The fourth is 1.70x above all of them at
+525M and 2.66x above the tightest pair at 756M.** So the previously recorded
+"0.4% at 525M" is a property of the seeds that stayed in the low mode, not of
+the protocol. **The correct floor for a from-scratch cannonball hour is at
+least 1.7x at 525M and at least 3.0x at 750M, and it is not a smooth band.**
+
+### Why it is not smooth: the metric is a LADDER OF PHYSICAL GATES
+
+Reading the final eval's episodes rather than its mean explains the whole
+spread. Every arm's greedy episodes stop at one of a small number of places
+on the map, identifiable by the z they end at:
+
+| gate | end z | order-only u there | % route | of the 9 greedy episodes at the 756M eval |
+|---|---|---|---|---|
+| A | 5,300-6,700 | 15,104-18,048 | 6.5-7.8% | xEP4 **8**, xNS128 **8**, xGC32 **2** |
+| A' | 3,200-5,300 | 20,043-31,376 | 8.7-13.5% | xGC48 **9**, xSH2 **7**, xGC32 **5**, xNS128 **1** |
+| B | below 2,000 | 47,125-53,893 | 20.3-23.3% | **xSH1 9**, xSH4 **8**, xGC64 **8** |
+| (collapsed) | above 7,000 | 2,432-5,666 | 1.0-2.4% | xGC32 **2**, xSH2 **2**, xEP4 **1**, xSH4 **1**, xGC64 **1** |
+
+Closest-approach to the champion line is **0-10 u** for every episode at
+gates A, A' and B (23 u at worst among the collapsed ones), so none of it is
+off-route scoring, and `dives-below` is **0/99 on every arm in this round**. The episodes are greedy and a deterministic policy falls the
+same way every time, so 9 episodes of one seed are ~1 sample, not 9: MEAN
+tracks MAX inside a mode by construction.
+
+**So the one-hour corridor MEAN is, to a good approximation, "which gate did
+this seed clear", a small integer.** A control that clears gate B scores
+~48,000; a control that does not scores ~18,000. That is the 2.7x. It also
+means **"MEAN tracks MAX" is not the corroboration this ledger has been
+treating it as** - it is automatic within a mode, and it was the check that
+turned Round 18's xROUTE into a null and the check Round 20 used to call
+xGC64.
+
+### The correction this forces on Round 20 (appended, not edited)
+
+Round 20 called `--goal-cell 64` on: final-eval MEAN 47,787 = 2.19x its
+control's 18,209, leading at 10 of 10 evals after the first, MEAN tracking
+MAX. **`xSH1` - a plain, untreated control - posts final-eval MEAN 48,482,
+leads that same control xGC32 at 11 of 11 evals, and has MEAN tracking MAX
+even more tightly (48,482 / 49,112, 9 of 9 episodes at gate B).** xGC64 and
+xSH1 land on the same gate within 12%.
+
+**Every piece of evidence that was used to call xGC64 is reproduced by a run
+with no treatment in it.** Round 20's field measurements stand - the trap does
+survive coarsening, `d0` does halve, the visited-state ratio is 2.09, the
+champion line does go negative past ~50,000 u of arc, and those were all
+measured before renting. What does not stand is the training claim built on
+top: **"coarser trained BETTER" is inside the seed noise and must not be
+carried forward.** The practical consequence in that entry - do not coarsen
+the 47-map fleet's fields - is unchanged, and now rests on the field
+measurements alone, which is where it always belonged.
+
+### Diagnostics, none of which is allowed to decide anything
+
+| | xSH1 | xSH2 | xSH4 | (xGC32) | (xGC64) |
+|---|---|---|---|---|---|
+| `train/approx_kl` mean over the run | 0.0192 | 0.0152 | 0.0148 | 0.0174 | 0.0156 |
+| `train/approx_kl` last 100 iters | 0.0225 | 0.0146 | 0.0139 | 0.0200 | 0.0169 |
+| `train/approx_kl` max | 0.0318 | 0.0316 | 0.0772 | 0.0263 | 0.0622 |
+| `rollout/ep_len_mean` final | 1,407 | 972 | 1,304 | 1,041 | 1,368 |
+| `rollout/ep_rew_mean` final | 10.10 | 12.55 | 50.93 | 4.32 | 26.98 |
+| `race/win_rate` | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% |
+| reservoir min `d` (of `d0` 198,380) | 163,060 | 172,016 | 159,053 | 172,075 | (44,762, own units) |
+| steps/s | 276,752 | 290,407 | 303,972 | 273,782 | 278,257 |
+
+* **`approx_kl` does not rise with the coefficient - it FALLS** (0.0192 ->
+  0.0152 -> 0.0148). PPO normalises advantages per minibatch, so multiplying
+  the shaping term does not multiply the advantage; what it changes is the
+  shaping term's share of the reward against the unscaled `time_pen`,
+  `success_bonus` and intrinsic bonus. Nothing blew up at 4x; the single
+  0.0772 spike in xSH4 is one iteration and did not persist.
+* **`ep_rew_mean` is units, not evidence** (10.10 / 12.55 / 50.93): total
+  shaping over a full run is `100 * race_shaping`, so 100 / 200 / 400.
+* **Reservoir min-depth orders exactly like the frontier** (xSH4 159,053 <
+  xSH1 163,060 < xSH2 172,016), corroborating the ranking from an
+  independent quantity. Win rate was 0.00% for all three for the whole hour,
+  so the trivial-win trap never fired and these are safe to read.
+* `race/eval_progress` finals - comparable here because the field is shared -
+  were xSH1 46,354, xSH2 21,018, xSH4 40,805, the same ordering as corridor
+  progress. Far from the wall, the standing metric and the honest one agree.
+
+### The arithmetic of the treatment, computed before renting
+
+`--race-shaping` has exactly one functional use site in the trainer
+(`scale = 100.0 / _s.rf_d0 * args.race_shaping`), so `--race-shaping 1` is
+bit-identical to passing nothing, and the arm is one treatment. The reward is
+`r = delta * scale - time_pen * act_every` per decision, with the success
+bonus and intrinsic novelty bonus added UNSCALED.
+
+| config | `d0` | `scale` /u | break-even closure | total shaping | bonus / total shaping | v1601->v1680 charge |
+|---|---|---|---|---|---|---|
+| cell 32, shaping 1 (xSH1) | 198,380 | 5.041e-4 | 9.92 u/tick (992 u/s) | 100 | 0.500 | -4.24 |
+| cell 32, shaping 2 (xSH2) | 198,380 | 1.008e-3 | 4.96 u/tick (496 u/s) | 200 | 0.250 | -8.48 |
+| cell 32, shaping 4 (xSH4) | 198,380 | 2.016e-3 | 2.48 u/tick (248 u/s) | 400 | 0.125 | -16.95 |
+| cell 64, shaping 1 (xGC64) | 95,148 | 1.051e-3 | 4.76 u/tick (476 u/s) | 100 | 0.500 | -8.84 |
+
+(The break-even figure is per PHYSICS TICK - `time_pen` is charged per tick,
+`act_every * time_pen` per decision. Round 20's table quoted the same numbers
+labelled u/s; the ratio, which is what it was used for, is unaffected.)
+
+Two things this makes explicit and the round could not test:
+
+* **xSH2 is the right dose in the reachable window** - its scale is 0.959x of
+  xGC64's, and against xGC64's measured 2.09x effective ratio on visited
+  states it is a 0.957x dose. Whatever separates them, it is not 4%.
+* **xSH2 is NOT the same intervention over a whole run.** Because
+  `scale = 100/d0`, cell 64 keeps total shaping at 100 and holds the +50 bonus
+  at half the potential; `--race-shaping 2` raises total shaping to 200 and
+  drops the bonus to a quarter of it, `--race-shaping 4` to an eighth. **Higher
+  shaping is safer on the racing-versus-quitting axis** (break-even closure
+  falls from 992 to 248 u/s) **and worse on the finishing axis**, because the
+  terminal bonus shrinks against the potential and the v1601 barrier deepens
+  4x. None of that could bite here - 0 finishes in 297 episodes, and every arm
+  stopped at 20-23% of the route, nowhere near the 88% wall - but it is the
+  reason a coefficient found good early cannot be assumed good late.
+
+### Confirmed on every box before any conclusion was drawn
+
+Launched with `SCRATCH=1 bash tools/run_arm.sh <ARM> --race-shaping <K>` on
+branch `maskonly` @ `b48c95f`. `run.json` on each box, the ONLY differing
+field being `race_shaping`:
+
+| arm | race_shaping | goal_cell | lidar_cell | obs_reward | ckpt | map | n_steps | minibatches | epochs | respawn_margin | envs |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| xSH1 | **1.0** | null (=32) | 32.0 | False | absent | surf_src_cannonball | 128 | 16 | 4 | 10.0 | 2048 |
+| xSH2 | **2.0** | null (=32) | 32.0 | False | absent | surf_src_cannonball | 128 | 16 | 4 | 10.0 | 2048 |
+| xSH4 | **4.0** | null (=32) | 32.0 | False | absent | surf_src_cannonball | 128 | 16 | 4 | 10.0 | 2048 |
+
+**No box baked anything.** The cell-32 caches were shipped from the
+workstation (`occ_32`, `slabocc_32`, `sdf_32`, `goal_32`, `surfnz_32`,
+58 MB), md5-verified on all three boxes against local after the copy, and the
+`.bsp` mtime pinned to `1776021647154187400`; `grep -c` for bake lines in
+each `<ARM>_launch.txt` returned **0**. The decisive positive check is the
+trainer's own `race: start geodesic 198380u`, computed from the field it
+actually loaded and matching the local cell-32 field on all three. All three
+ran the full 800,587,776 steps.
+
+`maskonly` differs from Round 20's `goalcell` branch in `python/` by exactly
+one file, `python/surfgym/zones.py` (the origin-brush offset fix), which
+changes no zone on cannonball - confirmed by the identical finish box printed
+by every run in both rounds. The training code is otherwise the same, which is
+what makes xSH1 a valid replicate of xGC32.
+
+### How this was scored
+
+Scored with the **arclen** branch's `tools/eval_honesty.py` and its
+`surfgym.route.ArcProgress`, from a detached worktree at `b46433d` -
+`maskonly` has neither, and `--order-only 16` is mandatory. Validated twice
+before it was pointed at anything: it reproduced **xARC**'s published
+231,680 u corridor MAX with 9/9 finishes on `traj_4538499072`, and it
+reproduced **xGC32's and xGC64's entire published per-eval MEAN tables**
+(2,743 / 8,480 / ... / 18,209 and 7,130 / 17,229 / ... / 47,787) and their
+totals (27,174 / 13,614 and 53,893 / 29,866) to the unit.
+
+### What this licenses, and what it does not
+
+* **It does NOT license raising `--race-shaping` on cannonball.** 2x was worse
+  than the control and 4x was level with it, and both statements are inside a
+  noise floor that is larger than either difference.
+* **It does NOT license "the coefficient is what made cell 64 win"** - and it
+  does not license the opposite either, because the cell-64 win is itself no
+  longer established. The multi-map plan's per-map `d0`/monotonicity gate
+  stands on Round 20's FIELD measurements, which are unaffected.
+* **It DOES require that no from-scratch cannonball arm be called on a
+  single-seed 1-hour difference under ~3x again**, this round's own arms
+  included. Four identical configurations spanning 15,961-48,482 is the
+  measurement; the mechanism (one gate crossing, or not) says the quantity is
+  nearly binary, so averaging harder inside one run cannot fix it - more eval
+  episodes of a deterministic greedy policy are the same sample.
+* **The open question for the user, because it collides with a standing
+  rule:** this protocol cannot separate arms at the sizes it has been asked
+  to detect. The three ways out are (a) more than one seed per arm, which
+  "one paper, one run, one seed" forbids; (b) a readout that respects the
+  lattice - report WHICH gate and the step at which the seed cleared it,
+  rather than a mean over episodes; or (c) stop testing exploration-shaped
+  hypotheses from scratch and go back to the stuck checkpoint, where the
+  frontier is a fixed vertex and an arm either moves it or does not. **(b) is
+  free and would have flagged this round from its own data; it is the
+  recommendation.**
+
+
+## Folded from branch `scaling` (branch tip 2026-08-23, 12 sections)
+
+## Round 22 - how much parallelism does ONE policy pay for? (2026-08-23 21:46-23:16 UTC)
+
+**Question (user):** what hardware gives the most training throughput per dollar
+for ONE policy, and where does parallelism stop paying? For the ~161-map
+multi-map run, which needs one policy over a large batch. Hardware
+characterisation, not an ablation: 5-10 minute rungs, `ddp` branch code
+(this branch is `ddp` + the ops-tool fixes it predated), `tools/bench_scale.sh`
+(new - run_arm.sh's SCRATCH argument set verbatim, varying only `--envs`,
+`--n-steps` and the record cadence), cannonball, from scratch, 64x32 depth,
+no `--obs-reward`, `--timing`, median of the LAST HALF of each rung's
+iterations. Throughput = `envs * n_steps * act_every / iter_seconds`; under
+DDP `--envs` is the GLOBAL fleet, so that formula already gives the aggregate.
+Four boxes, ~$6.4 of GPU time, all destroyed, registry clean at 23:16 UTC.
+
+### The answer, in three lines
+
+**Buy 4x3090 boxes and run one rank per GPU at 32,768 envs/rank, T=32.**
+Best measured **$0.151 per 1e9 steps** - a 1.44x improvement on round 21's
+$0.217 champion, entirely from a cheaper box and a higher rung. **A single
+3090 is still cheaper per step ($0.129) but is capped at 0.36M steps/s and
+CANNOT be pushed past it**, so it cannot serve the multi-map run's
+one-policy-large-batch requirement at any envs setting. **DDP scaling has NOT
+turned over by 8 ranks** (81.3% at 8 ranks on 5090s, 84.0% at 4 ranks on
+3090s, 90.3% at 4 ranks on NVLink A100s), and what limits it is **CPU
+contention in the physics step, not the all-reduce**.
+
+### The boxes (all health-gated with `tools/gpu_health.py --all`)
+
+| tag | GPUs | CPU | cores eff | thr/GPU | host RAM | gpu_frac | $/h |
+|---|---|---|---|---|---|---|---|
+| **A** | 4x RTX 3090 24G | EPYC 7502 32c/64t | 42.7 | 10.7 | 251 G | 0.67 | 0.7067 |
+| **B** | 1x RTX 3090 24G | EPYC 7282 (quarter) | 8.0 | 8.0 | 126 G | 0.25 | 0.1683 |
+| **C** | 8x RTX 5090 32G | 2x EPYC 7B12, 256t | 256 | 32.0 | 472 G | 1.00 | 3.2010 |
+| **D** | 4x A100 SXM4 80G | EPYC 7713 | 61.4 (quota) | 15.4 | 2003 G | 0.50 | 4.9080 |
+
+A: 840 GB/s, 69-71 TFLOPS bf16, 290-316 W of 350. B: 842 GB/s, 71 TFLOPS,
+315 W of 330. C: 1,517-1,524 GB/s, 230-238 TFLOPS. D: 1,762-1,767 GB/s,
+239-270 TFLOPS at the 400 W cap; **NVLink NV12 all-to-all**, the only box in
+this or the previous round with working P2P.
+
+---
+
+## Part 1 - the parallelism ceiling on 4x3090
+
+### The envs ladder, 4 ranks, T=32, `--minibatches 16` (box A)
+
+| envs/rank | GLOBAL envs | **aggregate steps/s** | per rank | iter ms | VRAM/GPU | RSS/rank | update us/sample |
+|---|---|---|---|---|---|---|---|
+| 8,192 | 32,768 | 1,109,409 | 277,352 | 2,835.5 | 5.06 G | 5.32 G | 7.54 |
+| 16,384 | 65,536 | 1,208,896 | 302,224 | 5,204.3 | 8.29 G | 5.64 G | 6.61 |
+| **32,768** | **131,072** | **1,301,629** | **325,407** | 9,667.0 | 14.27 G | 6.05 G | **5.93** |
+| 65,536 | 262,144 | 1,220,259 | 305,065 | 20,623.3 | ~21.3 G | - | 6.49 |
+| 131,072 | 524,288 | **DIES** | - | - | - | - | - |
+
+**The ceiling is 32,768 envs per rank at T=32, and it is NOT the VRAM wall.**
+Throughput peaks there, falls 6.3% at 65,536, and the run dies at 131,072.
+
+**Which phase stops scaling first: the UPDATE.** Per-sample update cost falls
+7.54 -> 6.61 -> 5.93 us and then RISES to 6.49. The other two candidates do
+not bend:
+
+* `env` (the OpenMP C physics step) scales linearly - 329 -> 749 -> 1,527 ->
+  2,467 ms across an 8x range of envs, i.e. per-env cost flat to 6%. It stays
+  11-16% of the iteration throughout.
+* **`allreduce` is CONSTANT at 426-435 ms at every rung**, because it depends
+  only on the gradient size. Its share therefore FALLS 15.3% -> 8.2% -> 4.4%
+  -> 2.1% as envs grow. **Bigger ranks make comm cheaper, not dearer.**
+
+**And the update's turnover is a MINIBATCH-SIZE effect, not an envs effect.**
+`--minibatches` is a COUNT, so holding it at 16 doubles the minibatch every
+time envs double: at 65,536 envs/rank it is 131,072 samples. Rerun with
+`--minibatches 32`, putting the minibatch back to the 32,768-env value:
+
+| 4 x 65,536, T=32 | steps/s | update us/sample | allreduce ms |
+|---|---|---|---|
+| `--minibatches 16` | 1,220,259 | 6.49 | 426.6 |
+| `--minibatches 32` | **1,320,715** | **5.92** | 877.4 |
+
+The regression disappears completely and it becomes the best 3090 number
+measured. **It is not free**: the all-reduce count doubles with the optimizer
+step count (426 -> 877 ms), and `--minibatches` is part of the learning
+config CLAUDE.md says must not be "corrected" (T=32 with 16 minibatches is a
+4x update density that is *part of what works*). Report it as the mechanism,
+not as a recommended setting.
+
+### Where it actually dies, and the plan's VRAM table is 2x pessimistic
+
+**`b_img` is bfloat16, not float32.** The S3 split-obs change
+(`train_fast.py:1883-1884`) stores the depth half of the rollout buffer at
+the precision autocast already rounds it to, so the buffer is
+`(PRO+T) * N * FRAME * 2` bytes. Every VRAM prediction in
+`docs/multimap-ddp-plan.md` is therefore twice the truth. Measured, per rank,
+T=32: **5.06 / 8.29 / 14.27 / ~21.3 GB** at 8,192 / 16,384 / 32,768 / 65,536
+envs.
+
+At **131,072 envs/rank, T=32** the process reaches ~20-21 GB before the
+update runs, and it dies in three stages, all in the same log:
+
+1. `CUDA graph capture failed (OutOfMemoryError... Tried to allocate 2.00
+   GiB... 1.79 GiB is free) - eager fallback`
+2. `torch.compile failed (... Tried to allocate 4.00 GiB ...) - eager update`
+3. inductor autotune OOMs at 23.24 GiB in use, and every rank exits 1.
+
+**Retried at T=16, per the protocol, 131,072 envs/rank RUNS** - 23.55 GB of
+24.0, no graph or compile failure - and delivers **841,528 steps/s**, 35%
+BELOW the T=32 optimum. So the T=32 ceiling is bounded by VRAM, but the
+throughput ceiling is 65,536 and the optimum is 32,768; you never want the
+rung that VRAM forbids.
+
+Equal-buffer check (T*N = 1,048,576 samples/rank either way):
+
+| 4 ranks | steps/s |
+|---|---|
+| 32,768 envs, T=32 | 1,301,629 |
+| 65,536 envs, T=16 | 1,317,603 |
+
+Within 1.2%. **What the GPU cares about is the rollout buffer's SIZE, not how
+it is split between envs and rollout length** - which is convenient, because
+`--n-steps` is a real learning variable (round 21) and `--envs` is not.
+
+### The same ceiling on a 32 GB card and an 80 GB card
+
+**It is not the card.** Both bigger cards peak at the same 32,768 envs/rank:
+
+| 1 rank, T=32 | 32,768 envs | 65,536 envs | change | VRAM at 65,536 |
+|---|---|---|---|---|
+| RTX 3090 24G (box B) | 363,819 | 336,582 | **-7.5%** | 22.1 G of 24 |
+| RTX 5090 32G (box C) | 776,704 | 745,363 | **-4.0%** | 28.0 G of 32 |
+| A100 80G (box D) | 702,626 | 710,770 | +1.2% | 26.3 G of **80** |
+
+The A100 has 54 GB spare at 65,536 envs and gains 1.2%. **Nothing above
+~32,768 envs per rank is worth buying on any card**, and a card bought for
+its VRAM will not convert that VRAM into throughput on this workload.
+
+---
+
+## Part 2 - the cost table
+
+Each configuration at ITS OWN best envs setting, which is 32,768 per rank
+everywhere.
+
+| # | configuration | $/h | best steps/s | steps/hour | **$ per 1e9 steps** |
+|---|---|---|---|---|---|
+| 1 | **1x RTX 3090** (box B) | 0.1683 | 363,819 | 1.31e9 | **0.129** |
+| 2 | **4x RTX 3090** (box A) | 0.7067 | 1,301,629 | 4.69e9 | **0.151** |
+| 2b | 4x RTX 3090, `--minibatches 32` @ 65,536 | 0.7067 | 1,320,715 | 4.75e9 | 0.149 |
+| 3 | **8x RTX 5090** (box C) | 3.2010 | 5,050,843 | 18.18e9 | **0.176** |
+| 4 | **4x A100 SXM4 80G** (box D) | 4.9080 | 2,538,464 | 9.14e9 | **0.537** |
+| - | round 21 champion (4x3090 TR 3960X) | 0.8170 | 1,043,948 | 3.76e9 | 0.217 |
+
+Per-GPU figures for reference (each box's price divided by its GPU count, at
+the measured single-rank throughput): 3090 $0.129, 5090 $0.143, A100
+**$0.485**.
+
+**Round 21's $0.217 is beaten by 1.44x and NONE of it is a code change.** It
+is the same branch, one rung further up the envs ladder (32,768 vs 8,192,
+worth 1.17x) on a box that costs $0.177 per GPU-hour instead of $0.204
+(worth 1.15x), plus a healthier draw. **The $/h of the box remains the whole
+story** - round 21's "the ordering is the ordering of $/h" survives a second
+round and a second card generation.
+
+**The A100 is 3.6x the cost per step of a 3090**, and the H100 was not rented
+because that ratio settles it: at $8.5/h for 4x H100 PCIE, even at twice the
+A100's throughput it would land near $0.9 per 1e9. **Datacenter cards buy
+capability this workload does not need** - their VRAM converts to +1.2% (see
+Part 1), and the only real difference is NVLink, which is worth 6 points of
+DDP efficiency, not a different price class.
+
+### Where DDP scaling turns over, and what causes it
+
+**It does not turn over by 8 ranks.** All at 32,768 envs/rank, T=32, each
+against its OWN box's single-rank number:
+
+| box | ranks | aggregate steps/s | speedup | efficiency |
+|---|---|---|---|---|
+| A (4x3090) | 1 | 387,512 | 1.00x | 100% |
+| A | 2 | 726,966 | 1.88x | 93.8% |
+| A | **4** | 1,301,629 | **3.36x** | **84.0%** |
+| D (4xA100, NVLink) | 1 | 702,626 | 1.00x | 100% |
+| D | **4** | 2,538,464 | **3.61x** | **90.3%** |
+| C (8x5090) | 1 | 776,704 | 1.00x | 100% |
+| C | **8** | 5,050,843 | **6.50x** | **81.3%** |
+
+Round 21's 2.9-3.4x at 4 ranks reproduces (3.36x). **Going 4 -> 8 ranks costs
+about 3 points of efficiency on a box with 32 threads per GPU** - a slope,
+not a cliff, and 8 ranks of 5090 still deliver 5.05M steps/s from one process
+group.
+
+**The mechanism is CPU contention, not the interconnect.** Decomposing box
+A's 1 -> 4 rank penalty at 32,768 envs/rank (ms per iteration; `rollout_wall`
+contains `env`, and `allreduce` runs inside `update` under the step-15
+overlap, so the columns are not additive):
+
+| phase | 1 rank | 2 ranks | 4 ranks | 1 -> 4 delta | share of the loss |
+|---|---|---|---|---|---|
+| `env` (OpenMP physics) | 472.0 | 724.1 | 1,526.5 | **+1,054.5** | **68%** |
+| `rollout_wall` (incl. env) | 2,263.2 | 2,498.6 | 3,377.8 | +1,114.6 | 72% |
+| `update` (incl. overlapped comm) | 5,845.9 | 6,036.6 | 6,218.5 | +372.6 | 24% |
+| `allreduce` (measured, mostly hidden) | 0 | 232.9 | 428.3 | +428.3 | - |
+| **total** | **8,117.8** | **8,654.4** | **9,667.0** | **+1,549.2** | |
+
+Two independent confirmations that this reading is right:
+
+* **NVLink.** Box D's all-reduce is **27.9 ms** against box A's 428.3 - 15x
+  smaller - and its 4-rank efficiency is 90.3% against 84.0%. Deleting the
+  comm cost entirely buys **6 points**; the other **10 points are the CPU**.
+* **8 ranks on 256 threads.** Box C at 8 ranks has 32 threads per GPU (three
+  times box A's 10.7) and still loses only 18.7%, with `allreduce` at
+  345.9 ms of a 4,982.5 ms iteration (**6.9%**) and `env` up 350.0 -> 778.7 ms.
+
+**So the rank-count limit is set by `cores / ranks`, exactly as gate A of
+`docs/multimap-ddp-plan.md` predicted.** An 8-GPU box needs ~64 effective
+cores; box C's 256 is why 8 ranks work. A faster fabric is worth 6 points;
+more cores are worth 10.
+
+### Host RAM per rank - the multi-map constraint
+
+Measured RSS per rank, cannonball, goal field at cell 32:
+
+| envs/rank | 8,192 | 16,384 | 32,768 | 65,536 |
+|---|---|---|---|---|
+| RSS (box B, 1 rank) | 4.33 G | 4.79 G | 4.70 G | 4.74 G |
+| RSS (box A, 4 ranks) | 5.32 G | 5.64 G | 6.05 G | - |
+
+**The env count is very nearly free: ~7.5 KB per env** (57,344 extra envs
+cost 0.41 GB). Per-rank RAM is `~3 GB of process/torch/CUDA` + `the goal
+field, SDF and occupancy of the maps that rank holds` + `7.5 KB x envs`. The
+32,768-env optimum costs 0.25 GB of it.
+
+Headroom per rank on the boxes measured: **62.8 GB** (box A, 251 G / 4),
+**59.0 GB** (box C, 472 G / 8), 500 GB (box D), 126 GB (box B). Against the
+plan's 0.83 GB/rank of cell-48 goal fields for 47 maps sharded over 8, and
+~2.8 GB/rank scaling that to 161 maps, **no box in this class is RAM
+constrained, sharded or not** - 161 maps at cell 48 held UNSHARDED by every
+rank is ~22.6 GB/rank, which still fits box A's 62.8 GB. At cell 32 unsharded
+it would be ~75 GB/rank and would NOT fit; sharding or cell 48 fixes it, and
+the plan already requires both.
+
+---
+
+### The recommendation
+
+**For the 161-map run: 4x RTX 3090, one rank per GPU, 32,768 envs per rank,
+T=32, `--minibatches 16`, launched with `tools/ddp_launch.sh 4`.** 4.69e9
+steps/hour at $0.151 per 1e9. Filter offers on `cpu_cores_effective /
+num_gpus >= 8` (round 21) and prefer `gpu_frac == 1.0`; the price per
+GPU-hour is the only other thing that matters.
+
+**The tension the user named, resolved.** Four separate single 3090s are
+still cheaper per step - $0.129 against $0.151, a **1.17x** premium for DDP,
+down from round 21's 1.8x. But they train four SEPARATE policies, and Part 1
+closes the single-GPU escape hatch: **one 3090 tops out at 363,819 steps/s
+and no envs setting lifts it** (65,536 is 7.5% slower, 131,072 dies). One
+policy on one GPU is capped at 1.31e9 steps/hour, which spread over 161 maps
+is 8.1M steps per map per hour - about 1/500th of what one map needed to
+reach the current frontier. **The multi-map run needs the batch, the batch
+needs ranks, and 1.17x is a cheap price for it.** Take DDP.
+
+**Scale by adding ranks, not by growing them.** A rank stops improving at
+32,768 envs on every card tested; ranks are still 81% efficient at 8. If
+4.69e9 steps/hour is not enough, the next box is 8x5090 at 18.2e9 steps/hour
+for a 1.17x cost penalty ($0.176) - a fair trade when wall-clock is the
+binding constraint, which for a 161-map run it may well be.
+
+**Do not buy A100/H100 for this.** 3.6x the cost per step, and the 80 GB that
+justifies the price converts into +1.2% of throughput.
+
+---
+
+### Ops findings, and four things that cost time
+
+* **`torchrun` is not the only place OMP gets mis-sized - `nproc` is.** Box B
+  is a `gpu_frac` 0.25 slice with a **7.68-CPU cgroup quota**, but
+  `os.sched_getaffinity` returns the host's **32**, so `train_fast.py`'s own
+  `_default_omp_threads` (cores/2) asked for **16 threads on 7.68 CPUs**.
+  Measured at 8,192 envs, T=32: OMP 16 (the default) **280,673**, OMP 8
+  **341,697**, OMP 4 306,924 - the naive default costs **21.7%**, all of it
+  in `env` (487.1 -> 302.9 ms). Round 21 flagged this for `ddp_launch.sh` on
+  shared multi-GPU boxes; it applies to the SINGLE-GPU default path too, and
+  it is the difference between $0.157 and $0.129 per 1e9 on box B. **On any
+  box with `gpu_frac < 1`, read `/sys/fs/cgroup/cpu.max` and set
+  `OMP_NUM_THREADS` to about that number.** (Teaching `ddp_launch.sh` and
+  `_default_omp_threads` to read `cpu.max` instead of `nproc` would fix both
+  halves; not done here.)
+* **An 8x5090 box ran 8 ranks perfectly and could not run 4, 2, or any
+  subset.** Box C's 8-rank run is clean; **six** attempts at 4 and 2 ranks all
+  aborted within 30-50 s in the NCCL watchdog with a CUDA error - across
+  `NCCL_P2P_DISABLE=1`, `+NCCL_SHM_DISABLE=1`, `--ddp-overlap 0`, and both
+  NUMA halves (`CUDA_VISIBLE_DEVICES=0,1,2,3` and `4,5,6,7`). The first
+  attempt, with P2P left on auto, **hung** for 8 minutes at the first
+  collective instead. So this round has no measured 4x5090 row: the 4x5090
+  offers are literally half of this machine at exactly half the price
+  ($1.601), and a 4-rank number on it could not be obtained. **Machine
+  recorded known_good WITH the caveat** - it is a fine 8-rank box and a broken
+  4-rank one. If a 4x5090 row is needed, rent a 4-GPU offer directly and
+  expect to debug NCCL.
+* **There was exactly ONE 8x3090 offer in the whole market** (m148206,
+  $1.016/h, 72 cores, reliability 0.934) and it never came up: 22 minutes
+  after create it was still on `Verifying Checksum` of the image pull.
+  Destroyed, **not blacklisted** - a slow pull is not a defect (round 21).
+  The 8-rank question was answered on 5090s instead, which is the harder test
+  anyway: a 5090 rank finishes its compute ~2x faster, so the same gradient
+  all-reduce is a larger fraction of its iteration.
+* **Box-to-box seeding is not always possible, and the workstation uplink was
+  the pole.** With another agent's 9-box bake running, `scp` from here ran at
+  **~200 KB/s** and the 152 MB cache set took **14 minutes** on a $3.2/h box.
+  The recommended fix (`SEED_HOST`/`SEED_PORT`) then FAILED for the A100 box -
+  the 5090 box could not reach its direct SSH port at all (`connect ... timed
+  out` after 2m10s), so rented boxes are not mutually routable in general.
+  Pushing only the four files actually needed (`occ_32`, `slabocc_32`,
+  `sdf_32`, `goal_32` = 57 MB, against the 152 MB `*.npz` glob
+  `deploy_box.sh` sends) took under a minute; **md5 verified on arrival**, per
+  CLAUDE.md.
+* **`bench_scale.sh`'s VRAM sampler is not trustworthy on every rung** - it
+  reported 1,550 MiB for a rung a direct `nvidia-smi` read showed at
+  20,796-21,308 MiB. The peaks quoted above for that rung are the direct
+  reads. Also note every peak includes the inductor autotune spike, which is
+  larger when the card is otherwise empty: box A's 1-rank 32,768-env run
+  peaked at 22.2 GB where four ranks doing the same work per rank peaked at
+  14.3 GB each. **The steady-state requirement is the 4-rank number; the
+  1-rank number is the allocator helping itself to free memory.**
+
+
+## Folded from branch `goalbake` (branch tip 2026-08-24, 8 sections)
+
+## Round 22 (production, not an experiment): geodesic goal fields for the multi-map pool, and the per-map cell-size gate
+
+Baked the geodesic goal field at **two voxel sizes for every map** in the
+multi-map pool and gated the coarser cell per map. No training was run. Seven
+rented single-3090 boxes, ~1h45m wall clock, **4.9 GPU-hours** of bake.
+
+Artefacts (all under `runs/research/goalfields/`, gitignored, 886.9 MB):
+`manifest.json` (every number per map), `chosen_cells.json` (the gated cell
+per map - what a multi-map run actually consumes), `gate_table.md`,
+`rows/<map>.json`, and `<map>.goal_{32,48}.npz` for all 158 maps.
+Tools: `tools/bake_pool.py`, `tools/bake_box.sh`, `tools/bake_gather.py`.
+
+### The count that matters
+
+| stage | count |
+|---|---|
+| `class == "ready"` in `runs/research/map_survey.json` | 161 |
+| dropped by user decision (too large for a faithful cell on 24 GB) | -3 |
+| attempted | **158** |
+| baked at both cells, md5-verified home | **158** (0 failed, 0 corrupt) |
+| **of those, ZERO spawns can reach the finish** | **-48** |
+| **USABLE FIELD** | **110** |
+| ... safe at cell 48 (`coarse_ok`) | 89 |
+| ... must stay at cell 32 (`keep_ref`) | 21 |
+
+**110, not 161, is the real input to the multi-map run.** The three dropped
+maps are recorded in `manifest.json` under `dropped`, not silently omitted.
+
+### 48 of 158 maps are SILENT NULLS, and the bake is what found them
+
+On 48 maps **not one spawn point can reach the finish** in the baked field -
+at either cell. These are exactly the failure the plan predicted ("would
+train forever at 0% while dragging the aggregate metric down and looking
+like 'the agent does not generalise'"), and 30% of the surveyed-ready pool
+has it. `survey_maps.py` cannot see this: it parses entities, and every one
+of these maps has a spawn and an end zone. Only the geodesic field says
+whether one reaches the other.
+
+They also **hide inside the coarsening verdict**: with no reachable spawn,
+d0 IS the sentinel, so d0 and `reach_max` move together between cells and the
+pair looks like ordinary drift. `bake_gather.py` now counts and names them
+separately.
+
+Named in `manifest.json` under `no_reachable_spawn`. Includes
+`surf_src_sidistic` and `surf_src_cyberwave`.
+
+### The gate: cell 48 is safe on 89 of 110, and cannonball did NOT generalise
+
+Reference = cell 32, candidate = cell 48; accept the coarser cell iff
+`d0_cand/d0_ref >= 0.95` and `reach_max` agrees within 5%. Every ratio is in
+the manifest per map, so a different cut needs no re-bake.
+
+d0 ratio over the 110 usable maps: min **0.134**, p10 0.840, median
+**1.004**, p90 1.016, max 1.305.
+
+The plan recorded cell 48 as faithful on cannonball (+0.3% on d0). **That is
+a property of cannonball, not of cell 48**: 21 of 110 maps fail the gate, and
+ten of them tunnel outright.
+
+| map | d0 ratio | reach ratio |
+|---|---|---|
+| surf_texture | **0.134** | 0.325 |
+| surf_seasons | 0.144 | 0.139 |
+| surf_ph_nostalgija | 0.258 | 0.240 |
+| **surf_floatstation** | **0.263** | **0.996** |
+| **surf_floatstation_nosc** | **0.282** | **0.996** |
+| surf_enterprise | 0.299 | 0.290 |
+| surf_hard | 0.477 | 0.434 |
+| surf_quickfizz | 0.591 | 0.583 |
+| surf_excessus | 0.598 | 0.638 |
+| surf_od | 0.619 | 0.624 |
+
+**d0 was the right tell and `reach_max` alone would have shipped four
+tunnelled fields.** The floatstation pair is the clean case: `reach_max`
+agrees to 0.4% while d0 collapses to a quarter - the wavefront still ends up
+the same distance from the far corner of the map, but the route from the
+spawn has been short-circuited. `surf_hard`'s 0.477 reproduces cannonball's
+cell-64 signature (0.48) one cell coarser, so the failure mode is the same
+one arriving at different cells on different maps.
+
+Also seen, and a tunnel signature worth remembering: `surf_hell_ez` GAINS 24
+reachable spawns when the cell coarsens. Coarsening never adds real
+connectivity.
+
+### What this buys the multi-map run
+
+Field RAM at the **gated** cells: **3.69 GB total, 0.46 GB per rank over 8**,
+against 11.58 GB if every map kept its reference cell - a measured **3.14x**,
+close to the 3.3x the plan predicted from voxel counts. The RAM constraint in
+gate E is now removed with the gate applied rather than assumed. The chosen
+npz are 186 MB of the 887 MB gathered (both cells are kept so the cut can be
+revisited without re-baking).
+
+### Three maps have a COARSE reference, and that is labelled
+
+`surf_src_joutsenlaulu_b1`, `surf_src_utopia` and `surf_src_kairo_b2` could
+not be baked at cell 32 on a 24 GB card, so their gate is 48-vs-72 and their
+`ref_is_32` is **false** in the manifest. All three pass (d0 ratio 1.0035 /
+1.0012 / 1.0040), but a comparison against a coarser reference is weaker
+evidence and must not be pooled with the rest without saying so.
+
+**The measured cell-32 ceiling on a 3090 is ~700 Mvoxel - which is exactly
+`pick_cell`'s existing 700M budget.** Above it the BFS OOMs: it allocates
+several whole-grid tensors, and 1,064 Mvox asked for 7.93 GiB on top of
+13.9 GiB already held. `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` is
+worth setting regardless - it recovered 4-8 GiB of "reserved but unallocated"
+and was the difference between failure and success on `surf_src_cyberwave`
+(778 Mvox) - but it does not lift the ceiling far. **So `pick_cell`'s default
+IS the right reference cell, and forcing 32 above its budget does not fit.**
+
+### Bake cost is driven by BFS SWEEPS, not voxels - so shard on neither
+
+The relaxation runs to convergence, so cost tracks the map's *diameter in
+voxels*, not its volume. `surf_src_joutsenlaulu_b1` needed 4,288 sweeps
+(1,639 s at cell 48); `surf_src_ing` is a third of the voxels and took
+1,348 s; a 111 Mvox map took 125 s. Voxel-balanced shards therefore came out
+badly unbalanced in TIME - one box finished 21 maps in 8 minutes while
+another spent 40 on a single map and was killed by the per-map timeout.
+**A future bake should schedule on a work QUEUE, not a static shard.**
+`surf_src_kairo_b2` did hit the 40-minute per-map timeout at cell 32 and was
+skipped, then baked at the coarse reference in 608 s.
+
+Zero maps hit `_bfs_geodesic`'s `max_sweeps` cap, so no shipped field is
+non-converged.
+
+### One more thing worth knowing
+
+**`surf_src_cannonball` is not in this pool.** The survey classes it
+`zones_but_links` (14 forward teleports), so every gate number this project
+calibrated on its reference map describes a map the multi-map run will not
+train on.
+
+## Folded from branch `actevery` (branch tip 2026-08-24, 7 sections)
+
+## Round 22 - zAE3 vs zAE4: does `--act-every 4` still beat 3 on THROUGHPUT? (2026-08-24 02:05-02:21 UTC)
+
+**YES. 1.240x on today's from-scratch baseline, against Round 15's 1.22x.**
+The number reproduces, and the phase split says the mechanism is exactly the
+one claimed - only the physics-tick-bound phases grow, every per-decision
+phase costs the same per iteration in both arms.
+
+This is a THROUGHPUT measurement only. It does not rank the two on learning
+and cannot: see "what this does NOT say" below.
+
+### The headline
+
+| | zAE3 (`--act-every 3`) | zAE4 (`--act-every 4`) | ratio |
+|---|---|---|---|
+| physics ticks / iteration | 786,432 | 1,048,576 | 1.333x |
+| median `total` (last quarter) | 2,428.8 ms | 2,610.9 ms | 1.075x |
+| **fps (physics ticks/s)** | **323,794** | **401,615** | **1.2403x** |
+| iterations for 120M steps | 153 | 115 | |
+| end-to-end wall for 120M steps | 487.9 s | 331.1 s | 1.474x |
+
+The medians are over the **last quarter of iterations** of each run (39 and
+29 iterations); the last-30 medians agree to 0.02%, so the window does not
+matter. **Do not use the `fps` column in `progress.csv`**: it is cumulative
+from `t_start` (train_fast.py:3556) and both runs pay an identical ~80 s
+`torch.compile` before iteration 1, so it read 246,636 and 364,168 - 24% and
+9% low. The 1.474x end-to-end figure is inflated by that same fixed cost
+being amortised over 5-8 minutes instead of an hour; **1.240x is the number
+to carry**.
+
+### The full TIMING split
+
+Medians over the last quarter of each run, in ms per iteration, and the same
+numbers normalised per 1,000,000 physics ticks (which is the only way the two
+arms are comparable, since an iteration is 384 ticks at act_every 3 and 512
+at 4):
+
+| phase | zAE3 ms | zAE4 ms | abs x | zAE3 /1M tick | zAE4 /1M tick | per-tick x |
+|---|---|---|---|---|---|---|
+| `env` | 209.8 | 243.7 | 1.162 | 266.8 | 232.4 | 0.871 |
+| `update` | 1491.5 | 1488.0 | **0.998** | 1896.5 | 1419.1 | **0.748** |
+| `rollout_fwd` | 143.6 | 143.5 | **0.999** | 182.6 | 136.9 | **0.749** |
+| `lidar` | 125.8 | 140.4 | 1.116 | 160.0 | 133.9 | 0.837 |
+| `sync_copy` | 260.6 | 274.9 | 1.055 | 331.4 | 262.2 | 0.791 |
+| `reward_py` | 362.9 | 489.6 | **1.349** | 461.5 | 466.9 | **1.012** |
+| `vis_cpu` | 38.6 | 38.9 | 1.008 | 49.1 | 37.1 | 0.756 |
+| `gae` | 16.4 | 16.1 | 0.982 | 20.9 | 15.4 | 0.736 |
+| `rollout_wall` | 917.4 | 1102.8 | 1.202 | 1166.5 | 1051.7 | 0.902 |
+| **`total`** | **2428.8** | **2610.9** | **1.075** | **3088.4** | **2489.9** | **0.806** |
+
+Raw final lines, verbatim:
+
+    zAE3  TIMING iter=153 pool=2.4 rollout_fwd=143.7 sync_copy=263.8 env=203.4 reward_py=364.5 boot=1.2 book=6.5 respawn=24.8 vis_cpu=38.6 lidar=128.7 rollout_wall=914.0 gae=16.4 gae_gpu=15.6 update=1489.8 update_gpu=1489.8 mb_gpu=1483.5 ckpt=0.0 record=0.0 misc=0.8 total=2423.5
+    zAE4  TIMING iter=115 pool=2.4 rollout_fwd=143.3 sync_copy=274.7 env=243.7 reward_py=490.7 boot=1.6 book=8.7 respawn=34.0 vis_cpu=38.6 lidar=140.1 rollout_wall=1103.7 gae=15.7 gae_gpu=14.9 update=1487.4 update_gpu=1487.4 mb_gpu=1480.9 ckpt=0.0 record=0.0 misc=0.8 total=2610.0
+
+### The mechanism checks out, but the headline phase is `update`, not the render
+
+`--n-steps` is counted in DECISIONS, so an iteration is 128 decisions in
+both arms and 384 vs 512 physics ticks. Every phase therefore has to be
+either per-decision (flat in absolute ms, 3/4 = 0.750 per tick) or per-tick
+(4/3 = 1.333 in absolute ms, flat per tick). That is what the table shows:
+
+* **Per-decision, to three digits**: `update` 1491.5 -> 1488.0 (0.998
+  absolute, 0.748 per tick), `rollout_fwd` 143.6 -> 143.5 (0.999, 0.749),
+  `vis_cpu` 38.6 -> 38.9, `gae` 16.4 -> 16.1. These are exactly the 3/4
+  the arithmetic predicts, with no free parameters.
+* **Per-tick**: `reward_py` 362.9 -> 489.6, i.e. 1.349 absolute and **1.012
+  per tick** - flat, which is what `env` was expected to do.
+* The whole `total` delta is +182.1 ms, and `reward_py` (+126.7) plus `env`
+  (+33.9) plus the tick share of `sync_copy` (+14.3) and `respawn` (+8.4)
+  account for +183.3 of it. Nothing else moved.
+
+**The predicted mechanism is directionally right and quantitatively
+misplaced.** `rollout_fwd` and `lidar` do fall per tick, but they are 143.6
+and 125.8 ms of a 2,428.8 ms iteration - 11% between them. **61% of the
+iteration is `update`**, which is per-decision for exactly the same reason
+(the PPO buffer is 128 x 2048 DECISIONS regardless of `act_every`), and it
+is where the speedup actually comes from. The gain is "one policy update and
+one forward pass amortised over 4 physics ticks instead of 3", and the
+render is a minor term in it.
+
+Also worth knowing for anyone chasing throughput next: **the largest
+per-tick cost is not the C physics step, it is the python reward.** Fitting
+`ms = a*ticks + b*decisions` over the two arms gives `env` a = 0.265 ms/tick
+against `reward_py` a = 0.990 ms/tick. The per-tick base-reward bracket
+(train_fast.py:3258-3273, inside the inner tick loop) is the pole, at 3.7x
+`env`.
+
+### Two phases that do NOT read cleanly, and why that is not an anomaly
+
+`env` came out 0.871 per tick rather than flat, and `lidar` 0.837 rather
+than 0.750. Both are **state-dependent**: physics cost depends on what the
+agents are touching and the ray march depends on how far the geometry is
+from where they are. Within zAE3 alone, from the first quarter to the last,
+`lidar` went **73 -> 126 ms (1.72x)** and `env` **159 -> 210 ms (1.32x)**
+with the policy the only thing changing. The cross-arm gaps (12% and 16%)
+are far inside that. Two different from-scratch runs put their agents in
+different places, so those two phases cannot be read to better than tens of
+percent across arms - which is also a warning for any future perf arm that
+compares state-dependent phases between two *training* runs rather than two
+replays of one policy.
+
+### `gamma` is unchanged, and the horizon is identical - verified, not assumed
+
+`gamma` is per PHYSICS TICK and the trainer raises it itself:
+`g_eff = args.gamma ** KH` (train_fast.py:3455) with `KH = K * max(1, H)`
+(:1894), K = `act_every`. So 0.9995^3 = 0.998501 -> 667.0 decisions = 2,001
+ticks = **20.0 s**, and 0.9995^4 = 0.998001 -> 500.4 decisions = 2,002 ticks
+= **20.0 s**. No gamma adjustment was made or is needed, in line with the
+standing rule.
+
+### What this does NOT say
+
+**Neither arm is ranked on learning progress, and this run cannot rank
+them.** For the record, and as a liveness check only: both produced two
+greedy evals, and `race/eval_progress` at the ~76M mark was **5,222 (zAE3)
+and 5,348 (zAE4)** with 0.00% success in both, `ep_rew_mean` 0.35 and 0.80,
+`ep_len_mean` 692 and 718. Both are alive, neither is degrading, both are
+where a 120M-step scratch run should be - and 2.4% apart is meaningless
+against this project's measured seed-noise floor (four runs of one IDENTICAL
+config scored 17,208 / 17,414 / 20,227 / 46,354). A 120M-step arm cannot
+separate act_every 3 from 4 on progress; claiming it can would be wrong.
+
+Two further reasons the learning halves are not directly comparable even at
+a longer budget, both worth carrying into any future act-every arm:
+
+* **`--n-steps` is in decisions**, so T=128 is 384 ticks at act_every 3 and
+  512 at 4 - the GAE window grows by a third in game time.
+* **The stall detector does not scale with the decision rate.** `stall_eps`
+  is 32 u per CALL (rewards.py:735) and is not a CLI flag on this branch, so
+  at act_every 4 more single decisions clear it and fewer episodes are
+  stall-killed. That is a second, uncontrolled treatment on any act-every
+  comparison of learning.
+
+
+## Folded from branch `seqhead` (branch tip 2026-08-29, 18 sections)
+
+## Round 28 (2026-08-29): xMEM - strided frame history + action history, local 5090
+
+Branch `memarm` off `mmddp`. Design: `docs/research-plan-memory.md`. One arm,
+one seed, warm resume of `runs/sOBSR2/ckpt_latest.pt` (md5
+`1ba1fd2936af3ae1ad3608e3cd6b1e9e`, step 3,782,737,920) on
+`surf_src_cannonball`, `--steps 4.6e9` = **+817,889,280 steps**, which is the
+exact budget `xCTL` consumed. Ran 24m48s and exited on its own; the 75-minute
+deadline kill never fired. Nothing rented.
+
+Treatment, and nothing else: `--frame-stack 4` with the new
+`--stack-strides 5,10,15` (offsets 0/150/300/450 ms at act_every 3) plus the
+new `--act-hist 15` (the last 15 acted decisions as 90 scalars). Every other
+setting restored from the checkpoint unchanged, including `--obs-reward` and
+its known truncation-bootstrap bug and `--respawn-margin 10`.
+
+### The sF1 correction: what rounds 10-14 actually ran
+
+`docs/ideas-backlog.md` records frame stacking as "dead" on the strength of
+sF1. sF1 ran `--frame-stack 4` on the ladder `STACK_STRIDES = (1, 2, 4, 8)`,
+so its four frames were offsets **(0, 1, 2, 4) DECISIONS = 0/30/60/120 ms** at
+act_every 3. The whole history window was 120 ms and two of its three past
+frames sat 30-60 ms back. It was also from scratch, one seed, and died on the
+25k shelf - the regime the rounds 20-21 retraction says cannot be ranked.
+
+Measured here rather than argued. Per-pixel |delta| of the 64x32 depth image
+over one complete greedy episode of this checkpoint (1,696 decisions,
+`gate3_frames.npy`):
+
+| lag (decisions) | ms @ act_every 3 | median | mean | p90 | share > 1e-3 |
+|---|---|---|---|---|---|
+| 1 | 30 | 0.0144 | 0.0789 | 0.2135 | 60.9% |
+| 2 | 60 | 0.0016 | 0.0566 | 0.1008 | 50.9% |
+| 4 | 120 | 0.0144 | 0.0847 | 0.2103 | 58.8% |
+| 8 | 240 | 0.0144 | 0.1197 | 0.3948 | 64.5% |
+| **5** | **150** | 0.0204 | **0.1174** | **0.3936** | 71.2% |
+| **10** | **300** | 0.0202 | **0.1329** | **0.4769** | 66.2% |
+| **15** | **450** | 0.0300 | **0.1661** | **0.6405** | 75.1% |
+
+The old ladder's three past frames are **not even monotone in the lag** -
+offset 2 changes LESS than offset 1 (mean 0.057 vs 0.079, p90 0.101 vs 0.214)
+- so a stack of (0,1,2,4) is close to four copies of one picture with noise.
+The new ladder rises monotonically, 0.117 / 0.133 / 0.166 mean and 0.394 /
+0.477 / 0.641 at p90, i.e. **1.9x to 3.0x more change per past frame at p90**.
+sF1's null is therefore a null about a 120 ms window, not about history.
+
+### Validation gates
+
+1. **Tests.** 262 passed across `tests/python`, including the 28 new ones in
+   `tests/python/test_memarm.py` and the 25 existing frame-stack tests. (One
+   pre-existing unrelated failure,
+   `test_fleet_watchdog_ready.py::test_register_preserves_the_latched_ready_flag`,
+   an `a.ready_secs` attribute mmddp's watchdog does not have - untouched by
+   this work.)
+
+2. **Bit identity - PASSED BEHAVIOURALLY, NOT BYTE-FOR-BYTE, and the
+   difference is worth recording.** One greedy episode driven by the ORIGINAL
+   checkpoint, with the SEED checkpoint fed the same core state through its
+   own frame and action rings at every decision, 5090, fp32:
+
+   * **1,696 decisions compared, 0 argmax disagreements** - the two policies
+     took the same action at every decision of a complete episode.
+   * max |dlogit| **7.63e-6**, max |dvalue| **1.91e-6**, mean |dlogit| per
+     decision 1.52e-6, against logits of order 1e-2.
+   * **0 of 1,696 were byte-equal.** The zero-pad is exact in exact
+     arithmetic; it is not exact on the GPU, because a conv over 4 input
+     channels and a GEMM over 90 more (zero) columns are DIFFERENT
+     REDUCTIONS. Isolated on this card: the widened conv is bit-exact with
+     TF32 off and off by 5.5e-4 with TF32 on; the widened Linear is off by
+     ~1e-6 either way (cuBLAS picks a different split for K=523 vs K=613).
+     **Any future "start on the baseline curve" arm that widens a layer
+     should claim identical DECISIONS, not identical bits.**
+   * End to end, two 67M-step smokes on the same code differing only in the
+     checkpoint gave opening evals of `track 19,913u` (treated) vs
+     `20,093u` (untreated) - 0.9% apart over 9 episodes.
+
+3. **Frame deltas** - the table above.
+
+4. **Smoke.** No goal-field bake line (the launcher's map path is absolute
+   into the main checkout). `torch.compile` succeeded. Losses finite,
+   `approx_kl` 0.010-0.044. The treatment restored from the checkpoint cfg as
+   `frame_stack=4, stack_strides=5,10,15, act_hist=15`.
+
+   **Throughput cost 12.8%.** Two matched 67M-step smokes from the same
+   launcher, differencing consecutive iterations (last 12, so compile and
+   warm-up are excluded):
+
+   | | steps/s | spread |
+   |---|---|---|
+   | flags OFF | **724,863** | 717,626-734,149 |
+   | flags ON | **631,887** | 628,952-634,431 |
+
+   Ratio **0.872**. Almost all of it is the frame stack (4x the conv input
+   channels and a 4x wider image slice in `static_obs`); the act-hist block is
+   90 floats against the image's 8,192.
+
+### Result: NULL
+
+`race/eval_progress`, against `xCTL` - same card, same checkpoint, same
++817,889,280-step budget - read out of xCTL's own csv
+(`runs/research/live/xCTL.csv`) rather than the table in CLAUDE.md:
+
+| steps after resume | xCTL | xMEM |
+|---|---|---|
+| +0.8M (opening) | 24,307 | 19,912 |
+| +151.0M | 155,696 | - |
+| +250.9M | - | **161,117** |
+| +301.2M | 157,288 | - |
+| +451.4M | 137,972 | - |
+| +501.0M | - | **159,786** |
+| +601.6M | 151,012 | - |
+| +751.0M | - | **180,456** |
+| +751.8M | 174,159 | - |
+
+The two runs' cadences differ (xCTL evaluated every 150M, this arm every 250M
+- the `resume` preset's default, which the launch line did not override), but
+the LAST rows are 0.8M steps apart, i.e. matched: **180,456 vs 174,159,
++3.6%**. The measured seed-noise floor at this scale is 27%, so this is not an
+effect. xMEM's band (159,786-180,456) sits at the top of xCTL's
+(137,972-174,159) and is not decaying.
+
+**One caveat on that comparison, found rather than assumed:** xCTL was trained
+on an older trainer revision. The untreated smoke run here - same checkpoint,
+same eval seed, same step, mmddp code - opens at `track 20,093u` where xCTL's
+csv says 24,307. So the opening-eval difference is the CODE, not the
+treatment, and xCTL is a same-card same-budget control but not a same-binary
+one.
+
+**The honest metric, `tools/eval_honesty.py` semantics with the `--order-only
+16` rule, over all 4 evals / 36 greedy episodes:**
+
+| | xMEM | round 18's margin-10 controls |
+|---|---|---|
+| corridor MAX | **205,456 u (88.68%)** | 205,312-205,440 u |
+| past 205,440 u | **0 real** (1/36 at +16 u) | 0 / 333 |
+| finishes | **0 / 36** | 0 |
+| corridor MEAN | 138,564 u | - |
+| ends below the finish box | **19 / 36** | - |
+
+The single episode credited past 205,440 reached **205,456 u - sixteen units**,
+which is the arc-refinement resolution inside one 128 u segment; the
+vertex-snapping scorer credits it exactly 205,440. It is the wall, not a
+crossing. For scale, xMARGIN's real crossings reached 208,640 u.
+
+So the arm lands **exactly on the documented wall that four independent
+margin-10 mechanisms have now stopped at**, with 0 finishes. The rise in the
+eval band is the pattern CLAUDE.md warns about: the corridor MEAN went
+172,278 -> 169,711 -> 191,044 while the MAX was already pinned at 205,440 at
+the FIRST post-resume eval (+250.9M). That is **weak episodes disappearing,
+not frontier**. And 19 of 36 episodes end at z between -4,135 and -5,899
+against a finish box spanning z -1,824..-352, so `eval_progress` here is
+dive-flattered exactly as documented.
+
+`race/win_rate` was **0.00% on all 1,040 rows**, paired with reservoir
+min-depth 13,006-19,338 u (never below ~13k) - the margin-10 signature: the
+reservoir still cannot reach the wall, so the trivial-win trap never had the
+chance to fire. Training `ep_len_mean` median **2,701** (xCTL: 2,704), far
+above the 1,502.6 that would mean every episode was stall-killed, so eval
+episode lengths are readable.
+
+### Two things for whoever picks this up
+
+* **`--stack-strides` is a process-wide install, not an argument.** Its three
+  consumers - the rollout ring, the PPO update's gather, the eval helper's own
+  ring - fail only by disagreeing, and one installed value cannot disagree
+  with itself. Ring depth and prologue row count are DERIVED from
+  max(offsets); a ladder of 5,10,15 gives a 16-slot ring and 15 prologue rows,
+  and hardcoding 8 would have silently collapsed the 10- and 15-decision
+  reach-backs onto the 8-decision one.
+* **`tools/eval_honesty.py --order-only` does not exist on `mmddp`.** It and
+  `surfgym.route.ArcProgress` live on the arclen family only, and importing an
+  arc-reward implementation into a memory arm to run one scorer would be a
+  second treatment. The rule was reproduced verbatim out of
+  `git show arclen:python/surfgym/route.py` in a scratchpad scorer, verified
+  against `tools/eval_honesty.py`'s global-argmin output on the same files. It
+  matters: on this checkpoint's early-death episodes the global argmin credits
+  36,736 u where the ordered rule credits 23,3xx - **58% inflation**, the
+  failure CLAUDE.md warns about, reproduced. Whoever folds the branches should
+  hoist `--order-only` somewhere every arm can reach it.
+
+### Round 28 addendum (2026-08-29): Part B - xCTLS / xMEMS, the same treatment FROM SCRATCH
+
+Part A resumed a 3.78e9-step checkpoint whose memory inputs were zero-init by
+surgery, and was a null. Part B asks the other question: does memory change
+how the task is LEARNED, with the new inputs normally initialised and used
+from step 0. It also re-litigates sF1 directly, since sF1 was scratch.
+
+Protocol per `docs/research-plan-memory.md` Part B: the `scratch_ablate`
+preset of `tools/launch_local.ps1` (cannonball 64x32, NO --obs-reward,
+act_every 4, n-steps 128, epochs 4, minibatches 16, respawn-margin 10,
+--steps 3e9), control first, then the same preset plus `--frame-stack 4
+--stack-strides 5,10,15 --act-hist 15`. No surgery, no seed checkpoint: the
+new conv channels and the 90 act-hist columns get the same orthogonal init as
+everything else (verified in the smoke: conv.0.weight new-channel L2 4.93,
+pi.0.weight act-block L2 12.63, against Part A's exact zeros).
+
+At act_every 4 the strides are 200/400/600 ms of game time rather than Part
+A's 450 ms. Deliberate - strides are defined in DECISIONS, which is the
+network's native timebase, and from scratch there is no specific 0.45 s
+precursor to target.
+
+**Read the budgets before the numbers.** Neither run completed 3e9 steps and
+they did not get the same budget:
+
+| run | wall | steps reached | of 3e9 | how it ended |
+|---|---|---|---|---|
+| `xCTLS` (control) | 80m00s | **1,692,401,664** | 56.4% | 80-minute deadline kill, as specified |
+| `xMEMS` (treatment) | 19m12s | **253,755,392** | 8.5% | **terminated externally**, cause not established |
+
+`xMEMS` died at 18:03:12 with no traceback, no `done:` line, and nothing in
+the Windows Application or System event logs (so no CUDA OOM, no TDR, no
+fault). Its last row was healthy - `rew 2.96  len 1050  kl 0.0217`, fps still
+climbing. The user then called time on the experiment, so it was not
+relaunched. **The matched window is therefore 0-227.5M steps, 13% of the
+intended budget, and the pre-registered 525M matched point was never reached
+by the treatment.** Every comparison below is at a matched step; xCTLS rows
+past 227.5M are reported but not compared.
+
+Also relevant to every wall-clock number here: the box is the user's desktop
+and it was running the user's own GPU workload throughout (11-12 GB resident,
+45-84% utilisation, not ours). The same control config measured 1.41 s per
+iteration at 16:05 and 2.46 s at 16:15 with no config change.
+
+#### Convergence speed - the question actually asked
+
+Matched eval marks (the preset's 75M cadence). Corridor MAX/MEAN are the
+order-only-16 rule; `d%` is treatment minus control:
+
+| step | ordMAX ctl | ordMAX mem | d% | eval_prog ctl | eval_prog mem | d% | ep_len ctl | ep_len mem |
+|---|---|---|---|---|---|---|---|---|
+| 1,048,576 | 70 | 2,200 | +3043% | 8 | 979 | +12451% | 0.0 | 0.0 |
+| 76,546,048 | 5,600 | 5,026 | **-10.2%** | 5,221 | 4,056 | -22.3% | 642.0 | 490.6 |
+| 152,043,520 | 14,258 | 13,942 | **-2.2%** | 12,952 | 12,329 | -4.8% | 1024.8 | 954.3 |
+| 227,540,992 | 19,234 | 18,035 | **-6.2%** | 17,279 | 15,673 | -9.3% | 1085.4 | 1061.5 |
+
+The 1M row is a one-million-step policy and is noise, not a treatment effect;
+both runs are still flailing there (ordMEAN 37 vs 1,871 on a 231,680 u
+route).
+
+Corridor MEAN over the same marks: control 37 / 5,566 / 13,603 / 18,046,
+treatment 1,871 / 4,384 / 12,910 / 16,531.
+
+**Time-to-event (the convergence-speed number, reading rule 1).** Gate bands
+are the documented ladder (end z ~5,300-6,700 -> ~17k u, ~3,200-5,300 ->
+~26k, below 2,000 -> ~48k):
+
+| gate | xCTLS cleared at | xMEMS cleared at |
+|---|---|---|
+| 17k (end z < 6,700) | **152,043,520** | **152,043,520** - tie |
+| 26k (end z < 5,300) | **227,540,992** (min end z 4,612) | not by 227.5M (min end z 5,492); died before its next eval |
+| 48k (end z < 2,000) | **454,033,408** | never reached that step |
+
+So over the window where both ran, **the two runs clear the same gate at the
+same eval mark and the treatment is 2-10% behind on corridor MAX**. The
+seed-noise floor is 27%, so none of those gaps is an effect. The one gate
+where the control is genuinely ahead (26k at 227.5M) is a 3.5% miss on the
+end-z threshold by the treatment - inside the same floor - and the treatment
+was killed before the eval that would have settled it.
+
+#### What the control did after the treatment died (not a comparison)
+
+xCTLS ran on to 1.69e9. Corridor MAX by eval: 49,303 (454M) -> 68,065 (681M)
+-> 93,824 (832M) -> 101,451 (1.06e9) -> 106,279 (1.13e9) -> then flat,
+98,368-105,462 through 1.66e9. `race/eval_progress` plateaus the same way
+(86k-99k from 907M on). That is the plateau the user saw. It is 45.9% of the
+route at best, 0 finishes, 0 dives, so this scratch config on this map tops
+out around 100k u inside 1.7e9 steps - well past every band in the round
+20-21 gate ladder, which was built from ~750M-step runs.
+
+#### Reading rules 4 and 5
+
+* **Pace vs sF1.** sF1 - the run the backlog's "frame stacking: dead" rests
+  on - sat BELOW base pace on the 25k shelf. xMEMS tracks xCTLS to within
+  2-10% over 227M steps of matched training. **It does not reproduce sF1's
+  below-pace pattern.** Under corrected strides plus action history, stacking
+  does not visibly hurt; it also does not help.
+* **ep_len_mean** 1,061.5 (treatment) vs 1,085.4 (control) at the last
+  matched mark, -2.2%. Both are well under the 1,500-tick stall-kill ceiling
+  at act_every 4, so neither run is being universally stall-killed and eval
+  episode lengths are interpretable.
+* **Win rate 0.00% on every row of both runs**, paired with reservoir
+  min-depth at matched early steps: control 197,635 / 191,049, treatment
+  192,908 / 190,228 - the same, and enormous. A scratch policy is nowhere
+  near the goal, so the trivial-win trap is nowhere near firing.
+* **approx_kl** median 0.0191 (control) vs 0.0168 (treatment); finite losses
+  throughout both.
+* **fps cost 5-9%.** Measured with a dedicated matched pair
+  (`xFPSOFF`/`xFPSON`, 60M steps each, `--no-eval-at-start --record-every
+  1e9` so no eval intervals pollute the series), back to back under the same
+  background load, differencing consecutive iterations:
+
+  | | best-case steps/s | p10 | median |
+  |---|---|---|---|
+  | flags OFF | 499,854 | 481,974 | 425,562 |
+  | flags ON | 456,082 | 441,081 | 402,585 |
+  | ratio | **0.912** | 0.915 | 0.946 |
+
+  **A first measurement of this ratio said 63% and was wrong**, twice over:
+  the sampling window overlapped a 75M eval whose cost differs between the
+  configs, and the user's own GPU workload arrived between the two smokes.
+  Both are worth recording as measurement traps - on a shared desktop, a
+  throughput ratio needs the two configs measured under the same load, with
+  evals disabled, and the MINIMUM per-iteration time is the only estimator
+  contention cannot inflate.
+
+#### Verdict: NOT SEPARABLE AT ONE SEED
+
+Per the doc's pre-registered callable-outcomes rule, a POSITIVE needs the
+treatment ahead at the matched point AND outside the 27% floor at the end AND
+an earlier or higher gate; a NEGATIVE needs the mirror. The treatment is
+**behind by 2-10% on corridor MAX at every matched mark past the opening**,
+which is inside the floor, and it clears the 17k gate at the **same** eval
+mark. Neither condition is met.
+
+**On the user's question - does memory improve convergence speed - the answer
+over the 227M steps both runs shared is no, and it does not measurably slow
+it either.** The treatment costs 5-9% throughput, so per WALL-CLOCK hour it
+is slightly behind; per step it is within noise.
+
+Two limits on that, stated rather than squinted past. The matched window is
+13% of the intended budget because the treatment run died at 19 minutes, so
+this says nothing about whether the curves separate later - and the control's
+own curve was still climbing steeply at 227M (it tripled again by 832M).
+And n=1+1 against a 27% floor cannot resolve anything smaller than a large
+effect. What Part B does add to Part A: with the inputs normally initialised
+and used from step 0, memory still does not change the early learning curve,
+and the sF1 below-pace shelf did not reproduce.
+
+Artifacts: `runs/research/xCTLS/` (progress.csv, run.json, 23 traj files,
+ckpt_latest.pt, launch log) and `runs/research/xMEMS/` (progress.csv,
+run.json, 4 traj files, ckpt_latest.pt, launch log, plus the two scratch
+smokes and the two fps-measurement logs).
+
+#### Correction to Part B (appended 2026-08-29, per ledger hygiene)
+
+The Part B section above records xMEMS as "terminated externally, cause not
+established", and lists that in the budget table as the reason the run
+stopped at 253,755,392 steps. **The cause IS established: it was a
+deliberate, user-ordered early stop.** The user judged the training to have
+plateaued and ordered the run halted; the parent session killed trainer PID
+17480 at ~18:03. It was not a fault, not an OOM, and not an unexplained
+death - which is why the Windows Application and System logs were clean and
+why the last progress row was healthy. The agent running the arm did not
+issue that kill and did not yet know of the order when it wrote the section,
+so it recorded the observable facts and refused to guess; the guess it
+declined to make would have been wrong in the other direction.
+
+Nothing else in Part B changes. The truncated-budget framing stands exactly
+as written: the matched window is still 0-227.5M steps, the pre-registered
+525M point was still never reached, and every comparison in the section was
+already made at matched steps. The verdict - not separable at one seed -
+stands.
+
+One thing this does change is the LESSON. "A run died and we do not know
+why" is a reliability problem; "the run was stopped on purpose" is not. Do
+not carry a phantom instability for the frame-stack/act-hist path out of
+this round - there is no evidence of one, and both configs ran clean through
+every smoke and both long runs.
+
+### Round 28 addendum 2 (2026-08-29): were xMEMS's history channels actually informative?
+
+The obvious way for Part B's "not separable" to be an artefact is signal
+starvation: if a slow scratch policy's depth image barely changes, then its
+three history channels are copies of the current frame and the treatment was
+a no-op wearing 90 extra scalars. Gate 3 answered this for the STUCK
+CHECKPOINT at champion speeds; it had never been asked of the policy Part B
+actually compared. Asked now, on the GPU, with the xMEMS checkpoint itself
+(step 227,540,992), three greedy episodes through the same eval spawn pool
+train_fast gives its own eval core (map start entities, descent yaw, pitch
+-10): 787 decisions, all three episodes ending in `fail` at 898/1126/1122
+ticks.
+
+**The answer is no, and emphatically so - the deltas are about TWICE the
+stuck checkpoint's at every lag.** Same conventions and normalisation as
+gate 3, so the two tables are directly comparable:
+
+| lag (dec) | ms @ ae4 | median | mean | p90 | share > 1e-3 | | gate 3 mean | ms @ ae3 | ratio |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 40 | 0.0262 | 0.1035 | 0.3046 | 91.4% | | 0.0789 | 30 | 1.31x |
+| 2 | 80 | 0.0308 | 0.1006 | 0.2688 | 90.2% | | 0.0566 | 60 | 1.78x |
+| 4 | 160 | 0.0661 | 0.1658 | 0.5019 | 94.5% | | 0.0847 | 120 | 1.96x |
+| **5** | **200** | 0.0997 | **0.2128** | 0.6342 | 96.6% | | 0.1174 | 150 | 1.81x |
+| 8 | 320 | 0.1382 | 0.2575 | 0.7366 | 97.6% | | 0.1197 | 240 | 2.15x |
+| **10** | **400** | 0.1757 | **0.2938** | 0.8129 | 98.2% | | 0.1329 | 300 | 2.21x |
+| **15** | **600** | 0.2903 | **0.3758** | 0.9537 | 99.4% | | 0.1661 | 450 | 2.26x |
+
+Regimes: left = xMEMS scratch checkpoint, act_every 4, this run's own eval
+spawn; right = the stuck checkpoint at champion pace, act_every 3, gate 3.
+Bold rows are the configured strides. Note the xMEMS column is cleanly
+monotone in the lag, which the DEFAULT ladder was not (gate 3: offset 2
+changed less than offset 1).
+
+#### Degeneracy: essentially zero
+
+Distribution of the per-DECISION mean |delta| at each configured lag, rather
+than one arbitrary cutoff:
+
+| lag | p05 | p25 | median | p75 | p95 | share < 1e-3 | share < 1e-2 |
+|---|---|---|---|---|---|---|---|
+| 5 | 0.0729 | 0.1402 | 0.1817 | 0.2444 | 0.4542 | **0.00%** | **0.00%** |
+| 10 | 0.0684 | 0.1759 | 0.2644 | 0.3857 | 0.6588 | **0.13%** | **0.26%** |
+| 15 | 0.1625 | 0.2501 | 0.3430 | 0.4533 | 0.7247 | **0.00%** | **0.00%** |
+
+Taking the max over the three lags - i.e. asking how often the WHOLE stack
+was blank - gives **0.00% below 1e-3 and 0.00% below 1e-2 across all 742
+eligible decisions.** The only structurally blank history is the age clamp at
+an episode start, which is **45 of 787 decisions = 5.7%**, and that is by
+design: a policy on its first decisions of an episode has no past to see.
+
+#### Why: the agent is not slow, and it spins
+
+|v_xy| over those episodes: **median 1,699 u/s, p90 1,985, max 2,265, mean
+1,268** - roughly half champion pace, nowhere near stationary. And mean
+|delta| at lag 15 by speed bin: **<500 u/s 0.266 (n=212), 500-1500 u/s 0.598
+(n=44), >1500 u/s 0.404 (n=486)**. The slowest bin still moves the image a
+lot, which the speed axis alone cannot explain.
+
+Rotation is why. **|yaw change| over 15 decisions has median 83.6 degrees and
+p90 168.0 degrees.** Binned: rotation <5 deg gives mean |delta| 0.278
+(n=12), 5-30 deg gives 0.245 (n=89), >30 deg gives 0.396 (n=641).
+`corr(|delta|, |yaw change|) = 0.526` against `corr(|delta|, speed) = 0.255`
+- **view rotation dominates translation by 2x.** A scratch policy that is
+barely moving still sweeps the camera across the whole scene, and a depth
+image is wholesale different when the view turns.
+
+#### The real risk is the OPPOSITE one
+
+Per-decision spatial correlation between frame t and frame t-lag makes the
+point better than |delta| does:
+
+| lag | ms @ ae4 | xMEMS median r | p10 r | share r < 0.5 | | stuck ckpt median r |
+|---|---|---|---|---|---|---|
+| 1 | 40 | 0.835 | 0.500 | 10.1% | | 0.918 |
+| 5 | 200 | 0.575 | -0.097 | 42.9% | | 0.866 |
+| 10 | 400 | 0.307 | -0.393 | 62.5% | | 0.821 |
+| 15 | 600 | **0.191** | **-0.452** | **70.1%** | | 0.702 |
+
+At the deepest configured stride the "history" frame correlates **0.19** with
+the current one, is ANTI-correlated at the 10th percentile, and 70% of
+decisions have r < 0.5. That is not a memory of the current scene; it is
+close to an unrelated picture. sF1's failure was history frames too CLOSE
+to differ; on a spinning scratch policy the configured 5/10/15 ladder lands
+in the mirror failure - too far apart to be registerable against the current
+view.
+
+#### Conclusion
+
+**The history channels xMEMS was fed were informative, not degenerate, so
+Part B's "not separable at one seed" verdict does NOT acquire a
+signal-starvation caveat.** The treatment received about twice the
+frame-to-frame change the stuck checkpoint's did, at a strictly monotone
+ladder, with a blank-stack rate of zero.
+
+What it does acquire is a different and more useful caveat: **at act_every 4
+the 5/10/15 decision ladder is probably too LONG for a from-scratch policy**,
+because the network's own steering makes 600 ms of decisions a near-
+decorrelated view. The choice to keep strides defined in decisions - which
+stretched the window from Part A's 450 ms to 600 ms of game time - moved in
+exactly the wrong direction for this regime. If the memory question is
+revisited from scratch, the ladder is the parameter to move first, downward,
+and the correlation table above gives the target: r ~ 0.6-0.8 per step of the
+ladder puts it near lags 1-5 here, not 5-15.
+
+Artifacts alongside the run: `runs/research/xMEMS/gate3b_frames.npz` (787
+frames plus per-decision speed, yaw and episode id),
+`runs/research/xMEMS/gate3b_traj.jsonl` (the three probe episodes).
+`runs/research/xMEM/gate3_frames.npy` is gate 3's stuck-checkpoint episode,
+which the right-hand columns above are computed from.
+
+## Round 29 (2026-08-29): xSEQ10 - a DIRECT H=10 action head, no codebook
+
+Branch `seqhead` off `memarm`. Design: `docs/research-plan-memory.md` Part C.
+User request: predict 10 actions per deliberation DIRECTLY - no codebook, no
+decoder, just `H x sum(NVEC)` logits - executed with the standard act_every
+repeat. Those execution semantics are exactly what `--chunk` already
+implements with a K=64 codebook, and per the user that variant "overall was
+training bad". Part C swaps the parameterization and changes nothing else.
+
+Implementation: `--chunk 10 --codes 0` selects direct mode.
+`seq_head = Linear(hidden, 10 * 32)`, orthogonal 0.01 like `action_head`,
+reshaped `(B, 10, 32)`, each slice through the same HeadPacker pad/sample
+path as the flat head. One PPO sample, one V(s), one deliberation, NEUTRAL
+tail masking, CUDA-graph shapes, engine stream at 100/act_every Hz - all
+inherited verbatim. Flat and codebook modes stay byte-identical
+(`tests/python/test_seqhead.py`, 18 tests; 283 pass across the suite).
+
+### The entropy scaling, because it would have been a second treatment
+
+Log-prob is **SUMMED** over the 10 steps - PPO's ratio must cover the joint
+that pi emitted. Entropy is **MEANED**. Both existing modes apply `ent_coef`
+to the entropy of ONE sampled quantity: flat mode to a single decision's
+6-head sum, codebook mode to a single categorical over K codes. Codebook mode
+makes the same correction explicitly - its decoder entropy IS summed over H,
+and gets its own coefficient `--dec-ent 5e-4`, exactly 10x smaller than
+`--ent`. Summing here would have handed `--ent 0.005` a 10x larger bonus at
+H=10.
+
+Verified on the smoke rather than argued: direct opens at `entropy_loss`
+**-8.2349**, flat at **-8.2318**, against a uniform-init reference of
+**-8.2375** (sum of the six head entropies). Same scale. Summed, it would
+have opened near -82.
+
+### One deviation, recorded: --yaw-adaptive is no longer refused in DIRECT mode
+
+`--chunk` hard-refuses `--yaw-adaptive`. Design doc 3.5 gives the reason: a
+codebook/decoder is a FIXED table whose yaw bins were fitted in one ladder's
+space, so reinterpreting the bin changes what the table means. `seq_head` is
+not a table - it re-emits state-conditioned logits at every deliberation,
+exactly like `action_head`, which runs under `--yaw-adaptive` as a matter of
+course. Keeping the refusal would have forced the arm to drop a flag its
+control has, and `--yaw-adaptive` redefines what every steering action MEANS
+(42k vs 98k measured on identical weights), so THAT mismatch would have been
+the far larger confound. The guard is now codebook-only.
+
+### The historical codebook runs, and why "training bad" was confounded
+
+`xCHUNK` v1/v2/v3, local 5090, 2026-08-22, H=10 K=64 learnable decoder. All
+run artifacts are gone from disk; the ledger prose at
+`docs/research-results.md:2986-3028` is the only surviving evidence. v3
+reached 1.38e9 steps, code entropy collapsed 4.16 -> 0.61 (~2 effective
+behaviors), `eval_progress` plateaued ~1,250u, every episode terminated by
+the 15 s stall-kill. Verdict recorded then: "collapse is now reproduced in
+2/2 chunked scratch runs and is THE blocker for this architecture."
+
+**Three non-architectural confounds rode along with those runs**, found in
+the code rather than the ledger:
+
+* **`gamma` was left at the 0.995 DEFAULT.** With `KH = 30`,
+  `g_eff = 0.995**30 = 0.860` - an effective horizon of ~2.2 seconds on a map
+  that takes ~80 s to finish. Every serious race arm uses `--gamma 0.9995`.
+* **`maxvel 2000`** (vs 4000) and **`lidar-range 2000`** (vs 11500): the
+  `scratch_chunk` preset was far thinner than `scratch_ablate` and fell back
+  to trainer defaults on both.
+* **`--yaw-adaptive` OFF**, because `--chunk` refused it.
+
+xSEQ10 fixes all four (it inherits `scratch_ablate`): gamma 0.9995,
+`g_eff = 0.9995**40 = 0.9802` over a 40-tick deliberation, i.e. **the same
+20 s horizon in game time as the flat control**, maxvel 4000, lidar-range
+11500, yaw-adaptive on. So this arm is the first clean test of chunking on
+this project, and the historical verdict should be read as confounded.
+
+### Config
+
+`scratch_ablate` + `--chunk 10 --codes 0 --n-steps 13`, matched in GAME TIME
+to the control: 13 deliberations x 10 = **130 decisions vs flat's 128**, 520
+vs 512 ticks, 1,064,960 vs 1,048,576 steps per iteration (1.6% apart). Every
+non-chunk flag identical to xCTLS: act_every 4, lr 3e-4, ent 0.005, epochs 4,
+minibatches 16, margin 10, record-every 75e6, NO `--obs-reward`. Same
+absolute `--map` override into the main checkout as Part B (the preset's
+`$root\maps\...` is the documented worktree bake trap).
+
+### Throughput: the promise is real and it was measured
+
+Evals off, back to back, minimum per-iteration time (the Part B measurement
+lesson):
+
+| | steps/iter | per-iter s (min) | steps/s best | p10 | median |
+|---|---|---|---|---|---|
+| flat (xCTLS config) | 1,048,576 | 1.105 | **948,742** | 942,498 | 908,549 |
+| direct H=10 | 1,064,960 | 0.527 | **2,022,647** | 2,013,796 | 1,990,588 |
+| ratio | | | **2.13x** | 2.14x | 2.19x |
+
+10x fewer trunk forwards and lidar renders buys **2.13x end to end** - not
+10x, because the physics still runs every tick and the PPO update still runs
+over T*N samples. The whole 3e9-step budget finished in **29m15s**; xCTLS
+took its full 80-minute deadline kill to reach 1.69e9.
+
+### Result: a callable NEGATIVE on steps, and it survives the wall-clock axis
+
+Ordered corridor MAX (`--order-only 16` rule), matched marks:
+
+| ~steps | xCTLS | xSEQ10 | ratio | xCTLS wall | xSEQ10 wall |
+|---|---|---|---|---|---|
+| 1.0M | 70 | 2,145 | 30.6x | 17 s | 8 s |
+| 76.5M | 5,600 | 2,109 | 0.377 | 322 s | 53 s |
+| 152.0M | 14,258 | 1,987 | 0.139 | 552 s | 97 s |
+| 227.5M | 19,234 | 2,102 | 0.109 | 798 s | 143 s |
+| 303.0M | 30,208 | 2,304 | 0.076 | 985 s | 184 s |
+| 454.0M | 49,303 | 5,320 | 0.108 | 1,272 s | 269 s |
+| **529.5M** | **50,119** | **5,560** | **0.111** | 1,410 s | 312 s |
+| 907.0M | 97,546 | 13,802 | 0.141 | 2,186 s | 529 s |
+| 1,133.5M | **106,279** | 14,711 | 0.138 | 2,597 s | 661 s |
+| 1,662.0M | 98,368 | 14,535 | 0.148 | 4,599 s | 971 s |
+
+The 1M row is a one-million-step policy and is noise. Everywhere else the
+treatment sits at **0.08-0.15x the control**, and at the pre-registered 525M
+matched point it is **9.0x behind**. The seed-noise floor is 27%; this is an
+order of magnitude outside it.
+
+**Gate timings, both axes (reading rule 1):**
+
+| gate | xCTLS steps | xCTLS wall | xSEQ10 steps | xSEQ10 wall |
+|---|---|---|---|---|
+| 17k (end z < 6,700) | 152,043,520 | 552 s | 757,186,560 | **441 s** |
+| 26k (end z < 5,300) | 227,540,992 | 798 s | **never** (3e9 steps) | never |
+| 48k (end z < 2,000) | 454,033,408 | 1,272 s | **never** | never |
+
+**The one thing chunking wins is the first gate on wall-clock** - 441 s
+against 552 s, because 2.13x throughput more than covers being 5.0x later in
+steps. That is the honest version of "trains at pace with 10x fewer
+deliberations", and it holds only briefly: at t=600 s the two runs are level
+(14,167 vs 14,258). After that xSEQ10 **flatlines at ~14,900 for the last
+1.9e9 steps** - corridor MAX 14,543 at 1.06e9 and 14,909 at 2.95e9, min end z
+pinned at 6,644-6,653 for twenty consecutive evals - while the control climbs
+to 106,279.
+
+Wall-clock cross-section, what each run had achieved by time t:
+
+| t | xCTLS | xSEQ10 |
+|---|---|---|
+| 300 s | 70 | 5,320 |
+| 600 s | 14,258 | 14,167 |
+| 900 s | 19,234 | 14,660 |
+| 1,746 s | 68,065 | 14,909 (done) |
+| 4,599 s | 98,368 | 14,909 (done) |
+
+0 finishes and 0 dives in all 360 greedy episodes.
+
+### Why: the trust region, not code collapse
+
+The codebook's failure mode was code collapse. The direct head cannot
+collapse codes because it has none - and it fails anyway, through a different
+route that the diagnostics name precisely:
+
+| | xCTLS | xSEQ10 |
+|---|---|---|
+| `approx_kl` median | 0.0191 | **0.1531** |
+| `approx_kl` max | 0.0306 | **0.3269** |
+| `entropy_loss` start -> end | -8.232 -> -4.747 | -8.235 -> **-0.560** |
+| `ep_len_mean` median | 1,629 | 929 |
+| `value_loss` median | 0.0573 | 0.0477 |
+
+**`approx_kl` runs 8x the control's and peaks at 0.33.** PPO's ratio is taken
+over the JOINT probability of a 10-step sequence, so one update moves it
+roughly H times as far as a single decision's; `--clip 0.2` was calibrated
+for the latter. The policy leaves its trust region every iteration and drives
+entropy to **-0.560**, i.e. nearly deterministic, which is where a plateau at
+6.4% of the route comes from. The codebook arm reached the same destination
+(near-deterministic behavior) by collapsing to ~2 codes; this arm gets there
+by over-stepping. **Two different parameterizations, two different
+mechanisms, the same outcome - which is what makes this a result about
+chunking at H=10 under this optimizer rather than about codebooks.**
+
+Win rate 0.00% on every row of both runs, paired with reservoir min-depth:
+xCTLS descends 197,635 -> 100,163, xSEQ10 never leaves 190,354-192,908,
+consistent with never getting down the map. No trivial-win trap anywhere
+near firing. `ep_len_mean` 929 is above the 15 s stall-kill floor (1,500
+ticks at act_every 4 would be the pinned value), so unlike the historical
+xCHUNK runs this one is NOT being stall-killed every episode.
+
+### Verdict: NEGATIVE (callable)
+
+The doc's pre-registered rule needs, for a NEGATIVE, the treatment behind at
+the 525M matched point AND outside the 27% floor at the end AND a later or
+lower gate. All three: **0.111x at 525M**, **0.148x at the last common
+mark**, 17k gate **5.0x later in steps** and the 26k gate never reached in
+3e9 steps. This is not a "not separable" result.
+
+What the round establishes that the historical runs could not:
+
+* **The codebook was never the problem.** Remove it entirely, fix gamma,
+  maxvel, lidar-range and yaw-adaptive, match game time to a same-card
+  same-binary control, and H=10 chunking still lands at 6.4% of the route
+  against the control's 45.9%.
+* **The throughput promise is real** - 2.13x measured, and it does buy the
+  first gate ~20% sooner in wall-clock. It is simply not worth an order of
+  magnitude in sample efficiency.
+* **The mechanism to attack next is the trust region, not exploration.**
+  `approx_kl` at 8x the control with `--clip 0.2` unchanged is a concrete,
+  cheap thing to test: clip scaled per-step, a per-step ratio instead of a
+  joint one, or a smaller H. This arm does not test those, and nothing here
+  says H=2 or H=3 would fail.
+
+One-seed caveat stands: n=1+1 against a 27% floor. The gap here is 7-9x, so
+the verdict is safe, but the *size* of it is not a calibrated number.
+
+Artifacts in `runs/research/xSEQ10/`: progress.csv, run.json, 40
+`traj_*.jsonl`, ckpt_latest.pt, the launch log, the smoke log, and the two
+fps-measurement logs. The control is `runs/research/xCTLS/` from Round 28
+Part B.
+
+### Round 29 addendum (2026-08-29): xSEQ10PS, the per-step trust region - AND A NORMALIZATION DEFECT THAT INVALIDATES ITS VERDICT
+
+Part D of `docs/research-plan-memory.md`. Part C's diagnosis was that PPO's
+ratio covered the 10-step JOINT log-prob, so `--seq-ratio per-step` gives
+each step of the plan its own clipped ratio against the chunk's shared
+advantage. Branch `seqhead`, code in `9689ee6`.
+
+**How the run ended: a deliberate, user-ordered early stop.** The user judged
+the run "training clearly much worse" and the parent session killed trainer
+PID 48052 at ~20:42, at roughly 1.9e9 of the 3e9 budget (63%). It was not a
+fault, not an OOM, and not its 80-minute deadline - which never fired. The
+last eval is at 1,891,368,960 and the last csv row at 1,953,136,640.
+
+**Read the defect section before any of the numbers.**
+
+#### THE DEFECT: the policy gradient carried 9.85x its flat weight
+
+Part D's doc said, of the summed per-step surrogate, "the sum form does this
+naturally; verify, do not assume". Verified - and it does not.
+
+`pg = (max(-A*r_h, -A*clip(r_h)) * m).sum(-1).mean()` sums over the H steps
+and then means over ROWS. Per environment that matches the TERM COUNT (13
+rows x 10 = 130 terms against flat's 128 rows x 1), which is what the doc's
+parenthetical was reasoning about. But the divisor is rows, not terms:
+
+| | rows in a minibatch | decisions | weight per decision |
+|---|---|---|---|
+| xCTLS flat | 16,384 | 16,384 | 1 / 16,384 = 6.104e-05 |
+| xSEQ10PS per-step | 1,664 | 16,640 | 1 / 1,664 = 6.010e-04 |
+
+**Each decision entered the policy loss with 9.85x the weight flat PPO gives
+it.** `value_loss` and the meaned entropy stayed per-deliberation, so
+relative to the policy gradient this run effectively ran `--vf 0.5` at ~0.05
+and `--ent 0.005` at ~0.0005. The global `clip_grad_norm_(0.5)` renormalises
+the step SIZE but not the gradient DIRECTION, so the relative reweighting of
+the three loss terms survives it intact. That is a second treatment, and a
+large one.
+
+**Why the invariance test did not catch it.** At `--chunk 1` the per-step
+surrogate is bit-identical to flat (`torch.equal`, pinned) - because the
+discrepancy is EXACTLY a factor of H and vanishes at H=1. Worse, the test
+written to check this,
+`test_the_sum_form_matches_flat_gradient_scale_per_env_step`, asserts
+`per / flat == H` to 1e-5 and was labelled as verifying a match. H is the
+discrepancy, not the match. The assertion was right and the name was wrong,
+which is the more dangerous of the two failure modes.
+
+#### A correction to Round 29's stated mechanism
+
+Round 29 reported xSEQ10's `approx_kl` as "8x the control's" and built the
+whole Part D hypothesis on it. That compared xSEQ10's JOINT kl (a sum over
+10 steps) with flat's PER-DECISION kl. Like for like, per decision:
+
+| run | per-decision kl | joint kl |
+|---|---|---|
+| xCTLS (flat) | **0.0191** | - |
+| xSEQ10 (joint ratio) | **0.0153** | 0.1533 |
+| xSEQ10PS (per-step) | **0.0342** | 0.3330 |
+
+**xSEQ10 was never outside a flat-comparable trust region** - its
+per-decision kl was BELOW the control's. And the arm built to tame kl has
+2.2x xSEQ10's per-decision kl and 2.2x its joint kl. That is the signature of
+the 9.85x-overweighted policy gradient, not of a fixed trust region. The
+"trust region violated" mechanism claimed in the Round 29 section is
+**retracted**; what remains true there is the observation that a joint ratio
+cannot see one step blowing up while another compensates
+(`test_the_joint_ratio_hides_a_step_that_blows_up` constructs exactly that
+case), but no evidence in hand shows it actually happened.
+
+#### The numbers, reported but NOT verdict-bearing
+
+Ordered corridor MAX (`--order-only 16`), three-way at matched marks:
+
+| ~steps | xCTLS | xSEQ10 | xSEQ10PS |
+|---|---|---|---|
+| 76.5M | 5,600 | 2,109 | 2,048 |
+| 152.0M | 14,258 | 1,987 | 2,088 |
+| 303.0M | 30,208 | 2,304 | 2,060 |
+| 529.5M | 50,119 | 5,560 | 2,245 |
+| 907.0M | 97,546 | 13,802 | 5,264 |
+| 1,133.5M | **106,279** | 14,711 | 5,684 |
+| 1,662.0M | 98,368 | 14,535 | 5,671 |
+| 1,891.4M | - (killed 1.69e9) | 14,453 | **5,681** |
+
+Gates, both axes:
+
+| gate | xCTLS | xSEQ10 | xSEQ10PS |
+|---|---|---|---|
+| 17k (end z < 6,700) | 152.0M / 552 s | 757.2M / 441 s | **never** (min end z pinned 8,180-8,188) |
+| 26k | 227.5M / 798 s | never | never |
+| 48k | 454.0M / 1,272 s | never | never |
+
+xSEQ10PS plateaus at **5,684 u (2.45% of route)** from ~1.0e9 on, 0 finishes
+and 0 dives in 234 greedy episodes, and never clears the first gate at all.
+Entropy fell -8.230 to -1.881 (xSEQ10 reached -0.560, xCTLS ended at -4.747),
+`ep_len_mean` median 697, win rate 0.00% on every row with reservoir
+min-depth never leaving ~190k. Throughput retained: **2.64x over flat**
+(1,653,432 vs 626,074 steps/s, back to back, evals off, minimum
+per-iteration; the flat baseline reads lower than Part C's 948,742 because
+the box was under the user's own GPU load in this window - which is exactly
+why only the back-to-back ratio is quoted).
+
+#### Verdict: the arm is CONFOUNDED, and the pre-registered conclusions do not follow
+
+Part D pre-registered that an arm which fixed the mechanism but still lost
+badly would be decisive - it would mean the blocker is the 400 ms open-loop
+commitment rather than the optimizer, and would close the codebook path at
+H=10 as well. **That inference is not available here**, on two independent
+grounds:
+
+1. The arm did not run the intended algorithm. Its policy gradient was
+   9.85x-overweighted against its value and entropy terms, so it is not "flat
+   PPO over the expanded decisions" and its failure is not attributable to
+   the commitment length.
+2. The premise is gone anyway: xSEQ10's per-decision kl (0.0153) was already
+   inside flat's band, so there was no trust-region pathology for a per-step
+   ratio to fix.
+
+So: **no conclusion about commitment length, and the codebook path at H=10 is
+NOT closed by this round.** Part C's negative on xSEQ10 stands on its own
+evidence (0.08-0.15x the control at every matched mark, an order of magnitude
+outside the 27% floor) - only its stated *mechanism* is retracted.
+
+The one thing this arm does establish is that the entropy bonus matters here:
+the run with the effectively 10x-weaker entropy term collapsed further and
+plateaued lower than the one without it, which is consistent with, though not
+proof of, entropy starvation being part of what H=10 chunking suffers from.
+
+#### What the fix is, for whoever picks this up
+
+Divide the summed per-step surrogate by H (equivalently, mean over TERMS
+rather than rows): `(...).sum(-1).mean() / H`, or `(... * m).sum() /
+m.sum()`. The second form also handles a masked tail correctly and reduces to
+flat at H=1 exactly as the current one does. Rerun xSEQ10PS with that before
+any commitment-length or codebook conclusion is drawn. And rename the
+normalization test to say what it actually asserts.
+
+The decomposed-clip variant for the codebook - the code ratio clipped as one
+categorical plus per-step decoder ratios - remains its candidate fix, still
+pending, and now pending a corrected per-step run as well.
+
+### Round 29 addendum 2 (2026-08-29): xSEQ10PS2, the spec-compliant per-step rerun
+
+Part D2. `xSEQ10PS` ran a per-step surrogate that summed over H and meaned
+over ROWS, giving every decision 9.85x flat's policy-loss weight; xSEQ10PS2
+is that arm with the one corrected line - mean over live TERMS,
+`(x * m).sum() / m.sum().clamp(min=1)` - and nothing else changed. Code in
+`ee872d0`. It **completed the full 3e9 budget** in 30m17s (1,817 s,
+3,001,057,280 steps, avg 1,621,238 steps/s); the 80-minute deadline never
+fired.
+
+**The fix, measured before launch** rather than argued. Median magnitude of
+the policy term (`loss - 0.5*value_loss - 0.005*entropy_loss`) on matched
+smokes:
+
+| config | median policy term | vs flat |
+|---|---|---|
+| flat (xCTLSSMOKE) | 0.01798 | 1.00x |
+| per-step CONFOUNDED (xPSSMOKE) | 0.19416 | **10.8x** |
+| per-step CORRECTED (xPS2SMOKE) | 0.01196 | **0.67x** |
+
+That is the defect and its repair in one table, from real runs rather than
+algebra.
+
+#### 1. Did the fix work mechanically? YES, on every diagnostic
+
+Per-decision `approx_kl` (the like-for-like column; xSEQ10's joint kl divided
+by H is shown for it, since only the per-step arms log the per-decision form
+directly):
+
+| run | per-decision kl | joint kl | entropy_loss start -> end |
+|---|---|---|---|
+| xCTLS (flat) | **0.0191** | - | -8.232 -> **-4.747** |
+| xSEQ10 (joint ratio) | 0.0153 | 0.1533 | -8.235 -> **-0.560** |
+| xSEQ10PS (confounded) | 0.0342 | 0.3330 | -8.230 -> -1.881 |
+| **xSEQ10PS2 (corrected)** | **0.0263** | 0.2550 | -8.231 -> **-3.433** |
+
+`ep_len_mean` median 667; win rate 0.00% on every row, reservoir min-depth
+193,137-197,611 (never descends, consistent with never getting down the map);
+0 finishes and 0 dives in 360 greedy episodes.
+
+**The entropy-starvation hint gets a clean answer.** The three chunked arms
+ordered by effective entropy weight end in exactly that order: the
+10x-starved run at -1.881, the restored run at **-3.433**, and the joint-ratio
+run - which had the intended weight all along but a different pathology -
+at -0.560. xSEQ10PS2's trajectory is the closest any chunked arm gets to the
+flat control's -4.747. So the starvation was real in xSEQ10PS, and restoring
+the weight visibly changed the SHAPE of learning: xSEQ10PS2 never flatlined,
+and was still climbing at the end (11,136 -> 11,904 -> **14,263** over its
+last three evals) where xSEQ10 sat at ~14,900 for its final 1.9e9 steps.
+
+#### 2. Does chunking then compete? No - it lands exactly where xSEQ10 did
+
+Four-way, ordered corridor MAX (`--order-only 16`):
+
+| ~steps | xCTLS | xSEQ10 | xSEQ10PS (confounded) | **xSEQ10PS2** | PS2/SEQ10 |
+|---|---|---|---|---|---|
+| 76.7M | 5,600 | 2,109 | 2,048 | 2,048 | 0.971 |
+| 152.3M | 14,258 | 1,987 | 2,088 | 2,071 | 1.042 |
+| 303.5M | 30,208 | 2,304 | 2,060 | 2,091 | 0.908 |
+| 529.5M | 50,119 | 5,560 | 2,245 | 2,136 | 0.384 |
+| 908.4M | 97,546 | 13,802 | 5,264 | 4,855 | 0.352 |
+| 1,135.2M | **106,279** | 14,711 | 5,684 | 5,680 | 0.386 |
+| 1,664.5M | 98,368 | 14,535 | 5,671 | 5,673 | 0.390 |
+| 1,891.4M | - | 14,453 | 5,681 | 8,086 | 0.559 |
+| 2,269.4M | - | 14,894 | - | 9,409 | 0.632 |
+| 2,647.5M | - | 14,867 | - | 9,636 | 0.648 |
+| **2,949.9M** | - | **14,909** | - | **14,263** | **0.957** |
+
+Gates, both axes:
+
+| run | 17k gate | 26k | 48k |
+|---|---|---|---|
+| xCTLS | 152,043,520 / 552 s | 227.5M / 798 s | 454.0M / 1,272 s |
+| xSEQ10 | 757,186,560 / 441 s | never | never |
+| xSEQ10PS (confounded) | **never** | never | never |
+| xSEQ10PS2 | 1,966,981,120 / 1,219 s | never | never |
+
+**At the final common mark the two healthy-optimizer chunked arms are tied:
+14,263 vs 14,909, a 4.3% gap, far inside the 27% floor.** Both sit at ~6.2%
+of the route against the flat control's 45.9% - a 7x deficit. The corrected
+arm takes a different PATH there (slower through the middle, 0.32-0.42x
+xSEQ10 from 379M to 1.66e9, then accelerating) and clears the 17k gate much
+later on both axes, but arrives at the same place.
+
+#### Which reading branch: the FIRST one
+
+Part D2 pre-registered that landing at xSEQ10's level with healthy
+diagnostics would mean two independent healthy-optimizer parameterizations
+agree, making the commitment-length conclusion available properly. That is
+where it landed.
+
+**So, properly this time:**
+
+* **The optimizer was never the blocker.** A joint ratio and a per-step
+  ratio - different clipping granularity, different entropy trajectories
+  (-0.560 vs -3.433), different learning-curve shapes - converge on the same
+  ~6% of route. Neither is in trust-region trouble on a per-decision basis
+  (0.0153 and 0.0263 against flat's 0.0191).
+* **The blocker is the 400 ms open-loop commitment and the credit it
+  shares.** Ten decisions emitted from one observation, scored against one
+  advantage, is what both parameterizations have in common and is what caps
+  them.
+* **The H=10 codebook path is closed by implication.** A codebook is a
+  MORE constrained parameterization of the same commitment - a mixture over
+  64 fixed sequences where the direct head has 10 free distributions - so a
+  fix to its clipping cannot beat the unconstrained head, which is already at
+  6%. The decomposed-clip idea (code ratio as one categorical plus per-step
+  decoder ratios) should not be run at H=10.
+* **The lever is H.** Nothing here tests H=2 or H=3, where the commitment is
+  80-120 ms and closer to the 150-450 ms band round 28 measured as the
+  timescale of real frame change. That is the arm to run if chunking is
+  revisited.
+
+Two honest caveats. xSEQ10PS2 was **still rising** at 3e9, so "the level" is
+its 3e9 level, not an asymptote - a longer run could separate the two chunked
+arms, though it would have to climb 7x to reach the control. And this is
+n=1 per configuration against a 27% floor; the 4.3% tie is well inside it,
+but so would be a real difference of that size.
+
+Throughput unchanged by the fix (it alters a reduction, not the work):
+**2.64x over flat** back to back, and the run's own average was 1,621,238
+steps/s against xSEQ10's 1,719,288. The whole 3e9 budget took 30 minutes
+where the flat control needed its full 80-minute deadline to reach 1.69e9 -
+chunking's throughput promise remains real and remains insufficient.
+
+Artifacts in `runs/research/xSEQ10PS2/`: progress.csv, run.json, 40
+`traj_*.jsonl`, ckpt_latest.pt, the launch log and the smoke log.
+
+## Folded from branch `jointmask` (branch tip 2026-09-11, 1 sections)
+
+## Round 38, arm `jtCPM` - the SURFABILITY MASK as the joint run's second channel, against `jtCP`'s potential (local 5090, from scratch, 2026-09-11, $0)
+
+**One well-posed variable: WHICH SECOND CHANNEL.** `--surf-mask` and
+`--obs-potential` are a hard mutual exclusion (`check_vision_exclusive`,
+`GpuLidar.__init__`) and both give `in_ch = 2`, so the two joint runs differ
+in the content of channel 1 and in nothing else.
+
+
+## Folded from branch `chan3` (branch tip 2026-09-11, 10 sections)
+
+## Round 40, `chan3` - depth + surfability mask + goal potential as THREE image channels: the exclusion was half methodology and half a missing output plane, and the arm that was to read it was cancelled at 35% (local 5090, 2026-09-11, $0)
+
+User request: "Add 3rd channel, what's the problem." Rounds 38-39 had just
+been forced to choose between the two second channels - `jtCP` ran the race
+potential, `jtCPM` the surfability mask - and the two came out **split**: the
+mask wins cannonball on wall-clock and loses petrus by a whole gate. So the
+obvious question is whether a policy can have both. **Run directory
+`C:\RL_Surf_c3\runs\jtCP3`, branch `chan3`.**
+
+### Why the two could not be combined, and which half of that was real
+
+`train_fast.check_vision_exclusive` refused any two of
+`--surf-mask / --pinhole / --frame-stack / --normals / --obs-potential`
+together. Its own docstring gives the reason - combining them "confounds the
+read and needs kernels/gathers nobody has written" - and that is **two
+different objections wearing one coat**:
+
+1. **A METHODOLOGY guard.** One vision experiment at a time, so a result can
+   be attributed. Nothing technical; the user overrode it for this one pair.
+2. **A REAL IMPLEMENTATION GAP, and a nastier one than it looks.**
+   `GpuLidar.channels` was computed in four separate places (1 or 2 for
+   surf_mask, 4 for normals, 2 for potential, each assignment overwriting the
+   last), and `GpuLidar.render`'s norm/logabs post-process wrote
+   `out[..., 1]` - **the same slot the mask occupies**. The two could not
+   have coexisted even with the guard removed, and the failure would have
+   been silent: under `--obs-potential norm` the per-frame standardisation
+   would have been computed over, and written back onto, the |n_z| plane,
+   handing the policy a normalised MASK where it expected a potential and a
+   destroyed mask where it expected surfability. No shape would have changed
+   and no error would have fired.
+
+### The layout, which is now one function and no literals
+
+`surfgym.vision.channel_layout()` (with `CH_DEPTH`, `CH_MASK`, `CH_NORMALS`,
+`CH_POT_ALONE`, `CH_POT_WITH_MASK`) is the single place that says which
+quantity sits at which index:
+
+| flags | ch | layout |
+|---|---|---|
+| none | 1 | (depth) |
+| `--surf-mask 1` | 2 | (depth, nz) |
+| `--surf-mask 2` | 1 | (nz) - the mask ALONE, no depth |
+| `--obs-potential` | 2 | (depth, potential) |
+| **`--surf-mask 1` + `--obs-potential`** | **3** | **(depth, nz, potential)** |
+| `--normals` | 4 | (depth, nx, ny, nz) |
+
+**Every SINGLE-FLAG layout keeps the index it has always had.** That is why
+the potential moves to channel 2 only when the mask is also on, rather than
+taking a fixed slot of its own: `conv[0]` is `(16, in_ch, 5, 5)` and every
+checkpoint trained before this must stay loadable AND bit-identical, so
+neither one-extra-plane layout is allowed to shift by one.
+
+Carried through: `_march_kernel_pot` gained an `NZ` constexpr (the nz
+kernel's tail, term for term, out of the same voxel index the march already
+derives) plus `CHAN`/`CH_NZ`/`CH_POT`, so at `NZ=False, CHAN=2, CH_POT=1` it
+generates the 2-channel kernel it always did; the torch fallback stacks the
+same third plane; `render()`'s post-process reads and writes the POTENTIAL
+plane by name; `Policy(in_ch=...)` and every rollout buffer follow
+`lidar.channels` as before; `run.json` records the resolved `img_channels`
+**only for the 3-channel layout**, so every 1- and 2-channel config dump
+stays byte-identical; `record_ckpt.py` cross-checks it against the layout it
+rebuilt; `tools/demo/render_channels.py` and `tools/render_pov.py` index by
+name, so a chan3 run is fully visualisable (the POV draws all three panels,
+pixel-aligned, filled in from `run.json` - verified on this arm's own
+trajectories, 512x1152 = three panels).
+
+### What was relaxed, and what still refuses
+
+Relaxed: **`--surf-mask 1` + `--obs-potential`, and nothing else.** Still
+refused, with a test that walks all nine other pairs plus two trios:
+mask+pinhole, mask+frame-stack, mask+normals, pinhole+frame-stack,
+pinhole+normals, frame-stack+normals, pinhole+potential,
+frame-stack+potential, normals+potential. Also refused, and this one is new:
+**`--surf-mask 2` + `--obs-potential`** - `--surf-mask 2` is the nz mask
+ALONE with no depth channel, so there is no depth image for the potential to
+ride next to.
+
+Resume safety needed no new code, and that is worth stating because it was
+the thing most likely to need it: **the two existing guards COMPOSE.** Every
+way of reaching a different `in_ch` from a checkpoint changes `--surf-mask`
+or `--obs-potential` against its recorded value, and whichever one moved
+raises; absent flags are restored from the config, so a plain resume of a
+3-channel run rebuilds the 3-channel image by itself. Tested in both
+directions (3 -> 2 and 2 -> 3).
+
+### The bit-identity evidence
+
+`tests/python/test_chan3.py`, **21 tests**, all passing; the three
+neighbouring vision suites (39 tests, `test_obs_potential` / `test_surfmask`
+/ `test_lidar_march`) and nine vision-adjacent suites (146 tests) pass
+unchanged.
+
+The load-bearing one is
+`test_three_planes_are_exactly_the_single_flag_renders`: on one synthetic
+scene it builds four lidars - depth only, mask only, potential only, and
+both - and asserts
+
+    both[..., 0] == depth_render            (torch.equal, not allclose)
+    both[..., 1] == mask_render[..., 1]
+    both[..., 2] == potential_render[..., 1]
+
+plane for plane, **in all four potential modes**, with the scene checked
+non-degenerate (both extra planes carry real structure). So with only
+`--surf-mask` the output is byte-identical to before this change, with only
+`--obs-potential` likewise, and no index moved.
+
+Also pinned: the truth table and its refusals; that norm standardises the
+POTENTIAL plane and is **unmoved by the mask grid** (re-baking the mask to
+something wild changes plane 1 and leaves plane 2 bit-identical - the direct
+test for the bug described above); channel-fastest memory layout at 3 (the
+free restride `forward_split` depends on); `--obs-potential-curtain`
+composing with the mask in all four modes; the trainer end to end (`in_ch 3`,
+`run.json` round-trip, `record_ckpt.py` mirror, resume restore); and the
+channel-count refusals.
+
+**Triton == the torch fallback**, the same guarantee `test_obs_potential.py`
+holds for the 2-channel kernel, now on the `NZ=True` specialisation: on a
+mixed scene the depth plane is **bit-exact against the shipped depth-only
+kernel** and the mask plane **bit-exact against the shipped nz kernel**, with
+the potential plane inside `test_obs_potential`'s own cross-path tolerance.
+That is what makes the constexpr - rather than a fourth copy of the march -
+safe to have used.
+
+### Incidental, and it was blocking everyone
+
+Round 37 added `dip_diag` to the trainer's config without a mention in
+`tools/record_ckpt.py`, so `audit_cfg` **refused to record every checkpoint
+trained on this branch since** ("this checkpoint sets dip_diag=True but
+record_ckpt.py never mentions it"). Found by the chan3 trainer smoke. It is
+logging-only - no reward term, no RNG draw, no observation column - and is
+now in `TRAIN_ONLY` with that reason.
+
+Also documented after hitting it: `tools/render_pov.py` **without an explicit
+`--map` resolves the trajectory header's map name against its own repo
+root**, so from a worktree it re-bakes the goal field, the slab occupancy and
+the surfability grid and re-signs the worktree's `zones.json`. And, per the
+`jointmask` agent's warning, the **surfnz cache signature covers
+`viewer/assets/<map>.mesh.json` resolved through the WORKTREE root**, so an
+absolute main-checkout `--maps` does NOT protect that one cache. Both map
+meshes were restamped to the cached signatures before launch (size-checked,
+`surfnz_32` verified to hit on both maps) and **no bake line appeared** -
+`jtCP3`'s first step is at 2,097,152, exactly like `jtCP` and `jtCPM`.
+
+### The arm `jtCP3`: joint cannonball + petrus, three channels - CANCELLED AT 35%
+
+    MULTIMAP=1 \
+    MAPS=C:/RL_Surf/maps/surf_src_cannonball.bsp,C:/RL_Surf/maps/surf_petrus_lite.bsp \
+    GOAL_CELLS=32,32 ENVS=4096 BUDGET_MM=1.3e9 RECORD_EVERY_MM=250e6 EVAL_EPS_MM=9 \
+    bash tools/run_arm.sh jtCP3 --n-steps 128 --ep-ticks 12000 --keys-hold \
+        --obs-potential norm --obs-potential-curtain --surf-mask 1 --seed 0
+
+`jtCP`'s line with `--surf-mask 1` added, and the produced `run.json`
+confirms exactly that and nothing else:
+
+* **vs `jtCP`** (depth+potential): `surf_mask 0 -> 1` and the new
+  `img_channels: 3`. Nothing else, including `obs_potential_d0`
+  `{cannonball: 198379.84375, petrus_lite: 35636.65625}` - each map's own
+  start geodesic, identical to `jtCP`'s to the digit.
+* **vs `jtCPM`** (depth+mask): `obs_potential "norm"`,
+  `obs_potential_curtain 1`, `obs_potential_d0`, `img_channels: 3`.
+
+Both maps printed `-> in_ch 3`. **The run was stopped by the user at
+452,984,832 of 1,300,234,240 steps (34.8%, 226.5M per map)** to free the
+machine for an overnight petrus programme; a follow-up arm at double lidar
+resolution (`jtCP3HR`, 128x64) was cancelled before launch by the same
+instruction. Everything `jtCP3` produced is kept. (For whoever picks the
+resolution question up: the plain trunk's `AdaptiveAvgPool2d((4, 8))` was
+verified to absorb a 128x64 image with `in_ch 3` - identical parameter count,
+identical `conv -> (N, 512)` - so nothing downstream of the trunk changes.)
+
+### THROUGHPUT, which is the number this arm produced regardless of frontier
+
+Cumulative steps/s at MATCHED total steps (all three arms, same card, same
+`--envs 4096`, everything else identical):
+
+| total steps | `jtCP` 2ch (depth+pot) | `jtCPM` 2ch (depth+mask) | `jtCP3` 3ch |
+|---|---|---|---|
+| 100M | 289,025 | 505,351 | 325,877 |
+| 200M | 378,563 | 547,404 | 418,446 |
+| 300M | 405,549 | 567,868 | 460,667 |
+| 400M | 429,810 | 582,749 | 490,300 |
+| **446.7M** | **436,100** | **592,388** | **501,508** |
+| full 1.3B | **449,660** | **655,753** | (cancelled) |
+
+**The mask plane costs nothing measurable; the potential plane costs about
+15%; and the run-to-run throughput spread on this box is at least that large,
+which bounds all three numbers.** The attributable comparison is `jtCPM`
+(mask alone) against `jtCP3` (mask + potential) at matched steps -
+592,388 -> 501,508, i.e. **adding the potential plane costs 15.3%**. The
+other direction does not work and must not be read as an effect: `jtCP3` came
+out **15.0% FASTER** than `jtCP` at the same step while rendering a strict
+superset of `jtCP`'s work, which is arithmetically impossible as a channel
+effect and is therefore machine state (these are one-run measurements on a
+shared desktop). Taken together the honest statement is the one above: a
+third plane on top of the potential is free within the noise, and it is the
+potential's 1.34 GB grid gather - not the pixel count - that sets the price.
+
+### The three-way frontier comparison, per map, `--order-only 16`
+
+**`jtCP3` reached ONE scored eval mark. Everything below is PARTIAL and is
+not a completed arm.** It is shown at the single matched step it reached and
+must not be read against the other two arms' end-of-run figures. All three
+arms were re-scored here with one tool and one ruler
+(`tools/score_petrus_arm.py`, window 16); the re-score reproduces `jtCP`'s
+and `jtCPM`'s published tables unchanged.
+
+Cannonball, `surf_src_cannonball.route.npz`, 9 greedy episodes per eval:
+
+| per-map steps | `jtCP` 2ch pot | `jtCPM` 2ch mask | `jtCP3` 3ch |
+|---|---|---|---|
+| 1.05M | 2,736 | 2,049 | 97 |
+| **126.9M** | **18,890 (8.2%)** | **17,963 (7.8%)** | **20,150 (8.7%)** |
+| 252.7M | 49,770 | 38,713 | (cancelled) |
+| 504.4M | 88,876 | 92,032 | (cancelled) |
+| 630.2M | 92,638 | 104,873 | (cancelled) |
+
+At the one matched mark the 3-channel arm **leads both**, by 6.7% over the
+potential arm and 12.2% over the mask arm - **both inside the 27% floor, and
+126.9M is early enough that all three are still in the steep part of the
+curve.** 0/9 finishes, 0 dives-below, greedy end z 4,801.
+
+Petrus, BOTH rulers, 9 greedy episodes per eval, against the gate ladder this
+round measured for the first time (A 6,400-6,656 u, B 7,936 u,
+C 8,320-8,448 u):
+
+| per-map steps | `jtCP` field / wr | `jtCPM` field / wr | `jtCP3` field / wr |
+|---|---|---|---|
+| 1.05M | 1,112 / 1,683 | 1,024 / 1,614 | 1,024 / 1,610 |
+| **126.9M** | **6,985 / 8,075 (gate C)** | **5,542 / 6,509 (gate A)** | **5,832 / 6,643 (gate A)** |
+| 252.7M | 7,149 / 8,375 (C) | 5,527 / 6,464 (A) | (cancelled) |
+| 630.2M | 7,259 / 8,448 (C) | 5,562 / 6,480 (A) | (cancelled) |
+
+**At its one mark the 3-channel arm sits on gate A, with the mask arm, not on
+gate C with the potential arm.** 6,643 u wrroute (17.1%), greedy end z
+**-458** and spread **44 u** - gate A's signature (`~-457`, held to ~130 u)
+to the unit. 0/9 finishes. Read as the retraction prescribes (which gate, at
+what step), the single available data point says the third channel did
+**not** buy the potential arm's petrus gate at the mark where the potential
+arm already had it. **One eval of a cancelled run is not a verdict**, and the
+opposite reading - that the mask plane dominates the percept early and the
+potential asserts itself later - is equally consistent with these two points
+and is exactly what the remaining 65% of the run would have decided.
+
+Deceptive metrics, paired as CLAUDE.md requires. `race/win_rate` was
+**0.00% at all 216 progress rows** while reservoir min-depth fell
+99.526% -> 92.316% of d0 remaining, so the round-19 trivial-win trap did not
+fire and the win-rate column is not measuring a harvest here. `race/map_pct`
+at the last eval: cannonball **9.44%**, petrus_lite **15.37%**;
+`race/maps_finished` 0.00 (0/2); `race/eval_finishes` 0 on both maps at both
+evals. `dip/*` at the mark: max_survived_depth 0.27, fail_depth 0.08.
+Training `rollout/ep_len_mean` 894 at the mark - nothing pinned at the
+1,502.6 stall-kill signature. As `jtCP`'s section records, reservoir
+min-depth, `win_rate` and every `dip/*` column are **FLEET-wide** in the
+multi-map trainer and are not per-map diagnostics.
+
+### The motivating measurement, recorded because it survives the cancellation
+
+At the petrus bend, over the 40 decisions during which the surviving ramp is
+visible, the channels separate ramp from wall by: **depth +0.31 sigma** (at
+one decision 0.420 against 0.425 - the same value), **potential -0.007
+sigma**, with the wrong sign on 18 of 40, and **mask +1.51 sigma**, with
+**0.000% of wall pixels** in the ridable band on every decision. The ramp is
+also **OCCLUDED until one decision before commitment**, so no channel can do
+more than help on the 2-4 decisions after first light. That is the case for
+carrying both planes rather than choosing: they are informative about
+different things and in different places, and the mask's advantage at the
+bend is 5x depth's and unboundedly better than the potential's, which is
+noise there.
+
+
+## Folded from branch `contyaw` (branch tip 2026-09-11, 1 sections)
+
+*Subsection of: Round 30 (branch feat/expert-iteration) - AlphaZero-style EXPERT ITERATION: the planner's line distilled back into the policy (built + one local round, 2026-09-04)*
+
+### The series, all four arms
+
+| | encoding | time to wall | first crossing | peak honest max | finishes |
+|---|---|---|---|---|---|
+| cyPOTR | rel, seed 0 | **1.254B** | 1.254B, 3/9 | 205,566 | 0 / 18 evals |
+| cyPOTR2 | rel, seed 1 | 1.755B | 2.006B, 1/9 | 205,568 | 0 / 17 evals |
+| cyPOTN | norm | 1.755B | 1.755B, 3/9 | **207,806** | 0 / 17 evals |
+| cyPOTA2 | abs | 2.257B | never | 205,389 | 0 / 18 evals |
+| plain absolute | - | 1.75B fastest, 5.5B slowest | - | - | - |
+
+`race/eval_progress` at matched steps:
+
+| steps | rel s0 | rel s1 | norm | abs | plain-absolute band |
+|---|---|---|---|---|---|
+| 250M | 45,987 | 30,189 | 31,100 | 47,099 | 37,000-41,000 |
+| 500M | 94,520 | 47,701 | 43,398 | 54,904 | 44,000-85,000 |
+| 750M | 88,424 | 95,744 | 81,384 | 81,261 | 66,000-97,000 |
+| 1.0B | 132,016 | 112,986 | 85,222 | 96,133 | 97,000-146,000 |
+| 1.5B | 174,565 | 154,790 | 156,470 | 149,752 | - |
+| 1.75B | 191,561 | 183,698 | 146,502 | 147,032 | wall band 175-196k |
+| 4.0B | 195,867 | 174,453 | 181,101 | 195,836 | - |
+
+**Three conclusions, in descending order of how much they are worth.**
+
+1. **The gate is real and the channel does not remove it.** Four arms, three
+   encodings, two seeds, 70 evals, 630 greedy episodes: **zero finishes**.
+   Peak honest max came out 205,566 / 205,568 / 207,806 / 205,389, and the
+   two `rel` seeds agreeing to 2 u from different seeds at different steps
+   is a physical stopping point, not noise. Every arm ends in the same
+   fully-converged state - mean equal to max, 9 of 9 episodes identical and
+   diving below. This is the fifth mechanism to stop here, after lookahead
+   route geometry, soft shrink-and-perturb, Necto respawn and the round-18
+   controls.
+2. **Reaching the wall is faster, and that part replicates.** Three of the
+   four arms hit it at 1.254-1.755B against 1.75B for the FASTEST plain
+   absolute seed and 5.5B for the slowest. The honest phrasing is that the
+   potential channel puts arms at the TOP of the baseline's range rather
+   than beyond it, since the best baseline seed already does 1.75B.
+3. **Encoding ordering, suggestive only: rel ~ norm > abs.** `abs` was
+   slowest to the wall (2.257B), is the only arm that never crossed 205,440,
+   and is the only one slower than the best baseline seed - consistent with
+   the reason cyPOTA was withdrawn (within a frame the absolute channel
+   varies by 2-3% of its range). But this is one seed per encoding, and the
+   two `rel` seeds of ONE config were 1.52x apart at 250M and 1.98x apart at
+   500M. That spread is larger than the gaps being ranked, so the ordering
+   is a hypothesis, not a finding.
+
+**What this does NOT show.** `cyPOTN`'s 207,806 u is the series' only trip
+past the shared ceiling and it happened in one episode of one eval, with
+seven later evals returning to 205,230-205,334. Under this file's own rule -
+and the xMARGIN precedent of 6/72 - that is an intermittent capability. No
+arm should be promoted on it without a rerun.
+
+**Recommended next step, if the series continues:** stop varying the
+encoding. All three encodings land in the same place because the barrier is
+not an observation problem - the round-18 analysis already showed the final
+descent is a potential BARRIER in the shaping reward and that a greedy
+descent from vertex 1600 is a zero-climb glide through open air. A better
+view of a field that is itself misleading past 88% cannot fix it. The arms
+that HAVE moved this gate changed the reward or the start distribution
+(`--race-arc`, `--respawn-margin 2`), not the observation.
+
+## Folded from branch `cpubench` (branch tip 2026-09-11, 1 sections)
+
+## Round 23 addendum - why the smoke run rebaked, and the pool-wide fix
+
+The correction above ("round 23's smoke run DID rebake all five goal
+fields") is right, and the cause is not specific to those five maps.
+
+**Every cache in this project keys on `_map_sig` = `v2_<size>_<mtime_ns>`
+of the `.bsp`, and `tar` does not preserve sub-second mtimes.** Measured on
+the smoke box, on the shipped pool:
+
+```
+baked on the bake box   v2_3330396_1761347437279944800
+after tar + download    v2_3330396_1761347437000000000
+```
+
+Box coordinates, builder version and size all matched; only the nanoseconds
+were gone. **103 of 108 maps missed their own prebaked field**, and would
+have rebaked at trainer startup - minutes to hours per map, on rented time.
+The 5 survivors are exactly the 5 smoke maps, whose mtimes happened to land
+on whole seconds, which is why this hid until the pool got big.
+
+Nothing distinguishes it in a log: a cache miss and a cold start print the
+same line. `d0` agreement is not evidence of a hit either - a correct
+rebake reproduces `d0` by construction.
+
+**Fix, no rebake required:** the mtime the cache wants is written inside the
+cache's own signature, so `tools/restamp_maps.py` restores it (size-checked,
+so it can never re-date a genuinely different `.bsp`). `fetch_pool.sh` runs
+it after unpacking and `check_deps.py` fails on a stale pool.
+Verified end to end on the round-24 box: 108/108 signatures matching after
+fetch, and the 107-map warm-cache pass printed **0 bakes**.
+
+Three further defects found by the same thread, all in `record_ckpt.py`,
+which together made "record frontier" impossible on a multi-map run:
+
+* it read the LIDAR cell for the goal field instead of `cfg["goal_cells"]`,
+  so it asked for cell 32 where the pool ships 48 - a guaranteed miss and a
+  ~10-minute rebake per click;
+* it read `ck["respawn"]["states"]`, which is `None` under multi-map because
+  the reservoir is per-map keyed by bsp stem, and reported that as "trained
+  without --respawn-frac" on a run holding 20,000 frontier states per map;
+* the DDP/multi-map config keys were unclassified, so the semantics guard
+  refused to emit a trajectory at all.
+
+After the fix a frontier recording takes **9.3 s with zero bakes**.
+
+**One reverted change, recorded so it is not re-attempted.** The goal field
+had been split to seed from `true_aabb` while arming the padded box. That is
+wrong: arrival is `seg_hits_box(prev_org, origin, goal box)` (`env.c:595`)
+against the box `set_goal_box` arms, so every free voxel inside the padded
+box already ends the episode, and seeding smaller makes the field claim
+distance where the run has already been won. The "a 192 u pad reaches
+through a thin wall" objection is real geometry (42 of 130 button finishes
+have a seal, median 48 u) but the wrong conclusion - the trigger reaches
+through that wall too, so the map genuinely is finishable there, which is
+the "inflate the button and make it on-touch" decision behaving as
+specified. A seed voxel inside solid cannot leak either way
+(`_bfs_geodesic` does `seed & ~solid`). Splitting them also re-keys every
+cache, since the seed box is part of the signature.
+
+## Folded from branch `ar/r2b4` (branch tip 2026-10-20, 1 sections)
+
+## 2026-10-20 23:55 (machine clock) - autoresearch r2b4 (round 2): the CP2 slot wall on sidistic is a 7.5 s DETOUR LOOP with a hidden low-ramp surf; the time penalty makes every partial detour net-negative; Go-Explore return / archive / elite / surf-burst mechanisms (all generic, default off) and what each did
+
+**Setting.** Warm arms from the round-1 incumbent (r1b1_ratnovx2 ckpt_final, 5,100,797,952 steps, score 28.628:
+ratchet + novel spawns, stuck at the CP2 slot's west end since 1,633M). One RTX 5080 box (Utah, $0.31/h,
+263-314k steps/s). Score = autoresearch/score.py best greedy eval from the true start.
+
+**Where the wall is (analysis only).**
+- Greedy episodes die either in the pit's kill-coated ramp just east of its west edge (27.45-27.95%) or, the
+  best ones, in the wall hole at x 2,139-2,224 (28.6%).
+- Geometry (stand-hull point tests, hull-1 kill tests): the wall x <= 2,216 is solid z 10,608-11,568 except
+  two holes, hull-centre |y| 848-940 x z 10,996-11,156, 280 u long, floored by kill strips *17 / *113. The
+  pillar x 2,520-2,600 is passable on top only in those lanes, under a ceiling and over kill plates *80 /
+  *64: a 32 u window. A ballistic line from that window misses the hole's far corner (even ducked): the hole
+  has to be entered near the APEX of an arc from below.
+- Random-action Go-Explore in the real core (autoresearch/analysis/sid_go_search.py; archive of 128 u x
+  velocity-class cells, rooted at the checkpoint's own reservoir, up to 427k cells, with or without a surf
+  primitive) never gets a live state past 28.73%.
+- The WR demo (speedrun.eu 47250, re-downloaded, ANALYSIS ONLY): from the slot the human flies a 7.5 s loop -
+  over the pillar, a 180-degree wall-slide in the pocket, EAST through the pillar's centre hole, a U-turn in the
+  chamber under the pit ramp, a sharp air turn (strafe key + view 1-2 deg ahead of the velocity, 102 deg in
+  0.36 s at constant speed), a surf on the low block's face (vz -1,425 -> +1,293 in 0.7 s), back up and WEST
+  through the pillar hole rising, the apex inside the wall hole (z 11,138, vz +25), then the antechamber and
+  two more low surfs to CP2 at 35.14 s. Field progress dips 28.24% -> 26.25% -> 28.2% (the "dip 2").
+- Skill bench from WR states (diagnostic, section 0): the incumbent policy surfs the bowl from its bottom and
+  flies the finish from the rising pocket 7/7 (29.4-30.0%), also at T = 2; it dies within 0.3-1.1 s from the
+  first half (no air turn) and climbs too far east from the bowl exit. Two steering links are missing.
+
+**Why the objective blocks it.** `--time-pen 0.005` per tick = 0.5 units/s, 1 unit = 1% of d0: any stretch
+whose route progresses slower than 0.5% of the map per second loses reward. The loop makes 0.33%/s (+2.5 for
+-3.75 to CP2): dying at the wall is worth more, and every partial detour (air turn + bowl surf: ~+0.4 for
+~-1.5) is worse. Zeroing the penalty (and the surf bonus, which the trainer then refuses) degraded the warm
+policy's main line (tp0: 28.2 -> 26.4).
+
+**New flags (all default off, byte-identical when off, restored on resume, TRAIN_ONLY in record_ckpt; tests in
+tests/python/test_respawn_deep.py, test_respawn_cells.py).**
+- `--respawn-snap S`: reservoir snapshot cadence. `--respawn-deep F/-q Q`: F of reservoir draws from its
+  deepest Q quantile.
+- `--respawn-cells F` (+ `-size`, `-band B`): Go-Explore return - F of the reservoir draws pick a 128 u x
+  velocity-class cell by 1/sqrt(1 + harvested + chosen), optionally only within B x d0 of the frontier.
+- `--spawn-states-elite E` (+ `-gain G` / `-beyond B`): rows of an own-state file whose episode beat its spawn
+  by G x d0 (or got B x d0 past the greedy eval frontier) get E of the file draws.
+- `--ez-surf P`: P of the ez bursts are the committed surf / air-strafe input (strafe key held, view K x
+  atan(30/|v_h|) ahead on that side); checked on the core: a 2.15 deg/tick turn at constant 1,500 u/s.
+
+**Arms (warm, best eval / what moved).**
+
+| arm | change | best eval | note |
+|---|---|---|---|
+| deep1 | snap 0.25, margin 0.5, deep 0.5 / 5% | 28.297 | deep shell = doomed pocket states (crawl 50-60%) |
+| cells1 | whole-map cells 0.5 | **28.588** | returns diluted over 107k cells; detour got none |
+| cells2 | band cells 0.8 / 5% | 28.199 | low region filled with block-top hops |
+| dc1 | deep + band cells | 28.315 | chamber reached (2,786 states), never the bowl surf |
+| lowT | dc1 + T cap 0.25 | 28.294 | stopped early |
+| tp0 | dc1, no time pen / surf bonus | 28.220 | main line degraded to 26.4 |
+| arch1(x) | 30% spawns from the search archive | 28.512 | **ceiling 28.82% -> 29.56%: first real training episodes past the wall in ~4B steps**; no repeat |
+| elite1-3 | archive + elite (gain / beyond, T 2 / 0.25) | 28.388 | 0 of ~230k archive episodes past 29.05% |
+| ezs1 | elite3 + surf bursts at T 0.25 | 27.507 | flat 27.5% |
+| tp1 -> tp1c -> tp1d | incumbent + `--time-pen 0.001 --surf-bonus 0` + archive + surf bursts, T 2 (tp1c: + band cells) | 28.473 (tp1d) | line holds 4B steps; bench: finish from the rising chamber 1/7 -> 7/7, bowl entry 0/7 -> 6/7 -> 1/7, link B emerging |
+
+**Reading.** The wall is a hidden multi-step skill exactly of CLAUDE.md 0b's kind. The policy owns the parts
+(the bowl surf, the finish) but not the two links between them, and nothing in the objective pays for trying
+them (the time penalty charges every partial detour). Spawn-distribution mechanisms put the policy in the
+detour region but in the wrong states; a random-action archive rooted at its own states contains the right
+states too rarely and too imprecisely to finish from. The next mechanism needs either a search whose proposal
+is the policy itself (policy-guided population search in the simulator, phase-2 robustification on its own
+chain), or an objective that does not charge exploration of a detour (time penalty off until a finish, with a
+liveness term that keeps the main line from lingering).
+
+**Correction to the reading above (same round, measured):** penalty 0 is not the fix - on the warm policy it broke
+the main line (tp0: 26.4); a small uniform penalty, `--time-pen 0.001` with `--surf-bonus 0`, keeps the line
+(27.25-28.47 over 4B steps) and is the objective under which the policy started learning the loop (bench rows
+above). Start the next attempt from that objective. Branch best eval: r2b4_cells1 28.588 (incumbent 28.628).
+
+## Folded from branch `petrusnight` (branch tip 2026-10-23, 1 sections)
+
+## 2026-10-20 02:34 (machine clock) - AUTORESEARCH launched: fork-and-flush (arXiv 2610.07447) on sidistic, 4 branch agents x 12 h rounds on the droplet, vast boxes through autoresearch/box.py
+
+**The ask (user, 2026-10-20).**
+- Autonomous research to pass sidistic, using fork-and-flush (Cai et al. 2026, arXiv 2610.07447).
+- At most 5 agents, 1 GPU box each, every agent tracking its box id.
+- Ablations under 30 min first, up to 6 h if promising.
+- vast credit $106. About 3 days, extendable. Code goes via the repo.
+- 3090 > 4090 > 5090, cheaper cards that work are fine, no datacenter or multi-GPU cards, hard price caps.
+- Claude Remote Control to watch, Opus 5.5 at max effort, rounds shortened from 24 h to 12 h.
+
+**What runs.**
+- Host: the user's DigitalOcean droplet `steam@104.248.19.233`: 4 vCPU / 8 GB, resized tonight; 4 GB swap added; no GPU; it also hosts his CS 1.6 server.
+- The orchestrator (`autoresearch/orchestrator.py`, K = 4, 12 h x 6 rounds) forks 4 fresh-context Claude Code sessions per round. Each is in a worktree slot `~/ar/wt/b<k>` on branch `ar/r<n>b<k>`.
+- They follow `autoresearch/PROTOCOL.md`.
+- Every round ends with `autoresearch/score.py`: the best greedy eval from the true start, graded on the goal field, rejecting any eval that does not start at the spawn. The winner's head seeds the next round, and the losers are archived to `~/ar/archive/`.
+- A fifth session, `ar-lead`, holds no box and answers the user.
+- Every session is on Remote Control (`remoteControlAtStartup`), in auto mode, on `claude-opus-5-5 --effort max`.
+- Round 1 forks `877a2a6` from 00:30 to 12:30. The incumbent is sidEM2cap2surfGR's ckpt at 749.7M (score 27.22; the best eval anyone has is 27.5).
+
+**Rental guard rails, in code.**
+- `autoresearch/box.py` is the only door. It enforces:
+  - the whitelist (3090 / 3090 Ti / 4080 / 5080, then 4090, then 5090) and the caps (0.30 / 0.30 / 0.30 / 0.40 / 0.45 / 0.60 $/h);
+  - a single GPU, one box per agent, at most 4 boxes;
+  - the budget pace: credit - $10 reserve, over the hours left to 72;
+  - readiness within 330 s, or the host is blocklisted;
+  - immediate watchdog registration.
+- The fleet watchdog runs on the droplet with `RLSURF_POLICY`. It destroys any instance on the account that breaks the policy, whoever rented it (new; 4 tests).
+
+**Verified before the agents started.**
+- A real rent: a 3090, ready and reachable by ssh in 39 s.
+- A full pipeline on a second box: deploy in 1 min, the incumbent recipe launched through the record gate, then pull, score and release (destroy verified).
+- Bugs found and fixed on the way:
+  - box.py's ssh swallowed stdin;
+  - the `--` separator;
+  - `~/.local/bin` missing from non-login shells;
+  - the orchestrator's liveness test: the claude binary is named after its version.
+- **Throughput.** A 3090 with 16 effective threads trained the incumbent recipe at ~36k steps/s with the GPU 1% busy. The trainer is CPU-bound: omp = half the container quota = 7.
+- A 3090 on a Ryzen 9 5950X (32 threads, quota 30.7, omp 15) reached **~194k steps/s**, 45% of the 5090 PC.
+- So offers now need >= 32 effective threads at >= 2.5 GHz. Only 2-3 offers under the caps passed that night, so the 4 branches will queue for boxes.
+- The 5080 cap went 0.38 -> 0.40, admitting a 5080 on a 5.8 GHz 7950X3D at 0.388.
+- **First minutes:** all four agents came up on Opus 5.5 at max effort, in auto mode, reading the ledger and the CP2-wall analysis. None was stuck on a prompt.
