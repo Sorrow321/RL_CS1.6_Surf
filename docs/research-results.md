@@ -54167,3 +54167,32 @@ clock (the user: agent POV, human POV, bird's-eye view, camera smoothing on); re
   render10.py, setup_r10.sh); box 64272062 (agent wrv-render, RTX 5080, $0.241/h, rented on a one-off
   relaxed copy of wt/experts' rental filters, restored right after; native NVIDIA EGL); 10 maps in
   ~15 min. Kept up until the user approves the video, deadline 20:25 UTC.
+
+2026-12-06 01:25 UTC: NOTE - video: AI vs the record on ALL 81 maps we finished (the user: record breaks
+first; "if we have finishers for the same map, we should take the fastest run")
+
+* 52 min 55 s; 1080p60 (md5 e21474b3, 7.31 GB) and 720p (dd122740, 984 MB) in ~/ar_m2/render10/video_all/;
+  scripts, order, scans and the per-map meta.json in ~/ar_m2/render10/all/. Order (order_all.py): 11 record
+  breaks (princessburglar and sidistic first, then the 10-map video's other nine), 51 maps with no caveat,
+  closest to the record first, then 19 with a caption. The 10-map video's 10 approved 2026-12-05.
+* Fastest run per map: scan_best.py timed every recording left on the droplet (11,439 files and archives)
+  on our clock (clock.py, table.json's rule); select_fastest.py keeps the agent's own runs (policy
+  evaluations) that start at a spawn point and stay under 3500 u/s on every axis; the expert loop's
+  search lines (planner outputs, beam_best / best_line) are not the agent's run and are left out. 7 maps
+  got a faster run than table.json's, from the distilled student (gen step 3, w4v0lr_final) and the
+  20-map wide run (m20w_1): ph_lucky 22.27 -> 21.66, src_ing 73.67 -> 72.77, ph_cbble 25.12 -> 24.93,
+  green_pot 28.01 -> 27.89 (spawn clock), simulatedway 25.18 -> 25.06, texture 17.23 -> 17.14,
+  unitfarmer1 37.30 -> 37.25 s. No faster sidistic run survives on the droplet (110.77 s, mmg_S1c; the
+  older dedicated sidistic harvests went in the 2026-11-21 purge). Faster SEARCH lines exist on 4 maps,
+  not shown: princessburglar 66.28 vs 67.12, unitfarmer2 38.43 vs 38.67, petrus_lite 26.46 vs 26.52
+  (mmx_E1), jive 34.22 vs 34.57 (wrb). Cannonball: all of our 60 fastest finishes used the 4000 cap.
+* Clocks: princessburglar's start trigger teleports the player onto the AI's spawn on the frame the
+  record's clock starts, so its spawn clock is like for like: 67.12 vs 75.18 s (record break 11, sim
+  only). The 9 button maps whose runs never touch the start zone: the record's clock starts where it
+  passes the AI's spawn point when within 128 u (sandhog, very_nice, bgc_final), else on leaving the zone;
+  green_pot's record demo starts past the zone (its first frame). Each such map carries a caption.
+* Render fixes: textured.py treats a truncated embedded texture as external (surf_pyk_yougi crashed);
+  export_map_tolerant.py reads keyvalues like atof (cannonball's renderamt "255w"); the footer wraps to
+  the column; the CJK font only for glyphs DejaVu lacks (record holders' names). Box ra-render 64319292
+  (RTX 4080S, i9-14900KS, $0.239/h): 190,606 frames with 20 workers in ~37 min; kept up until the user
+  approves, deadline 06:04 UTC.
